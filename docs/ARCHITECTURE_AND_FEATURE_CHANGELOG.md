@@ -456,3 +456,7 @@ The catalog candidate incorporates the released WebPRNT fix. Pre-integration cat
 ## 2026-11-28 - Direct automatic ticket selection after checkout
 
 Proposed. Field feedback identified a delay after checkout completed. Three staff POS tickets after #433 had a median 4.291 seconds from enqueue to claim. The connected agent now requests the next eligible ticket directly, including after successful table checkout, and avoids dashboard reads on acknowledgements. Physical timing and release acceptance are pending.
+
+## 2026-12-02 — Merchant application review notes
+
+Implemented locally. Each review action owns its draft. Approval, rejection, platform withdrawal and source blocking preview the submitted text and its consequences in a keyboard-accessible dialog. The admin component's Chromium tests cover draft isolation, cancellation, focus, failed submissions and PATCH payloads. The existing review API and applicant notifications are unchanged. Release remains pending.
