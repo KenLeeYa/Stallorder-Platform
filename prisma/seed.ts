@@ -7,6 +7,9 @@ async function main() {
   if (process.env.ALLOW_DEMO_SEED !== "true") {
     throw new Error("執行示範資料種子前必須明確設定 ALLOW_DEMO_SEED=true。");
   }
+  if (process.env.VERCEL_ENV === "production") {
+    throw new Error("Vercel Production 禁止執行示範資料種子。");
+  }
   const databaseUrl = process.env.DATABASE_URL;
   if (!databaseUrl) throw new Error("執行示範資料種子需要 DATABASE_URL。");
   const hostname = new URL(databaseUrl).hostname;
