@@ -45,6 +45,9 @@ export function appPreviewEvent(event, env) {
   assert.equal(pr.head.repo.full_name, repo);
   assert.equal(pr.base.repo.full_name, repo);
   assert.ok(sha.test(pr.head.sha) && sha.test(env.GITHUB_SHA));
+  const reviewedRelease = pr.base.ref === "main" && Number.isSafeInteger(pr.number) && pr.number > 0
+    && sha.test(pr.base.sha) && /^codex\/[A-Za-z0-9][A-Za-z0-9._/-]*$/u.test(pr.head.ref)
+    && env.REVIEWED_PREVIEW_SOURCE === [pr.number, pr.base.sha, pr.head.sha].join(":");
   const integration = pr.number === 413 && pr.head.ref === headBranch
     && pr.base.ref === "staging" && pr.base.sha === stagingBase;
   const repair = pr.number === 415 && pr.head.ref === repairBranch
@@ -93,11 +96,12 @@ export function appPreviewEvent(event, env) {
     && pr.base.sha === "756fbc9b027fceacde99002734ffa77948bcac1a" && pr.head.sha === env.PRINT_RELEASE_PR430_HEAD;
   const printPromotion = pr.number === 431 && pr.head.ref === "staging" && pr.base.ref === "main"
     && pr.base.sha === "a835e3c9c58e2b9b1fc40fa83c16d3e24262906f" && pr.head.sha === env.PRINT_RELEASE_PR431_HEAD;
-  assert.ok(nextTicket || nextRelease || catalog || catalogRelease || fastPrint || fastPromotion || printRelease || printPromotion || checkoutPrint || webApplications || webPromotion || holdPrint || menu || menuPromotion || integration || repair || reportScope || settlement || promotion || batchPromotion || recoveryFix || recoveryPromotion,
+  assert.ok(reviewedRelease || nextTicket || nextRelease || catalog || catalogRelease || fastPrint || fastPromotion || printRelease || printPromotion || checkoutPrint || webApplications || webPromotion || holdPrint || menu || menuPromotion || integration || repair || reportScope || settlement || promotion || batchPromotion || recoveryFix || recoveryPromotion,
     "Unreviewed application Preview source");
   assert.match(env.GITHUB_RUN_ID, /^[1-9][0-9]*$/);
   assert.match(env.GITHUB_RUN_ATTEMPT, /^[1-9][0-9]*$/);
   return {
+    reviewedRelease,
     head: pr.head.sha,
     base: pr.base.sha,
     branch: pr.head.ref,
@@ -160,6 +164,11 @@ function main(mode, env) {
     assert.equal(git("merge-base", binding.head, "42f1ec92ae31f56883f62c04b9bbf8a74eb9ef6b"),
       "42f1ec92ae31f56883f62c04b9bbf8a74eb9ef6b");
     if (binding.gitBranch !== headBranch) git("merge-base", "--is-ancestor", mainBase, binding.head);
+    if (binding.reviewedRelease) {
+      assert.equal(git("rev-parse", "refs/remotes/origin/" + binding.branch), binding.head);
+      console.log(JSON.stringify({ resource: binding.resource, branch: binding.branch, gitBranch: binding.gitBranch }));
+      return;
+    }
     const webPromotion = /^codex\/pr[1-9][0-9]*-web-applications-preview$/.test(binding.gitBranch);
     const webApplications = binding.branch === webApplicationsBranch || webPromotion;
     if (webApplications) {

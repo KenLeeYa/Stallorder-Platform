@@ -1,7 +1,6 @@
 import {
   GameDayError,
   buildGameDayPlan,
-  runDrDryRunDrill,
 } from "./lib/resilience-game-day.mjs";
 
 function optionValues(name, argv) {
@@ -12,20 +11,13 @@ const argv = process.argv.slice(2);
 
 try {
   if (argv.includes("--apply")) throw new GameDayError("GAME_DAY_APPLY_NOT_SUPPORTED");
+  if (argv.includes("--verify-dry-runs")) throw new GameDayError("DR_DRILL_RETIRED");
   const scenarioIds = optionValues("--scenario", argv)
     .map((value) => value.trim().toUpperCase())
     .filter(Boolean);
   const plan = buildGameDayPlan({ scenarioIds });
-  const drDryRunReceipts = argv.includes("--verify-dry-runs")
-    ? runDrDryRunDrill()
-    : [];
-
   console.log(JSON.stringify({
     ...plan,
-    drDryRunReceipts,
-    nextAction: argv.includes("--verify-dry-runs")
-      ? "執行文件指定的 Local/Ephemeral 自動化測試並保存測試摘要。"
-      : "加上 --verify-dry-runs 驗證 DR 與 failback 腳本契約。",
   }, null, 2));
 } catch (error) {
   console.error(JSON.stringify({
