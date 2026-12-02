@@ -38,12 +38,12 @@ describe("mobile senior action menu contract", () => {
   });
 
   it("places the merchant guide immediately after senior mode in the utility controls", () => {
-    expect(merchantSource).toContain('<PwaControls afterAccessibility={merchantGuide} />');
+    expect(merchantSource).toContain('<PwaControls afterAccessibility={merchantGuide} showNetworkStatus={false} />');
     expect(pwaSource.indexOf("<AccessibilityModeToggle />")).toBeLessThan(
       pwaSource.indexOf("{afterAccessibility}"),
     );
-    expect(pwaSource.indexOf("{afterAccessibility}")).toBeLessThan(
-      pwaSource.indexOf('data-testid="pwa-network-status"'),
+    expect(merchantSource.indexOf("afterAccessibility={merchantGuide}")).toBeLessThan(
+      merchantSource.indexOf("<PwaNetworkStatus merchantHeader"),
     );
   });
 
