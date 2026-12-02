@@ -210,7 +210,7 @@ export function PwaUpdateController({ activeMutationsRef }: {
   return (
     <div
       role="status"
-      className="sticky top-0 z-50 flex min-h-10 flex-wrap items-center justify-center gap-3 bg-emerald-50 px-4 py-2 text-center text-xs font-semibold text-emerald-950"
+      className="safe-area-sticky-top sticky top-0 z-50 flex min-h-10 flex-wrap items-center justify-center gap-3 bg-emerald-50 px-4 py-2 text-center text-xs font-semibold text-emerald-950"
     >
       <span>{updateBlocked ? t("pwa.runtime.updateBlocked") : t("pwa.runtime.updateReady")}</span>
       <button

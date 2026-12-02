@@ -282,7 +282,7 @@ export function PwaRuntime({ children }: { children: ReactNode }) {
       {quality !== "GOOD" ? (
         <div
           role="status"
-          className={`sticky top-0 z-50 flex min-h-9 items-center justify-center gap-2 px-4 py-2 text-center text-xs font-semibold ${
+          className={`safe-area-sticky-top sticky top-0 z-50 flex min-h-9 items-center justify-center gap-2 px-4 py-2 text-center text-xs font-semibold ${
             quality === "OFFLINE" ? "bg-red-700 text-white" : "bg-amber-100 text-amber-950"
           }`}
         >

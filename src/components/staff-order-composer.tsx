@@ -868,7 +868,7 @@ export function StaffOrderComposer({
   }
 
   return (
-    <div className="fixed inset-0 z-50 overflow-hidden bg-black/45 print:hidden sm:p-3 lg:p-6">
+    <div className="safe-area-frame fixed inset-0 z-50 overflow-hidden bg-black/45 print:hidden sm:p-3 lg:p-6">
       <section role="dialog" aria-modal="true" aria-labelledby="staff-order-title" className="mx-auto flex h-full min-h-0 w-full max-w-6xl flex-col overflow-hidden bg-white shadow-xl sm:rounded-lg">
         <header className="z-20 flex shrink-0 flex-wrap items-start justify-between gap-2 border-b border-stone-200 bg-white px-4 py-3 sm:rounded-t-lg sm:px-6 md:gap-4 lg:py-4">
           <div>
@@ -1158,13 +1158,13 @@ export function StaffOrderComposer({
         </div>
       </section>
       {actionPrompt ? <div className="pointer-events-none fixed inset-0 z-[80] grid place-items-center p-6" aria-live="assertive"><p data-testid="staff-action-prompt" role="alert" className="max-w-md rounded-xl border-2 border-red-600 bg-white px-5 py-4 text-center text-base font-bold text-red-800 shadow-2xl">{actionPrompt}</p></div> : null}
-      {configuringProduct ? <div className="fixed inset-0 z-[76] flex items-end justify-center bg-black/60 sm:items-center sm:p-4">
+      {configuringProduct ? <div className="safe-area-sheet fixed inset-0 z-[76] flex items-end justify-center bg-black/60 sm:items-center sm:p-4">
         <section
           data-testid="staff-product-configurator"
           role="dialog"
           aria-modal="true"
           aria-labelledby="staff-product-configurator-title"
-          className="flex max-h-[100dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl sm:max-h-[calc(100dvh-2rem)] sm:rounded-2xl"
+          className="flex max-h-full w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl sm:max-h-[calc(100dvh-2rem)] sm:rounded-2xl"
         >
           <header className="flex shrink-0 items-start justify-between gap-4 border-b border-stone-200 px-4 py-4 sm:px-6">
             <div className="min-w-0">

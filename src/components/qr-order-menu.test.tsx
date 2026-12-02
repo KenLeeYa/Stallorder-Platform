@@ -97,10 +97,10 @@ describe("QrOrderMenu presentation", () => {
     const html = renderMenu();
 
     expect(html).toContain(`<nav data-testid="qr-category-navigation" aria-label="${baseProps.copy.categoryNavigation}"`);
-    expect(html).toContain("position:sticky;top:var(--storefront-mode-nav-height, 0px)");
+    expect(html).toContain("position:sticky;top:var(--storefront-mode-nav-height, env(safe-area-inset-top, 0px))");
     expect(html).not.toContain("md:static");
     expect(html).toContain('href="#qr-category-0"');
-    expect(html).toContain('id="qr-category-0" style="scroll-margin-top:calc(var(--storefront-mode-nav-height, 0px) + 5rem)"');
+    expect(html).toContain('id="qr-category-0" style="scroll-margin-top:calc(var(--storefront-mode-nav-height, env(safe-area-inset-top, 0px)) + 5rem)"');
     expect(html).toContain('id="qr-product-meal"');
     expect(html).toContain('data-best-seller-rank="1"');
     expect(html).toContain('data-testid="best-seller-badge"');
@@ -130,7 +130,7 @@ describe("QrOrderMenu presentation", () => {
     expect(html).toContain('aria-modal="true"');
     expect(html).toContain('aria-labelledby="qr-product-configuration-meal"');
     expect(html).toContain('data-testid="qr-product-configuration"');
-    expect(html).toContain('max-h-[100dvh]');
+    expect(html).toContain('max-h-full');
     expect(html).toContain('max-w-2xl');
     expect(html).toContain('data-testid="qr-configurator-option"');
     expect(html).toContain('role="radio"');

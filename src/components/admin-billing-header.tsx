@@ -53,7 +53,7 @@ export function AdminBillingHeader({ displayName, moduleVisibility = { delivery:
   const pathname = usePathname();
 
   return (
-    <header className="sticky top-0 z-30 overflow-x-hidden border-b border-stone-200 bg-white/95 backdrop-blur">
+    <header className="safe-area-sticky-top sticky top-0 z-30 overflow-x-hidden border-b border-stone-200 bg-white/95 backdrop-blur">
       <div className="mx-auto max-w-7xl px-4 py-3 md:px-8">
         <div className="flex min-w-0 items-center gap-2">
           <Link href="/admin/billing" className="mr-auto min-w-0 truncate font-semibold text-stone-950">
