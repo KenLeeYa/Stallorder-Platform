@@ -1,3 +1,7 @@
+## 2026-12-02 — Proposed: retire persistent DR from CI and rehearse migrations on paired Preview
+
+Kenny approved ADR-007. Production migration Plan/Apply bind the successful PR Preview run, attempt, source and migration tree while retaining immutable approval, additive SQL review and Primary availability checks. Application release uses the qualified Primary recovery path. Remove DR-only automation and keep historical documents for incident review. See [inventory](qa/dr-retirement-inventory-20261202.md) and [ADR-007](adr/ADR-007-retire-dr-preview-branch-only-staging.md). Local lint, typecheck, Vitest (3,612 passed, 9 skipped), Production readiness guardrails (146 migrations), workflow YAML and shell syntax passed. The draft PR records the commands and limitations. Hosted rehearsal, deployment and provider deletion are outside this change.
+
 ## 2026-11-14 — Proposed old-App credential handoff and Preview deployment correction
 
 Actual Preview baseline43607895322 passed cold database authentication but failed before deployment. Vercel-token normalization differed between access verification and the new producer; the mask-all loop also rendered JSON booleans and source/origin evidence unusable. Normalize only the provider token, retain its verified bytes through a masked job-local handoff, and mask an explicit credential allowlist. Database password bytes and all existing target/source guards remain exact. Add bounded failure-stage labels and regression coverage for the complete handoff, readback and evidence preservation.

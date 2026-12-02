@@ -1,41 +1,8 @@
 # No-Persistent-Staging Release Strategy
 
-## Current status
+## Current policy (2026-12-02)
 
-StallOrder has completed the Preview handoff:
-
-```text
-Local Development
-+ Paired Supabase and Vercel Preview validation
-+ staging Git branch source-tree gate
-+ Production
-```
-
-The `staging` Git branch remains the source-tree promotion gate, but
-`staging.qidaigo.com` is no longer a required runtime validation environment.
-The former Staging Supabase project is now Production DR and must never receive
-synthetic Preview fixtures or act as an online Staging target.
-
-Read-only inspection on 2026-09-01 found that the legacy hostname still had a
-Cloudflare CNAME and a verified Vercel domain bound to Git branch `staging`, but
-its health route returned `404 DEPLOYMENT_NOT_FOUND`. `dr.qidaigo.com` had no
-DNS or Vercel binding. This is stale configuration, not a working Staging or DR
-runtime.
-
-## Target state
-
-After the exit criteria in this document pass:
-
-```text
-Local Development
-+ Ephemeral Release Validation
-+ Production Primary
-+ Production DR
-```
-
-The target does not remove validation. It replaces a permanently running test
-site with isolated, data-less resources that exist only for a Pull Request or a
-manual validation run.
+Kenny approved Production Primary plus per-PR, data-less Supabase and Vercel Previews. The Git `staging` ref supplies the existing source-tree check. There is no persistent Staging or DR runtime in the target architecture. Provider retirement is tracked separately. See [ADR-007](adr/ADR-007-retire-dr-preview-branch-only-staging.md).
 
 ## Pull Request validation flow
 
@@ -56,8 +23,7 @@ Same-repository Pull Request
 -> generate Prisma Client
 -> run TypeScript validation
 -> build against isolated configuration
--> retain the branch while the Pull Request is open
--> delete it when the Pull Request closes
+-> exercise the paired Vercel deployment and verify cleanup of both owned resources
 ```
 
 Database lint fails on warnings in the application-owned `public`,
@@ -65,7 +31,7 @@ Database lint fails on warnings in the application-owned `public`,
 excluded because their lifecycle and bundled function definitions are not
 controlled by this repository.
 
-Manual workflow runs always remove their branch at the end.
+Only the run that owns a dedicated resource may delete it. The historical shared delivery rehearsal has a separate retention contract.
 
 ## Trust boundary
 
@@ -104,7 +70,7 @@ Forbidden Preview data:
 - Production provider secrets
 
 Only deterministic synthetic fixtures may be added. The local demonstration
-seed must not be applied to Production Primary or Production DR.
+seed must not be applied to Production Primary.
 
 ## Migration policy
 
@@ -138,24 +104,14 @@ runs synthetic OAuth, webhook, order, KDS and payment checks before cleanup. A
 Vercel Preview must never point to:
 
 - Production Primary
-- Production DR
 - persistent Staging
 
 Generated credentials are masked and remain inside the workflow environment;
 they are not written to the repository, Pull Request or artifacts.
 
-## Legacy hostname retirement
+## Retired hostnames
 
-- Keep `app.qidaigo.com` as the sole customer-facing Production hostname.
-- Reserve `dr.qidaigo.com` for protected operator-only DR validation after a
-  DR-configured deployment, access protection, backend identity, epoch and
-  fencing checks pass.
-- Do not bind `dr.qidaigo.com` directly to Git branch `staging` and do not
-  redirect `staging.qidaigo.com` to `dr.qidaigo.com`.
-- Remove the old Vercel branch domain and Cloudflare DNS record only through a
-  separately reviewed domain Plan/Apply with before-state and rollback.
-
-See [ADR-005](adr/ADR-005-dr-hostname-and-environment-domain-policy.md).
+Remove the exact obsolete DNS records, Vercel domains and Cloudflare Access resources for `staging.qidaigo.com` and `dr.qidaigo.com` during the separately authorized retirement. Verify the Primary project, aliases, backend and real public paths before and after that operation.
 
 ## Feature rollout
 
@@ -191,23 +147,7 @@ bootstrap and teardown procedure is still required.
 
 ## Promotion sequence
 
-1. Local CI passes.
-2. The Pull Request's paired Supabase and Vercel Preview validation passes.
-3. The exact source tree is merged to the `staging` Git branch.
-4. The Staging push repeats deterministic local readiness checks but does not
-   connect to the Production DR candidate.
-5. A `staging` to `main` Pull Request repeats CI and paired Preview validation.
-6. The exact verified Staging tree is promoted to `main`.
-7. Run the protected DR schema Plan/Apply and verify fenced DR first.
-8. Run the Production Readiness Plan/Apply, bound to that DR schema run, to
-   migrate Primary and promote compatible code while new feature writes remain
-   disabled.
-9. Run the upgrade-only replication Plan/Apply, bound to the successful
-   Production run, then require snapshot/readiness success before canary or
-   feature enablement.
-
-The automatic `main` push only creates an early Production Plan signal; it does
-not apply a database migration or deploy Production.
+Open the release PR against `main`. Bind its reviewed base and head to the protected Preview environment as described in ADR-007. Run database and affected user journeys on its paired Preview. The Production workflow checks the same main/staging Git tree and verifies the owner-run Preview migration receipt before obtaining temporary Primary database access. An approved manual Apply must use the same successful Preview run and attempt, pending SQL and immutable Production Plan. Main pushes run local verification only.
 
 ## Rollback
 
@@ -218,32 +158,8 @@ not apply a database migration or deploy Production.
   runbook.
 - Preview Branches may be deleted and recreated because they contain only
   synthetic data.
-- Production Primary and Production DR are never reset by CI.
+- Production Primary is never reset by CI.
 
-## Persistent Staging exit criteria
+## Release evidence
 
-Persistent Staging may be removed only after all of the following are true:
-
-1. At least three consecutive Pull Requests pass the ephemeral database
-   workflow.
-2. Vercel Preview uses the matching Preview Branch and never a Production URL.
-3. Edge Functions deploy and smoke successfully on Preview.
-4. Authentication uses a safe Preview configuration or approved OAuth mock.
-5. QR, Staff, KDS, merchant and admin smoke tests pass on Preview.
-6. Migration history and database lint pass.
-7. Preview Branch deletion on Pull Request close is observed.
-8. No Preview resource remains after a manual run.
-9. GitHub `Preview` and `production` Environments have appropriate approval and
-   branch protection.
-10. Production rollback and incident procedures are exercised.
-11. The user explicitly approves decommissioning persistent Staging.
-
-## Current limitations
-
-- GitHub Environment protection reviewers are not configured.
-- Production DR is an existing standby. Bootstrap remains available only for a
-  separately approved first-time creation or rebuild, not routine releases.
-- A measured Production failover RTO/RPO does not exist until the protected DR
-  drill succeeds.
-- Primary and DR are both in Tokyo, so this design does not cover a complete
-  regional outage.
+Record the exact Preview run and artifact, matching source and migration trees, protected Plan and Apply IDs, deployed revision, live Primary login, valid QR/order and other affected flows. Use the incident and rollback runbooks for recovery.

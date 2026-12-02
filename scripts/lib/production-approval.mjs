@@ -10,10 +10,6 @@ const MAX_CLOCK_SKEW_MS = 5 * 60 * 1_000;
 export const PRODUCTION_PLAN_TTL_MS = 24 * 60 * 60 * 1_000;
 
 export const PRODUCTION_OPERATIONS = Object.freeze({
-  "dr-staging-conversion": {
-    workflowPath: ".github/workflows/dr-staging-conversion.yml",
-    allowedPlanEvents: ["workflow_dispatch"],
-  },
   "production-public-order-secret-recovery": {
     workflowPath: ".github/workflows/production-public-order-secret-recovery.yml",
     allowedPlanEvents: ["workflow_dispatch"],
@@ -25,38 +21,6 @@ export const PRODUCTION_OPERATIONS = Object.freeze({
   "production-migrations": {
     workflowPath: ".github/workflows/production-readiness.yml",
     allowedPlanEvents: ["push", "workflow_dispatch"],
-  },
-  "production-dr-bootstrap": {
-    workflowPath: ".github/workflows/production-dr-operations.yml",
-    allowedPlanEvents: ["workflow_dispatch"],
-  },
-  "production-dr-drill": {
-    workflowPath: ".github/workflows/production-dr-operations.yml",
-    allowedPlanEvents: ["workflow_dispatch"],
-  },
-  "production-dr-schema": {
-    workflowPath: ".github/workflows/production-dr-operations.yml",
-    allowedPlanEvents: ["workflow_dispatch"],
-  },
-  "production-dr-incremental-replication": {
-    workflowPath: ".github/workflows/production-dr-operations.yml",
-    allowedPlanEvents: ["workflow_dispatch"],
-  },
-  "production-dr-replication-conflict-repair": {
-    workflowPath: ".github/workflows/production-dr-operations.yml",
-    allowedPlanEvents: ["workflow_dispatch"],
-  },
-  "production-dr-operator-entry": {
-    workflowPath: ".github/workflows/production-dr-operator-entry.yml",
-    allowedPlanEvents: ["workflow_dispatch"],
-  },
-  "production-dr-operator-update": {
-    workflowPath: ".github/workflows/production-dr-operator-entry.yml",
-    allowedPlanEvents: ["workflow_dispatch"],
-  },
-  "production-storage-canary": {
-    workflowPath: ".github/workflows/production-dr-operations.yml",
-    allowedPlanEvents: ["workflow_dispatch"],
   },
   "status-page-deploy": {
     workflowPath: ".github/workflows/status-page-deploy.yml",

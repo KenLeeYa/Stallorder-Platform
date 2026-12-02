@@ -19,6 +19,17 @@ const env = {
 const binding = appPreviewEvent(event, env);
 
 describe("dedicated application Preview", () => {
+  it("admits a direct-to-main PR only for its exact reviewed source tuple", () => {
+    const pr = structuredClone(event);
+    pr.pull_request.base.ref = "main";
+    const { number, base, head } = pr.pull_request;
+    const pinned = { ...env, REVIEWED_PREVIEW_SOURCE: [number, base.sha, head.sha].join(":") };
+    expect(appPreviewEvent(pr, pinned).reviewedRelease).toBe(true);
+    expect(() => appPreviewEvent(pr, env)).toThrow();
+    pr.pull_request.head.sha = "c".repeat(40);
+    expect(() => appPreviewEvent(pr, pinned)).toThrow();
+  });
+
   it.each([
     [417, "codex/pr365-menu-search", "staging", "d59f693fa4d6273f30b3bb8de08ad28f7cb4dddc", "codex/pr365-menu-search"],
     [423, "staging", "main", "0079effa188847f2d3c832c8413e59b82ba5689c", "codex/pr423-menu-search-preview"],

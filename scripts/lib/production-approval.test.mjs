@@ -63,10 +63,6 @@ function validate(receipt = validReceipt(), overrides = {}) {
 }
 
 describe("production approval receipts", () => {
-  it("binds DR conversion to its own protected workflow", () => {
-    const receipt = validReceipt({ operation: "dr-staging-conversion" });
-    expect(receipt.workflowPath).toBe(".github/workflows/dr-staging-conversion.yml");
-  });
   it("creates and validates an immutable receipt for the verified Staging tree", () => {
     expect(validate()).toMatchObject({
       operation: "production-migrations",
@@ -93,37 +89,13 @@ describe("production approval receipts", () => {
     })).toMatchObject({ operation: "production-application" });
   });
 
-  it("binds a DR operator entry Apply to its dedicated domain workflow", () => {
-    const parameters = {
-      hostname: "dr.qidaigo.com",
-      projectName: "stallorder-dr",
-      protection: "CLOUDFLARE_ACCESS_PLUS_VERCEL_STANDARD",
-      retireLegacyStaging: true,
-    };
-    const receipt = validReceipt({
-      operation: "production-dr-operator-entry",
-      parameters,
-    });
-
-    expect(validate(receipt, {
-      expected: {
-        operation: "production-dr-operator-entry",
-        parameters,
-      },
-      runMetadata: validMetadata({
-        path: ".github/workflows/production-dr-operator-entry.yml",
-        event: "workflow_dispatch",
-      }),
-    })).toMatchObject({ operation: "production-dr-operator-entry" });
-  });
-
   it("binds predecessor evidence to a completed successful operation run", () => {
     const evidence = createProductionOperationEvidence({
       repository: "KenLeeYa/Stallorder-Platform",
       runId: "40723323487",
       commitSha: COMMIT_SHA,
       treeSha: TREE_SHA,
-      operation: "production-dr-schema",
+      operation: "production-migrations",
       completedBy: "KenLeeYa",
     });
     const expected = {
@@ -131,13 +103,13 @@ describe("production approval receipts", () => {
       runId: "40723323487",
       commitSha: COMMIT_SHA,
       treeSha: TREE_SHA,
-      operation: "production-dr-schema",
+      operation: "production-migrations",
       repositoryOwner: "KenLeeYa",
       verifyingActor: "KenLeeYa",
     };
     const runMetadata = validMetadata({
       id: 40723323487,
-      path: ".github/workflows/production-dr-operations.yml",
+      path: ".github/workflows/production-readiness.yml",
       event: "workflow_dispatch",
     });
 
@@ -146,7 +118,7 @@ describe("production approval receipts", () => {
       expected,
       runMetadata,
     })).toMatchObject({
-      operation: "production-dr-schema",
+      operation: "production-migrations",
       runId: "40723323487",
     });
     expect(() => validateProductionOperationEvidence({

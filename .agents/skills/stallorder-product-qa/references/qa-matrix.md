@@ -203,7 +203,11 @@ For responsive shell, modal, toolbar, dashboard, catalog, or reporting changes, 
 | `QA-INV-01` | `INV-001`–`INV-003` | Merchant-order and platform-billing invoices remain separate; tenant FK/RLS, idempotent state transitions, disabled live flags, and mock/contract behavior pass. |
 | `QA-MOB-01` | `MOB-001`–`MOB-004` | Native API/session boundaries are distinct from browser cookies; RBAC/tenant tests and feature flags pass. |
 
-### Protected release and DR
+### Protected releases
+
+Production migrations require the same successful owner-run PR Preview, attempt, release tree, migration tree and pending additive SQL in Plan and Apply. Run the affected-flow and rollback checks on Primary at release.
+
+### Historical DR cases (superseded by ADR-007)
 
 | ID | Requirements | Assertion |
 |---|---|---|
@@ -259,6 +263,6 @@ Responsive/browser evidence:
 Performance before/after:
 Security scans and findings:
 Skipped / not evaluated:
-Staging / DR / Production receipts:
+Preview / Production receipts:
 Live smoke and rollback state:
 ```
