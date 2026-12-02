@@ -4,6 +4,8 @@
 
 本模組提供可選擇的 LINE 帳號綁定、訂單確認／可取餐／取消通知，以及以目前菜單重建購物車的再次點餐流程。顧客不需要登入 LINE 即可先完成 QR 點餐，LINE 授權只會在訂單成立後由顧客主動啟用。
 
+通知從交易商家自己的 LINE 官方帳號發出。設定時請確認 Messaging API 與 LINE Login channel 都在該商家的同一個 Provider，並將 Login channel 連結到該 OA。顧客在 A 店綁定訂單後，到 B 店點餐仍須另外授權。平台會員登入與這項訂單通知授權分開處理。[ADR-008 商家自有 LINE 官方帳號](adr/ADR-008-merchant-owned-line-official-accounts.md)
+
 ## 資料與執行流程
 
 1. `/order/:trackingToken` 透過 `manage-line-link` Edge Function 驗證 tracking token、裝置雜湊、rate limit、訂單與方案權限。

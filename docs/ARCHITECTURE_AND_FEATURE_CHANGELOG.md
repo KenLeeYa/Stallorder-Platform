@@ -1,3 +1,7 @@
+## 2026-12-02 — Merchant-owned LINE official accounts
+
+Accepted by Kenny. Each merchant owns the OA and Provider used for its order notifications. LINE Login and Messaging API channels belong to the same merchant Provider. Consent is scoped to the order and notification integration. Platform membership requires independent identity verification. ADR-008 supersedes the platform OA and member-login designs in PRs #365 and #427. The notification schema and merchant setup guide were checked against this decision. This documentation change has no runtime deployment. [ADR-008](adr/ADR-008-merchant-owned-line-official-accounts.md)
+
 ## 2026-11-14 — Proposed old-App credential handoff and Preview deployment correction
 
 Actual Preview baseline43607895322 passed cold database authentication but failed before deployment. Vercel-token normalization differed between access verification and the new producer; the mask-all loop also rendered JSON booleans and source/origin evidence unusable. Normalize only the provider token, retain its verified bytes through a masked job-local handoff, and mask an explicit credential allowlist. Database password bytes and all existing target/source guards remain exact. Add bounded failure-stage labels and regression coverage for the complete handoff, readback and evidence preservation.
