@@ -110,7 +110,7 @@ export function QrOrderMenu({
       ) : null}
       {term && matches.length === 0 ? <p role="status" className="mt-3 text-sm">{copy.menuSearchEmpty}</p> : null}
       {categories.length > 0 && matchingCategories?.size !== 0 ? (
-        <nav data-testid="qr-category-navigation" aria-label={copy.categoryNavigation} style={{ position: "sticky", top: "var(--storefront-mode-nav-height, 0px)" }} className="z-30 -mx-4 mt-5 flex gap-2 overflow-x-auto border-y border-stone-200 bg-stone-50/95 px-4 py-2 backdrop-blur sm:mx-0 sm:px-3">
+        <nav data-testid="qr-category-navigation" aria-label={copy.categoryNavigation} style={{ position: "sticky", top: "var(--storefront-mode-nav-height, env(safe-area-inset-top, 0px))" }} className="z-30 -mx-4 mt-5 flex gap-2 overflow-x-auto border-y border-stone-200 bg-stone-50/95 px-4 py-2 backdrop-blur sm:mx-0 sm:px-3">
           {categories.map((category, index) => !matchingCategories || matchingCategories.has(category) ? (
             <a key={category} href={`#qr-category-${index}`} className="inline-flex min-h-10 shrink-0 items-center rounded-md border border-stone-300 bg-white px-3 text-sm font-semibold text-stone-700">
               {localizedCategory(category)}
@@ -130,7 +130,7 @@ export function QrOrderMenu({
           </p>
         ) : null}
         {categories.map((category, categoryIndex) => !matchingCategories || matchingCategories.has(category) ? (
-          <section key={category} id={`qr-category-${categoryIndex}`} style={{ scrollMarginTop: "calc(var(--storefront-mode-nav-height, 0px) + 5rem)" }}>
+          <section key={category} id={`qr-category-${categoryIndex}`} style={{ scrollMarginTop: "calc(var(--storefront-mode-nav-height, env(safe-area-inset-top, 0px)) + 5rem)" }}>
             <h2 className="mb-2 text-sm font-semibold text-stone-500 sm:mb-3">{localizedCategory(category)}</h2>
             <div className="grid gap-2 sm:gap-3">
               {matches.filter((product) => product.category === category).map((product, productIndex, categoryProducts) => {
@@ -200,7 +200,7 @@ export function QrOrderMenu({
                       </div>
                     </div>
                     {!soldOut && configurable && configuringProductId === product.id && !sessionExpiryDialogOpen && draft.quantity > 0 ? (
-                      <div className="fixed inset-0 z-[76] flex items-end justify-center bg-black/60 sm:items-center sm:p-4">
+                      <div className="safe-area-sheet fixed inset-0 z-[76] flex items-end justify-center bg-black/60 sm:items-center sm:p-4">
                         <section
                           ref={configurationRef}
                           role="dialog"
@@ -208,7 +208,7 @@ export function QrOrderMenu({
                           aria-labelledby={`qr-product-configuration-${product.id}`}
                           tabIndex={-1}
                           data-testid="qr-product-configuration"
-                          className="flex max-h-[100dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl bg-white text-stone-900 shadow-2xl outline-none sm:max-h-[calc(100dvh-2rem)] sm:rounded-2xl"
+                          className="flex max-h-full w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl bg-white text-stone-900 shadow-2xl outline-none sm:max-h-[calc(100dvh-2rem)] sm:rounded-2xl"
                         >
                           <header className="flex shrink-0 items-start justify-between gap-4 border-b border-stone-200 px-4 py-4 sm:px-6">
                             <div className="min-w-0">

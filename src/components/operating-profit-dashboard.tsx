@@ -270,9 +270,9 @@ function ExpenseCorrectionDialog({
   onClose: () => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
 }) {
-  return <div className="fixed inset-0 z-[90] overflow-y-auto bg-black/60" data-testid="operating-expense-correction-dialog">
+  return <div className="fixed inset-0 z-[90] overflow-y-auto bg-black/60 safe-area-frame" data-testid="operating-expense-correction-dialog">
     <div className="flex min-h-full items-stretch justify-center sm:items-start sm:p-4">
-      <section role="dialog" aria-modal="true" aria-labelledby="operating-expense-correction-title" className="flex min-h-dvh w-full max-w-3xl flex-col bg-stone-50 shadow-2xl sm:min-h-0 sm:max-h-[calc(100vh-2rem)] sm:rounded-2xl">
+      <section role="dialog" aria-modal="true" aria-labelledby="operating-expense-correction-title" className="flex w-full max-w-3xl flex-col bg-stone-50 shadow-2xl sm:min-h-0 sm:max-h-[calc(100vh-2rem)] sm:rounded-2xl">
         <header className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-stone-200 bg-white p-4 sm:rounded-t-2xl sm:p-5">
           <div><h2 id="operating-expense-correction-title" className="text-xl font-semibold text-stone-950">更正已入帳支出</h2><p className="mt-1 text-sm leading-6 text-stone-600">原紀錄會保留；儲存後會建立一筆更正版並重新計算報表。</p></div>
           <button type="button" autoFocus disabled={busy} onClick={onClose} aria-label="關閉更正視窗" className="inline-flex min-h-12 min-w-12 shrink-0 items-center justify-center rounded-xl border border-stone-300 bg-white text-stone-700 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-teal-200 disabled:opacity-50"><X className="h-6 w-6" aria-hidden="true" /></button>

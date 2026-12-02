@@ -456,3 +456,7 @@ The catalog candidate incorporates the released WebPRNT fix. Pre-integration cat
 ## 2026-11-28 - Direct automatic ticket selection after checkout
 
 Proposed. Field feedback identified a delay after checkout completed. Three staff POS tickets after #433 had a median 4.291 seconds from enqueue to claim. The connected agent now requests the next eligible ticket directly, including after successful table checkout, and avoids dashboard reads on acknowledgements. Physical timing and release acceptance are pending.
+
+## 2026-12-03 — 行動安全區與預設邊框（A-4、X-3）
+
+狀態為本機工作樹修正。Tailwind 基礎邊框使用既有主題色票。根 viewport 啟用 cover，平台管理、商家、店員、廚房、PWA 與消費者點餐的貼邊控制項依安全區配置。以離線 Vitest／Chromium 對照原版與修正版，核對雙主題計算樣式、Next viewport 標籤及操作項的位置。完整案例在 `src/components/viewport-safe-area.browser.test.ts`。發布證據僅涵蓋本機建置與測試，部署狀態為未發布。

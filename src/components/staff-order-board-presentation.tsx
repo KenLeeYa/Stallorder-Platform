@@ -457,7 +457,7 @@ function StaffOrderBoardToolbar({
     }));
   return (
     <>
-      <header data-testid="staff-sticky-header" className="sticky top-0 z-50 -mx-4 min-w-0 overflow-x-clip overflow-y-visible border-b border-stone-200 bg-white px-4 pb-1 shadow-sm print:static print:border-0 print:bg-transparent print:px-0 print:shadow-none sm:mx-0 sm:px-0">
+      <header data-testid="staff-sticky-header" className="safe-area-sticky-top sticky top-0 z-50 -mx-4 min-w-0 overflow-x-clip overflow-y-visible border-b border-stone-200 bg-white px-4 pb-1 shadow-sm print:static print:border-0 print:bg-transparent print:px-0 print:shadow-none sm:mx-0 sm:px-0">
         <div className="flex min-h-11 min-w-0 flex-wrap items-center justify-between gap-2 py-1 print:hidden min-[360px]:flex-nowrap sm:gap-4">
           <div className="min-w-0 flex-1 basis-32">
             <h1 className="truncate text-sm font-semibold sm:text-base">{stall.name}</h1>

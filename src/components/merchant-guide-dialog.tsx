@@ -163,7 +163,7 @@ export function MerchantGuideDialog({ scope }: { scope: MerchantGuideScope }) {
       {open && typeof document !== "undefined" ? createPortal(
         <div
           data-testid="merchant-guide-backdrop"
-          className="fixed inset-0 z-[110] grid place-items-center overflow-hidden bg-black/65 p-0 sm:p-4"
+          className="safe-area-frame fixed inset-0 z-[110] grid grid-rows-[minmax(0,1fr)] place-items-center overflow-hidden bg-black/65 p-0 sm:p-4"
           onMouseDown={(event) => {
             if (event.currentTarget === event.target) setOpen(false);
           }}
@@ -175,7 +175,7 @@ export function MerchantGuideDialog({ scope }: { scope: MerchantGuideScope }) {
             aria-modal="true"
             aria-labelledby="merchant-guide-title"
             aria-describedby="merchant-guide-subtitle"
-            className="flex h-[100dvh] w-full min-w-0 flex-col overflow-hidden bg-white text-stone-950 shadow-2xl sm:h-auto sm:max-h-[min(90dvh,54rem)] sm:max-w-6xl sm:rounded-2xl"
+            className="flex h-full w-full min-w-0 flex-col overflow-hidden bg-white text-stone-950 shadow-2xl sm:h-auto sm:max-h-[min(90dvh,54rem)] sm:max-w-6xl sm:rounded-2xl"
           >
             <header className="flex min-h-16 items-start gap-3 border-b border-stone-200 px-4 py-3 sm:px-5">
               <span className="mt-0.5 hidden h-11 w-11 shrink-0 place-items-center rounded-xl bg-teal-100 text-teal-800 sm:grid">
