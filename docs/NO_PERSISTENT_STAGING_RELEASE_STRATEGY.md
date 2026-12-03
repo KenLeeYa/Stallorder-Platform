@@ -1,5 +1,7 @@
 # No-Persistent-Staging Release Strategy
 
+新版目標與切換順序見 [ADR-007](adr/ADR-007-main-pr-acceptance-and-production-approval.md)。各項切換須另經 KY 授權。在對應 gate 完成遷移前，依本手冊現行驗收及回復規則操作。
+
 ## Current status
 
 StallOrder has completed the Preview handoff:

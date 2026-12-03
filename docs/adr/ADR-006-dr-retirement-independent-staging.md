@@ -1,7 +1,7 @@
 # ADR-006: Retire the old DR into independent Staging
 
 - Date: 2026-10-21
-- Status: Owner approved; implementation and restore qualification in progress.
+- Status: Superseded by [ADR-007](ADR-007-main-pr-acceptance-and-production-approval.md).
 - Supersedes: ADR-005 decisions 2–6 and the DR readiness/replication release gates
   only after this conversion's acceptance evidence is complete. Until then the
   existing endpoint remains fenced; do not present it as ready Staging.
