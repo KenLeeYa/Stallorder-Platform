@@ -456,3 +456,7 @@ The catalog candidate incorporates the released WebPRNT fix. Pre-integration cat
 ## 2026-11-28 - Direct automatic ticket selection after checkout
 
 Proposed. Field feedback identified a delay after checkout completed. Three staff POS tickets after #433 had a median 4.291 seconds from enqueue to claim. The connected agent now requests the next eligible ticket directly, including after successful table checkout, and avoids dashboard reads on acknowledgements. Physical timing and release acceptance are pending.
+
+## 2026-12-04 — Proposed automatic Plan and independently approved Apply
+
+[Scheme X](proposals/production-application-x/README.md) describes a read-only main-push Plan, App-initiated Apply, KY environment review and versioned single-use receipts. Both YAML proposals live outside Actions discovery and stop at unimplemented control boundaries. Verification covers YAML structure, links and unchanged active workflow/approval sources. No runtime cutover or Production release.
