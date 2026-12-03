@@ -1,3 +1,9 @@
+## 2026-12-03 — Merchant business hours and payment settings
+
+Implemented locally on `22dd1251`. Business hours keep the closed label on one line and provide 44 px time fields, checkbox labels and save targets. Existing payment rows use 44 px actions. Deletion opens a localized confirmation with Cancel focused. Cancel, Escape and backdrop dismissal preserve edits and restore focus. Confirmation uses the existing payment deletion command and success feedback.
+
+Isolated Chromium with synthetic data reproduced the English label wrap at 640–1440 px, 40 px controls and the native payment prompt. All 31 regression cases passed after the change. No hosted verification or deployment.
+
 ## 2026-11-14 — Proposed old-App credential handoff and Preview deployment correction
 
 Actual Preview baseline43607895322 passed cold database authentication but failed before deployment. Vercel-token normalization differed between access verification and the new producer; the mask-all loop also rendered JSON booleans and source/origin evidence unusable. Normalize only the provider token, retain its verified bytes through a masked job-local handoff, and mask an explicit credential allowlist. Database password bytes and all existing target/source guards remain exact. Add bounded failure-stage labels and regression coverage for the complete handoff, readback and evidence preservation.

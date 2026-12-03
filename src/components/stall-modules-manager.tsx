@@ -1,11 +1,12 @@
 "use client";
 
 import { useMerchantMessages } from "@/lib/messages/merchant-client";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { CalendarClock, ChevronRight, Copy, Dices, FileDown, Languages, MapPinned, MessageCircle, Percent, Plus, Printer, QrCode, RotateCw, Save, Search, ShoppingBag, SlidersHorizontal, Trash2, Truck, Utensils, WalletCards, X } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { CollapsibleSectionSummary } from "@/components/collapsible-section-summary";
+import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog";
 import { DiningFloorEditor } from "@/components/dining-floor-editor";
 import { LocaleFlag } from "@/components/locale-flag";
 import { SettingsFeedbackDialog } from "@/components/settings-feedback-dialog";
@@ -190,6 +191,8 @@ export function StallModulesManager({
     rotationDegrees: 0,
   });
   const [newPayment, setNewPayment] = useState<PaymentDraft>({ code: "", name: "", kind: "CUSTOM", isEnabled: true, sortOrder: initialState.paymentOptions.length + 1 });
+  const [pendingPayment, setPendingPayment] = useState<ModuleState["paymentOptions"][number] | null>(null);
+  const cancelPaymentDelete = useCallback(() => setPendingPayment(null), []);
   const [newDiscount, setNewDiscount] = useState<DiscountDraft>({ name: "", rateBps: 9000, isEnabled: true, sortOrder: initialState.discounts.length + 1 });
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -962,10 +965,31 @@ export function StallModulesManager({
           </div>
           <div className="divide-y divide-stone-200">{state.paymentOptions.map((option) => {
             const scope = `payment-${option.id}`;
-            return <div key={option.id} className="grid gap-2 py-4 sm:grid-cols-[110px_1fr_150px_80px_auto] sm:items-end"><TextInput label={label("代碼")} value={option.code} fieldKey={fieldKey(scope, "code")} error={errorFor(scope, "code")} maxLength={30} pattern="[A-Za-z0-9_-]+" onChange={(code) => updatePayment(option.id, { code: code.toUpperCase() })} /><TextInput label={label("名稱")} value={option.name} fieldKey={fieldKey(scope, "name")} error={errorFor(scope, "name")} onChange={(name) => updatePayment(option.id, { name })} /><PaymentKind value={option.kind} fieldKey={fieldKey(scope, "kind")} error={errorFor(scope, "kind")} onChange={(kind) => updatePayment(option.id, { kind })} /><NumberInput label={label("排序")} value={option.sortOrder} fieldKey={fieldKey(scope, "sortOrder")} error={errorFor(scope, "sortOrder")} onChange={(sortOrder) => updatePayment(option.id, { sortOrder })} /><div className="flex gap-2"><button type="button" role="switch" aria-checked={option.isEnabled} onClick={() => updatePayment(option.id, { isEnabled: !option.isEnabled })} className="h-10 rounded-md border border-stone-300 px-3 text-xs font-semibold">{option.isEnabled ? label("已啟用") : label("已停用")}</button><button type="button" title={m("儲存 {value0}", { value0: option.name })} onClick={() => void run({ operation: "UPDATE_PAYMENT_OPTION", paymentOptionId: option.id, code: option.code, name: option.name, kind: option.kind, isEnabled: option.isEnabled, sortOrder: option.sortOrder }, label("付款方式已儲存。"))} className="grid h-10 w-10 place-items-center rounded-md bg-stone-900 text-white"><Save className="h-4 w-4" /></button><button type="button" title={m("刪除 {value0}", { value0: option.name })} onClick={() => { if (window.confirm(m("確定刪除 {value0}？歷史付款仍會保留名稱。", { value0: option.name }))) void run({ operation: "DELETE_PAYMENT_OPTION", paymentOptionId: option.id }, label("付款方式已刪除。")); }} className="grid h-10 w-10 place-items-center rounded-md border border-red-300 text-red-700"><Trash2 className="h-4 w-4" /></button></div></div>;
+            return <div key={option.id} className="grid gap-2 py-4 sm:grid-cols-[110px_1fr_150px_80px_auto] sm:items-end">
+              <TextInput label={label("代碼")} value={option.code} fieldKey={fieldKey(scope, "code")} error={errorFor(scope, "code")} maxLength={30} pattern="[A-Za-z0-9_-]+" onChange={(code) => updatePayment(option.id, { code: code.toUpperCase() })} />
+              <TextInput label={label("名稱")} value={option.name} fieldKey={fieldKey(scope, "name")} error={errorFor(scope, "name")} onChange={(name) => updatePayment(option.id, { name })} />
+              <PaymentKind value={option.kind} fieldKey={fieldKey(scope, "kind")} error={errorFor(scope, "kind")} onChange={(kind) => updatePayment(option.id, { kind })} />
+              <NumberInput label={label("排序")} value={option.sortOrder} fieldKey={fieldKey(scope, "sortOrder")} error={errorFor(scope, "sortOrder")} onChange={(sortOrder) => updatePayment(option.id, { sortOrder })} />
+              <div className="flex flex-wrap gap-2">
+                <button type="button" role="switch" aria-checked={option.isEnabled} onClick={() => updatePayment(option.id, { isEnabled: !option.isEnabled })} className="min-h-11 min-w-11 rounded-md border border-stone-300 px-3 text-xs font-semibold">{option.isEnabled ? label("已啟用") : label("已停用")}</button>
+                <button type="button" title={m("儲存 {value0}", { value0: option.name })} onClick={() => void run({ operation: "UPDATE_PAYMENT_OPTION", paymentOptionId: option.id, code: option.code, name: option.name, kind: option.kind, isEnabled: option.isEnabled, sortOrder: option.sortOrder }, label("付款方式已儲存。"))} className="grid h-11 w-11 place-items-center rounded-md bg-stone-900 text-white"><Save className="h-4 w-4" /></button>
+                <button type="button" title={m("刪除 {value0}", { value0: option.name })} aria-haspopup="dialog" onClick={event => { event.currentTarget.focus(); setPendingPayment(option); }} className="grid h-11 w-11 place-items-center rounded-md border border-red-300 text-red-700"><Trash2 className="h-4 w-4" /></button>
+              </div>
+            </div>;
           })}</div>
         </div>
       </section>
+
+      {pendingPayment && <ConfirmDeleteDialog
+        title={m("刪除付款方式")}
+        description={m("確定刪除 {value0}？歷史付款仍會保留名稱。", { value0: pendingPayment.name })}
+        cancelLabel={m("取消")} deleteLabel={m("刪除")}
+        onCancel={cancelPaymentDelete}
+        onConfirm={() => {
+          setPendingPayment(null);
+          void run({ operation: "DELETE_PAYMENT_OPTION", paymentOptionId: pendingPayment.id }, label("付款方式已刪除。"));
+        }}
+      />}
 
       <section
         id="discount-options"
