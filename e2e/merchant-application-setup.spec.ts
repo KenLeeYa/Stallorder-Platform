@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 import { hash } from "bcryptjs";
-import { dismissStaffStartReminder, gotoLocalPath } from "./local-navigation";
+import { expectStaffBoardReady, gotoLocalPath } from "./local-navigation";
 
 loadLocalEnv();
 assertLocalDatabase();
@@ -187,7 +187,7 @@ test.describe("商家申請、核准、測試訂單與開放接單", () => {
     })).toBe(0);
 
     await gotoLocalPath(page, `/staff/${requestedSlug}`);
-    await dismissStaffStartReminder(page);
+    await expectStaffBoardReady(page);
     const orderSelector = page
       .getByTestId("staff-order-list-pane")
       .getByRole("button")

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 import {
-  dismissStaffStartReminder,
+  expectStaffBoardReady,
   qrProductSelectionControl,
 } from "./local-navigation";
 import { createOpenQrFixture } from "./open-qr-fixture";
@@ -196,7 +196,7 @@ test("重掃同一 QR 找回原訂單，遺失三位數取餐碼時可人工核�
     const staffPage = await staffContext.newPage();
     await login(staffPage, "staff@stallorder.test");
     await staffPage.goto("/staff/aming-chicken");
-    await dismissStaffStartReminder(staffPage);
+    await expectStaffBoardReady(staffPage);
     const staffOrder = staffPage
       .getByTestId("staff-order-list-pane")
       .getByRole("button")

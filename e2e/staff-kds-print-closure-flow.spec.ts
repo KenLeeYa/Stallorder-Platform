@@ -5,7 +5,7 @@ import { expect, test, type Page, type Request, type Response } from "@playwrigh
 import { PrismaClient } from "@prisma/client";
 import { derivePublicOrderTokens } from "../supabase/functions/_shared/crypto";
 import {
-  dismissStaffStartReminder,
+  expectStaffBoardReady,
   loginLocalTestAccount,
   qrProductSelectionControl,
 } from "./local-navigation";
@@ -278,7 +278,7 @@ test.describe("單店員 KDS／列印分流與公休公告", () => {
       ).toHaveCount(0);
 
       await ownerPage.goto(`/staff/${stallSlug}`);
-      await dismissStaffStartReminder(ownerPage);
+      await expectStaffBoardReady(ownerPage);
       const visibleHeader = ownerPage
         .locator('[data-testid="staff-sticky-header"]:visible')
         .last();
@@ -398,7 +398,7 @@ test.describe("單店員 KDS／列印分流與公休公告", () => {
         new RegExp(`/staff/${stallSlug}`),
       );
       await staffPage.goto(`/staff/${stallSlug}`);
-      await dismissStaffStartReminder(staffPage);
+      await expectStaffBoardReady(staffPage);
       const ticket = staffPage
         .getByRole("article")
         .filter({ hasText: order.customerName });
@@ -498,7 +498,7 @@ test.describe("單店員 KDS／列印分流與公休公告", () => {
         new RegExp(`/staff/${stallSlug}`),
       );
       await staffPage.goto(`/staff/${stallSlug}`);
-      await dismissStaffStartReminder(staffPage);
+      await expectStaffBoardReady(staffPage);
       const ticket = staffPage
         .getByRole("article")
         .filter({ hasText: order.customerName });
@@ -613,7 +613,7 @@ test.describe("單店員 KDS／列印分流與公休公告", () => {
         new RegExp(`/staff/${stallSlug}`),
       );
       await staffPage.goto(`/staff/${stallSlug}`);
-      await dismissStaffStartReminder(staffPage);
+      await expectStaffBoardReady(staffPage);
       const ticket = staffPage
         .getByRole("article")
         .filter({ hasText: order.customerName });
@@ -731,7 +731,7 @@ test.describe("單店員 KDS／列印分流與公休公告", () => {
       });
 
       await staffPage.goto(`/staff/${stallSlug}`);
-      await dismissStaffStartReminder(staffPage);
+      await expectStaffBoardReady(staffPage);
       await expect(
         staffPage.getByRole("article").filter({ hasText: order.customerName }),
       ).toHaveCount(0);
@@ -782,7 +782,7 @@ test.describe("單店員 KDS／列印分流與公休公告", () => {
       const page = await context.newPage();
       await loginLocalTestAccount(page, "staff@stallorder.test", password);
       await page.goto(`/staff/${stallSlug}`);
-      await dismissStaffStartReminder(page);
+      await expectStaffBoardReady(page);
       const main = page.locator("#main-content");
       const ticket = main.getByRole("article").filter({ hasText: order.customerName });
       await expect(ticket).toContainText("列印需要處理");
@@ -821,7 +821,7 @@ test.describe("單店員 KDS／列印分流與公休公告", () => {
 
       await page.setViewportSize({ width: 1024, height: 768 });
       await page.reload();
-      await dismissStaffStartReminder(page);
+      await expectStaffBoardReady(page);
       await main.getByTestId("staff-order-list-pane").getByRole("button")
         .filter({ hasText: order.customerName }).click();
       const actions = main.getByTestId("staff-order-actions-pane");

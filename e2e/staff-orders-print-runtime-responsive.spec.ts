@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { expect, test } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 import {
-  dismissStaffStartReminder,
+  expectStaffBoardReady,
   gotoLocalPath,
   loginLocalTestAccount,
 } from "./local-navigation";
@@ -83,7 +83,7 @@ test("店員訂單在手機採單欄，平板與桌機採清單、品項、操�
   await loginLocalTestAccount(page, "staff@stallorder.test", password);
   await page.setViewportSize({ width: 390, height: 844 });
   await gotoLocalPath(page, `/staff/${stallSlug}`);
-  await dismissStaffStartReminder(page);
+  await expectStaffBoardReady(page);
 
   const workspace = page.locator("#main-content").getByTestId("staff-primary-workspace");
   await expect(workspace).toHaveCount(1);

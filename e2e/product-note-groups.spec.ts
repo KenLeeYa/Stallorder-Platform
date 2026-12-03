@@ -9,7 +9,7 @@ import { PrismaClient, type Prisma } from "@prisma/client";
 import { hash } from "bcryptjs";
 import type { ProductNoteTransfer } from "../src/lib/product-note-transfer";
 import {
-  dismissStaffStartReminder,
+  expectStaffBoardReady,
   continueQrCheckout,
   loginLocalTestAccount,
   openSharedCatalogManagement,
@@ -247,7 +247,7 @@ async function login(page: Page, email: string) {
       /\/merchant\/dashboard(?:\?organizationId=|$)|\/staff\//,
     );
     if (email === "staff@stallorder.test")
-      await dismissStaffStartReminder(page);
+      await expectStaffBoardReady(page);
     return;
   }
   await loginLocalTestAccount(page, email, password);
@@ -255,7 +255,7 @@ async function login(page: Page, email: string) {
   await expect(page).toHaveURL(
     /\/merchant\/dashboard(?:\?organizationId=|$)|\/staff\//,
   );
-  if (email === "staff@stallorder.test") await dismissStaffStartReminder(page);
+  if (email === "staff@stallorder.test") await expectStaffBoardReady(page);
   authCookies.set(email, await page.context().cookies());
 }
 
@@ -1609,7 +1609,7 @@ test("QR 註記選擇會由後端驗價並顯示於店員訂單", async ({ brows
   const staffPage = await staffContext.newPage();
   await login(staffPage, "staff@stallorder.test");
   await staffPage.goto("/staff/aming-chicken");
-  await dismissStaffStartReminder(staffPage);
+  await expectStaffBoardReady(staffPage);
   const staffOrder = staffPage
     .getByTestId("staff-order-list-pane")
     .getByRole("button")

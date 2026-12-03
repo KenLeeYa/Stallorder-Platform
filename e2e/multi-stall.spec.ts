@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { PrismaClient, type Prisma } from "@prisma/client";
 import {
-  dismissStaffStartReminder,
+  expectStaffBoardReady,
   gotoLocalPath,
   openSharedCatalogProductActions,
 } from "./local-navigation";
@@ -581,7 +581,7 @@ test.describe("多攤位商戶關鍵流程", () => {
         exact: true,
       }),
     ).toBeVisible();
-    await dismissStaffStartReminder(page);
+    await expectStaffBoardReady(page);
 
     await selectCompactOption(
       page,

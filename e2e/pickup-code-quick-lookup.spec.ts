@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 import {
-  dismissStaffStartReminder,
+  expectStaffBoardReady,
   qrProductSelectionControl,
 } from "./local-navigation";
 
@@ -186,7 +186,7 @@ test.describe("每日三碼取餐與店員快速載單", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await test.step("店員以取餐碼載入完成訂單", async () => {
       await loginAsStaff(page);
-      await dismissStaffStartReminder(page);
+      await expectStaffBoardReady(page);
       const pickupLookupButton = await stablePickupLookupButton(page);
       await pickupLookupButton.click();
 

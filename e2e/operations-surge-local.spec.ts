@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { expect, test, type APIRequestContext } from "@playwright/test";
 import { Prisma, PrismaClient } from "@prisma/client";
-import { establishLocalTestSession, gotoLocalPath, dismissStaffStartReminder } from "./local-navigation";
+import { establishLocalTestSession, gotoLocalPath, expectStaffBoardReady } from "./local-navigation";
 
 const prisma = new PrismaClient();
 let circuitOverrideId = "";
@@ -138,7 +138,7 @@ test("retained peak-hour orders raise quotes, pause safely, recover automaticall
   for (const width of [768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await gotoLocalPath(page, "/staff/" + slug);
-    await dismissStaffStartReminder(page);
+    await expectStaffBoardReady(page);
     const staffOrderCard = page.getByTestId("staff-order-list-pane")
       .getByRole("button")
       .filter({ hasText: stored.find(order => order.id === orders[5].id)!.orderNo });

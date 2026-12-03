@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 import {
-  dismissStaffStartReminder,
+  expectStaffBoardReady,
   openSharedCatalogProductActions,
   openSharedCatalogManagement,
 } from "./local-navigation";
@@ -238,7 +238,7 @@ test("商家可建立套餐、選擇群組與一般商品選項", async ({ page 
   await bundleEditor.getByRole("button", { name: "關閉", exact: true }).click();
 
   await page.goto("/staff/aming-chicken");
-  await dismissStaffStartReminder(page);
+  await expectStaffBoardReady(page);
   await page.getByRole("button", { name: "店員點餐", exact: true }).click();
   const staffComposer = page.getByRole("dialog", { name: "店員點餐" });
   await expect(
