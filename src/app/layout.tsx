@@ -1,7 +1,9 @@
+import { headers } from "next/headers";
+import { adminDisplayLocale } from "@/lib/app-locale";
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import Script from "next/script";
-import { LocaleProvider } from "@/components/locale-provider";
+import { RouteLocaleProvider } from "@/components/locale-provider";
 import { NavigationStateManager } from "@/components/navigation-state-manager";
 import { PwaRuntime } from "@/components/pwa-runtime";
 import { VercelPerformanceMonitoring } from "@/components/vercel-performance-monitoring";
@@ -22,8 +24,15 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+async function layoutLanguages() {
+  const [request, headerStore] = await Promise.all([getRequestAppLocale(), headers()]);
+  const adminPath = headerStore.get("x-stallorder-admin-return-path");
+  const admin = adminPath === "/admin/billing" || adminPath === "/admin/health";
+  return { request, locale: admin ? adminDisplayLocale(request).locale : request.locale };
+}
+
 export async function generateMetadata(): Promise<Metadata> {
-  const { locale } = await getRequestAppLocale();
+  const { locale } = await layoutLanguages();
   const appName = getAppMessage(locale, "app.name");
 
   return {
@@ -51,7 +60,7 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const { locale, hasLocaleCookie } = await getRequestAppLocale();
+  const { locale, request } = await layoutLanguages();
 
   return (
     <html
@@ -75,13 +84,13 @@ export default async function RootLayout({
       </head>
       <body suppressHydrationWarning className="min-h-full bg-stone-50 text-stone-950">
         <a href="#main-content" className="skip-link">{getAppMessage(locale, "shell.skipToMain")}</a>
-        <LocaleProvider initialLocale={locale} hasLocaleCookie={hasLocaleCookie}>
+        <RouteLocaleProvider initialLocale={request.locale} hasLocaleCookie={request.hasLocaleCookie}>
           <PwaRuntime>
             <ClientExceptionReporter />
             <NavigationStateManager />
             <div id="main-content" tabIndex={-1}>{children}</div>
           </PwaRuntime>
-        </LocaleProvider>
+        </RouteLocaleProvider>
         {process.env.VERCEL === "1" ? <VercelPerformanceMonitoring /> : null}
       </body>
     </html>

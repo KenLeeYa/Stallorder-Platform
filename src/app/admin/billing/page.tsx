@@ -1,3 +1,7 @@
+import { AdminCode } from "@/components/admin-code";
+import { adminText, describeAdminCode } from "@/lib/messages/admin-wording";
+import { formatAdminDate } from "@/lib/admin-format";
+import { adminDisplayLocale } from "@/lib/app-locale";
 import Link from "next/link";
 import { Banknote, CircleAlert, CirclePause, Clock3, CreditCard, FileCheck2, ReceiptText, ShieldCheck, TrendingUp, WalletCards } from "lucide-react";
 import { AdditionalStallApprovalAction, AdminInvoiceCreateForm, AdminPaymentReviewActions, BillingRequestRejectAction } from "@/components/admin-billing-actions";
@@ -5,13 +9,13 @@ import { AdminBillingFeatureFlagControls } from "@/components/admin-billing-feat
 import { AdminModuleVisibilityControls } from "@/components/admin-module-visibility-controls";
 import { getAdminBillingOverview, getAdminPlanCatalog } from "@/lib/admin-billing-data";
 import { getRequestAppLocale } from "@/lib/app-locale-server";
-import { formatAppCurrency, formatAppDate, formatAppNumber } from "@/lib/locale-format";
-import { createAdminTranslator, getAdminCodeLabel } from "@/lib/messages/admin";
+import { formatAppCurrency, formatAppNumber } from "@/lib/locale-format";
+import { createAdminTranslator } from "@/lib/messages/admin";
 import { getAdminModuleVisibility } from "@/server/admin/admin-module-visibility";
 import { getPaygCloseDashboard } from "@/server/billing/payg-close-dashboard";
 
 export default async function AdminBillingPage() {
-  const [{ locale }, overview, catalog, moduleVisibility, paygClose] = await Promise.all([getRequestAppLocale(), getAdminBillingOverview(), getAdminPlanCatalog(), getAdminModuleVisibility(), getPaygCloseDashboard()]);
+  const [{ locale }, overview, catalog, moduleVisibility, paygClose] = await Promise.all([getRequestAppLocale().then(adminDisplayLocale), getAdminBillingOverview(), getAdminPlanCatalog(), getAdminModuleVisibility(), getPaygCloseDashboard()]);
   const m = createAdminTranslator(locale);
   const planOptions = catalog.versions.filter((version) => !version.requiresQuote && version.billingInterval !== "TRIAL" && version.pricingMode === "FIXED");
 
@@ -20,9 +24,9 @@ export default async function AdminBillingPage() {
       <header><p className="text-sm font-semibold text-teal-800">{m("Phase 1 manual billing")}</p><h1 className="mt-1 text-3xl font-semibold">{m("Platform billing overview")}</h1><p className="mt-2 text-sm text-stone-600">{m("Plans, invoices, payment confirmation, and subscription status are determined by the StallOrder database.")}</p></header>
       <dl data-testid="admin-billing-dashboard" className="mt-6 grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-5">
         <Metric icon={ShieldCheck} label={m("Active subscriptions")} value={formatAppNumber(locale, overview.metrics.activeSubscriptions)} />
-        <Metric icon={Clock3} label={m("Trialing")} value={formatAppNumber(locale, overview.metrics.trialingSubscriptions)} />
-        <Metric icon={CircleAlert} label={m("Past due")} value={formatAppNumber(locale, overview.metrics.pastDueSubscriptions)} />
-        <Metric icon={CirclePause} label={m("Suspended")} value={formatAppNumber(locale, overview.metrics.suspendedSubscriptions)} />
+        <Metric icon={Clock3} label={describeAdminCode(locale, "TRIALING").label} value={formatAppNumber(locale, overview.metrics.trialingSubscriptions)} />
+        <Metric icon={CircleAlert} label={describeAdminCode(locale, "PAST_DUE").label} value={formatAppNumber(locale, overview.metrics.pastDueSubscriptions)} />
+        <Metric icon={CirclePause} label={describeAdminCode(locale, "SUSPENDED").label} value={formatAppNumber(locale, overview.metrics.suspendedSubscriptions)} />
         <Metric icon={ReceiptText} label={m("Open invoices")} value={formatAppNumber(locale, overview.metrics.openInvoices + overview.metrics.overdueInvoices)} />
         <Metric icon={FileCheck2} label={m("Paid invoices")} value={formatAppNumber(locale, overview.metrics.paidInvoices)} />
         <Metric icon={CreditCard} label={m("Invoiced this month")} value={formatAppCurrency(locale, overview.metrics.monthlyInvoiced)} />
@@ -39,8 +43,8 @@ export default async function AdminBillingPage() {
         </div>
         <dl className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-5">
           <PaygStatus label={m("Automatic close")} value={m(paygClose.automaticEnabled ? "Enabled" : "Disabled")} />
-          <PaygStatus label={m("Last scheduler run")} value={paygClose.latestRunAt ? formatAppDate(locale, paygClose.latestRunAt) : "—"} />
-          <PaygStatus label={m("Target period")} value={paygClose.targetPeriod ? formatAppDate(locale, paygClose.targetPeriod) : "—"} />
+          <PaygStatus label={m("Last scheduler run")} value={paygClose.latestRunAt ? formatAdminDate(paygClose.latestRunAt, "time") + " · " + adminText(locale, "taipei") : "—"} />
+          <PaygStatus label={m("Target period")} value={paygClose.targetPeriod ? formatAdminDate(paygClose.targetPeriod) : "—"} />
           <PaygStatus label={m("Eligible")} value={formatAppNumber(locale, paygClose.eligible)} />
           <PaygStatus label={m("Succeeded")} value={formatAppNumber(locale, paygClose.succeeded)} />
           <PaygStatus label={m("Skipped")} value={formatAppNumber(locale, paygClose.skipped)} />
@@ -55,7 +59,7 @@ export default async function AdminBillingPage() {
         <div className="mt-4 grid gap-4 lg:grid-cols-2">
           {overview.pendingRequests.map((request) => (
             <article key={request.id} className="rounded-md border border-stone-200 p-5">
-              <div className="flex flex-wrap justify-between gap-3"><div><p className="text-xs font-semibold text-teal-800">{m(request.requestType === "PLAN_CHANGE" ? "Plan change" : "Additional stalls")}</p><h3 className="mt-1 text-lg font-semibold">{request.organization.businessName}</h3></div><time className="text-xs text-stone-500">{formatAppDate(locale, request.createdAt)}</time></div>
+              <div className="flex flex-wrap justify-between gap-3"><div><p className="text-xs font-semibold text-teal-800">{m(request.requestType === "PLAN_CHANGE" ? "Plan change" : "Additional stalls")}</p><h3 className="mt-1 text-lg font-semibold">{request.organization.businessName}</h3></div><time className="text-xs text-stone-500">{formatAdminDate(request.createdAt, "time") + " · " + adminText(locale, "taipei")}</time></div>
               <p className="mt-3 text-sm text-stone-600">{m("Applicant: {applicant}; reason: {reason}", { applicant: request.requestedBy.displayName, reason: request.reason })}</p>
               {request.requestType === "PLAN_CHANGE" ? (
                 request.requestedPlanVersion?.plan.code === "PAYG" ? (
@@ -73,7 +77,7 @@ export default async function AdminBillingPage() {
       {moduleVisibility.payments ? <section className="border-t border-stone-200 py-7">
         <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl font-semibold">{m("Payments pending confirmation")}</h2><Link href="/admin/payments" className="text-sm font-semibold text-teal-800">{m("View all payment records")}</Link></div>
         <div className="mt-4 grid gap-4 lg:grid-cols-2">
-          {overview.pendingPayments.map((payment) => <article id={payment.id} key={payment.id} className="rounded-md border border-stone-200 p-5"><div className="flex justify-between gap-3"><div><h3 className="font-semibold">{payment.organization.businessName}</h3><Link href={`/admin/invoices/${payment.invoiceId}`} className="mt-1 block text-sm font-semibold text-teal-800">{payment.invoice.invoiceNumber}</Link></div><strong>{formatAppCurrency(locale, payment.amount, payment.currency)}</strong></div><p className="mt-2 text-sm text-stone-600">{getAdminCodeLabel(locale, payment.paymentMethod)} · {payment.recordedBy.displayName}</p><div className="mt-4"><AdminPaymentReviewActions paymentId={payment.id} /></div></article>)}
+          {overview.pendingPayments.map((payment) => <article id={payment.id} key={payment.id} className="rounded-md border border-stone-200 p-5"><div className="flex justify-between gap-3"><div><h3 className="font-semibold">{payment.organization.businessName}</h3><Link href={`/admin/invoices/${payment.invoiceId}`} className="mt-1 block text-sm font-semibold text-teal-800">{payment.invoice.invoiceNumber}</Link></div><strong>{formatAppCurrency(locale, payment.amount, payment.currency)}</strong></div><p className="mt-2 text-sm text-stone-600"><AdminCode locale={locale} code={payment.paymentMethod} /> · {payment.recordedBy.displayName}</p><div className="mt-4"><AdminPaymentReviewActions paymentId={payment.id} /></div></article>)}
           {overview.pendingPayments.length === 0 ? <p className="py-6 text-sm text-stone-500">{m("There are no payments pending confirmation.")}</p> : null}
         </div>
       </section> : null}

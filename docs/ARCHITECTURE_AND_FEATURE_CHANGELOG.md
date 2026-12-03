@@ -1,3 +1,9 @@
+## 2026-12-03 — 平台後台用語、語言預設與台北日期
+
+狀態為本機候選版本。後台沿用有效語言 cookie，首次進入且未保存語言時顯示繁體中文。商家申請清單、審核明細、帳務、訂閱、帳單、電子發票及健康頁使用共用顯示規則。申請排序名稱反映現行風險優先順序。電子發票保留可展開的技術代碼。操作用語見《UI/UX 與輸入安全基準》末節。
+
+驗證範圍包含離線 Chromium 的 390 與 1440 px 畫面、雙語代碼、台北日期跨日及無效值。合成資料 Chromium 28/28 通過（基線 `22dd1251` 為 26 失敗、2 通過）；聚焦測試共 164/164，完整測試 4,112 通過、9 略過。lint、typecheck 與 build 均以 0 結束。尚未部署。
+
 ## 2026-11-14 — Proposed old-App credential handoff and Preview deployment correction
 
 Actual Preview baseline43607895322 passed cold database authentication but failed before deployment. Vercel-token normalization differed between access verification and the new producer; the mask-all loop also rendered JSON booleans and source/origin evidence unusable. Normalize only the provider token, retain its verified bytes through a masked job-local handoff, and mask an explicit credential allowlist. Database password bytes and all existing target/source guards remain exact. Add bounded failure-stage labels and regression coverage for the complete handoff, readback and evidence preservation.

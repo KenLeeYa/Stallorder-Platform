@@ -545,6 +545,7 @@ const rows = {
   "The record changed. Refresh and try again.": ["資料已變更，請重新整理後再試。", "記録が変更されました。更新して再試行してください。", "기록이 변경되었습니다. 새로고침 후 다시 시도하세요.", "Dữ liệu đã thay đổi. Hãy tải lại và thử lại.", "ข้อมูลเปลี่ยนแปลงแล้ว โปรดรีเฟรชและลองใหม่"],
   "Too many requests. Try again later.": ["操作過於頻繁，請稍後再試。", "操作が多すぎます。後でもう一度お試しください。", "요청이 너무 많습니다. 잠시 후 다시 시도하세요.", "Có quá nhiều yêu cầu. Vui lòng thử lại sau.", "มีคำขอมากเกินไป โปรดลองภายหลัง"],
   "Invalid input. Review the form and try again.": ["資料格式不正確，請檢查後再試。", "入力が正しくありません。フォームを確認してください。", "입력이 올바르지 않습니다. 양식을 확인하세요.", "Dữ liệu không hợp lệ. Hãy kiểm tra biểu mẫu.", "ข้อมูลไม่ถูกต้อง โปรดตรวจสอบแบบฟอร์ม"],
+  "View": ["查看", "表示", "보기", "Xem", "ดู"],
 } as const satisfies Record<string, AdminMessageRow>;
 
 export type AdminMessageKey = keyof typeof rows;

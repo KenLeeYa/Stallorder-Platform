@@ -1,3 +1,4 @@
+import { adminDisplayLocale } from "@/lib/app-locale";
 import { AdminCatalogNavigation } from "@/components/admin-catalog-navigation";
 import { MerchantBusinessTypeOptionManager } from "@/components/merchant-business-type-option-manager";
 import { getRequestAppLocale } from "@/lib/app-locale-server";
@@ -5,7 +6,7 @@ import { createAdminTranslator } from "@/lib/messages/admin";
 import { listMerchantBusinessTypeOptionsForAdmin } from "@/server/merchant-applications/business-type-option-service";
 
 export default async function AdminMerchantBusinessTypesPage() {
-  const [{ locale }, businessTypeOptions] = await Promise.all([getRequestAppLocale(), listMerchantBusinessTypeOptionsForAdmin()]);
+  const [{ locale }, businessTypeOptions] = await Promise.all([getRequestAppLocale().then(adminDisplayLocale), listMerchantBusinessTypeOptionsForAdmin()]);
   const m = createAdminTranslator(locale);
   const options = businessTypeOptions.map((option) => ({
     id: option.id,

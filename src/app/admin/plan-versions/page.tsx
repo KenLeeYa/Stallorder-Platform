@@ -1,3 +1,4 @@
+import { adminDisplayLocale } from "@/lib/app-locale";
 import { AdminCatalogNavigation } from "@/components/admin-catalog-navigation";
 import { AdminPaygContractForm } from "@/components/admin-payg-contract-form";
 import { getAdminPlanCatalog } from "@/lib/admin-billing-data";
@@ -7,7 +8,7 @@ import { formatAppCurrency, formatAppDate, formatAppNumber } from "@/lib/locale-
 import { createAdminTranslator, getAdminCodeLabel } from "@/lib/messages/admin";
 
 export default async function AdminPlanVersionsPage() {
-  const [{ locale }, { versions }] = await Promise.all([getRequestAppLocale(), getAdminPlanCatalog()]);
+  const [{ locale }, { versions }] = await Promise.all([getRequestAppLocale().then(adminDisplayLocale), getAdminPlanCatalog()]);
   const m = createAdminTranslator(locale);
 
   return (

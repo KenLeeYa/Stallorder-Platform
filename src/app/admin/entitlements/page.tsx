@@ -1,3 +1,4 @@
+import { adminDisplayLocale } from "@/lib/app-locale";
 import { AdminCatalogNavigation } from "@/components/admin-catalog-navigation";
 import { getAdminPlanCatalog } from "@/lib/admin-billing-data";
 import { getRequestAppLocale } from "@/lib/app-locale-server";
@@ -6,7 +7,7 @@ import { formatAppNumber } from "@/lib/locale-format";
 import { createAdminTranslator } from "@/lib/messages/admin";
 
 export default async function AdminEntitlementsPage() {
-  const [{ locale }, { versions }] = await Promise.all([getRequestAppLocale(), getAdminPlanCatalog()]);
+  const [{ locale }, { versions }] = await Promise.all([getRequestAppLocale().then(adminDisplayLocale), getAdminPlanCatalog()]);
   const m = createAdminTranslator(locale);
   const currentVersions = newestVersions(versions);
   const features = [...new Set(currentVersions.flatMap((version) => version.entitlements.map((item) => item.featureCode)))]

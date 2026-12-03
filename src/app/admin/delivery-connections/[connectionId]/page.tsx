@@ -1,3 +1,4 @@
+import { adminDisplayLocale } from "@/lib/app-locale";
 import { notFound } from "next/navigation";
 import { PlugZap } from "lucide-react";
 import { ContextualBackButton } from "@/components/contextual-back-button";
@@ -15,7 +16,7 @@ type PageProps = { params: Promise<{ connectionId: string }> };
 export default async function AdminDeliveryConnectionPage({ params }: PageProps) {
   await requirePlatformAdminPage("/admin/delivery-integrations");
   await requireAdminModuleVisible("delivery");
-  const [{ connectionId }, { locale }] = await Promise.all([params, getRequestAppLocale()]);
+  const [{ connectionId }, { locale }] = await Promise.all([params, getRequestAppLocale().then(adminDisplayLocale)]);
   const raw = await prisma.deliveryPlatformConnection.findUnique({ where: { id: connectionId }, select: { organizationId: true, stallId: true } });
   if (!raw) notFound();
   const connection = await deliveryPlatformRepository.findScopedConnection(connectionId, raw.organizationId, raw.stallId);

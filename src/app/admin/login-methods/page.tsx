@@ -1,3 +1,4 @@
+import { adminDisplayLocale } from "@/lib/app-locale";
 import { KeyRound, ShieldCheck } from "lucide-react";
 import { AdminLoginMethodControls } from "@/components/admin-login-method-controls";
 import { requirePlatformAdminPage } from "@/lib/authorization";
@@ -12,7 +13,7 @@ export const dynamic = "force-dynamic";
 export default async function AdminLoginMethodsPage() {
   await requirePlatformAdminPage("/admin/login-methods");
   const [{ locale }, state, uiConfig] = await Promise.all([
-    getRequestAppLocale(),
+    getRequestAppLocale().then(adminDisplayLocale),
     resolveOAuthLoginFeatureState(),
     getOAuthLoginUiConfig(),
   ]);
