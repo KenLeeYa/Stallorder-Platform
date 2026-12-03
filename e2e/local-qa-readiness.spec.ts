@@ -104,7 +104,7 @@ test("本機 QR 印刷按鈕會開啟瀏覽器列印／另存 PDF", async ({ pag
   await expect(printButton).toBeEnabled();
   await printButton.click();
   await expect(page.locator("html")).toHaveAttribute("data-qa-print-count", "1");
-  await expect(page.getByRole("status")).toContainText("已送出列印指令");
+  await expect(page.locator(".qr-print-controls").getByRole("status")).toContainText("已送出列印指令");
 
   const tableResponse = await page.goto(
     "/merchant/stalls/22222222-2222-4222-8222-222222222222/qr-print?target=tables&paper=A4",

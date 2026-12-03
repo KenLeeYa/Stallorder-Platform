@@ -178,7 +178,7 @@ test.describe.serial("現金交班與短溢收", () => {
     await page.getByLabel("退款原因").fill("顧客取消餐點");
     await page.getByLabel("管理授權碼").fill(managerAuthorizationCode);
     await page.getByRole("button", { name: "確認退款" }).click();
-    await expect(page.getByRole("status")).toContainText("現金退款已記錄");
+    await expect(page.locator("#settings-feedback-message")).toContainText("現金退款已記錄");
     await acknowledgeSuccessFeedback(page, "現金退款已記錄。");
     await page.getByRole("button", { name: "盤點交班" }).click();
     await page.getByLabel("實際盤點金額").fill("1100");
