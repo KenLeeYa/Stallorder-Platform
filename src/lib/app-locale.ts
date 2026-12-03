@@ -53,3 +53,8 @@ export function resolveNavigatorLocale(languages: readonly string[]): AppLocale 
   }
   return DEFAULT_APP_LOCALE;
 }
+
+/** Admin screens use the saved language, or Traditional Chinese on first visit. */
+export function adminDisplayLocale(request: { locale: AppLocale; hasLocaleCookie: boolean }) {
+  return { ...request, locale: request.hasLocaleCookie ? request.locale : DEFAULT_APP_LOCALE };
+}

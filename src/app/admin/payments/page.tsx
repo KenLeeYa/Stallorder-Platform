@@ -1,3 +1,4 @@
+import { adminDisplayLocale } from "@/lib/app-locale";
 import Link from "next/link";
 import { AdminPaymentReviewActions } from "@/components/admin-billing-actions";
 import { getAdminPayments } from "@/lib/admin-billing-data";
@@ -8,7 +9,7 @@ import { requireAdminModuleVisible } from "@/server/admin/admin-module-visibilit
 
 export default async function AdminPaymentsPage() {
   await requireAdminModuleVisible("payments");
-  const [{ locale }, payments] = await Promise.all([getRequestAppLocale(), getAdminPayments()]);
+  const [{ locale }, payments] = await Promise.all([getRequestAppLocale().then(adminDisplayLocale), getAdminPayments()]);
   const m = createAdminTranslator(locale);
 
   return (

@@ -63,7 +63,7 @@ for (const role of ["owner", "staff", "kitchen", "platform.admin"]) {
     }
     const dashboard = await check(role + " dashboard", "/admin/health", role === "platform.admin" ? [200] : [200, 404], { ...headers, accept: "text/html" });
     if (role === "platform.admin") assert.match(dashboard.body, /正式站健康看板/);
-    else assert.doesNotMatch(dashboard.body, /最後檢查：|primaryDatabase|各項服務檢查/);
+    else assert.doesNotMatch(dashboard.body, /最後檢查|primaryDatabase|各項服務檢查/);
     if (role !== "platform.admin") {
       await check(role + " non-member organization", "/api/merchant/organizations/99999999-9999-4999-8999-999999999999/catalog", [403, 404], headers, { method: "POST" });
       await check(role + " platform API", "/api/admin/resilience/feature-flags", [404], headers);
