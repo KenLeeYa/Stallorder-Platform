@@ -1,6 +1,5 @@
 "use client";
 
-import { usePathname } from "next/navigation";
 import {
   createContext,
   useCallback,
@@ -30,16 +29,11 @@ type LocaleContextValue = {
 const LocaleContext = createContext<LocaleContextValue | null>(null);
 const INITIAL_LOCALE_NEGOTIATION_KEY = "stallorder.locale.initialized";
 
-type LocaleProviderProps = {
+export type LocaleProviderProps = {
   initialLocale: AppLocale;
   hasLocaleCookie: boolean;
   children: ReactNode;
 };
-
-export function RouteLocaleProvider(props: LocaleProviderProps) {
-  const pathname = usePathname();
-  return <LocaleProvider {...props} admin={pathname === "/admin" || pathname?.startsWith("/admin/")} />;
-}
 
 export function LocaleProvider({
   admin = false,

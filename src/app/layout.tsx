@@ -3,7 +3,7 @@ import { adminDisplayLocale } from "@/lib/app-locale";
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import Script from "next/script";
-import { RouteLocaleProvider } from "@/components/locale-provider";
+import { RouteLocaleProvider } from "@/components/route-locale-provider";
 import { NavigationStateManager } from "@/components/navigation-state-manager";
 import { PwaRuntime } from "@/components/pwa-runtime";
 import { VercelPerformanceMonitoring } from "@/components/vercel-performance-monitoring";
