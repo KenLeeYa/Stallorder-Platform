@@ -1,3 +1,7 @@
+## 2026-12-03 — 店員看板進場與現金結帳
+
+Phase 1F 本機變更。打卡與現金開班改為工具列下方的提示，對話框由店員開啟。現金結帳共用當前攤位的班次狀態，單筆與合併結帳保留伺服器錯誤碼。工具列依 KDS 開關與角色權限顯示廚房看板，新捷徑導向原廚房頁面。404 的工作頁連結沿用 `/launch`。本機驗收通過 40 個 Chromium 案例（390 與 1440 px，合成訂單與模擬 API）及 1 個 KDS 轉址測試。全庫測試 3,989 項通過、9 項跳過，建置通過。尚未部署。
+
 ## 2026-11-14 — Proposed old-App credential handoff and Preview deployment correction
 
 Actual Preview baseline43607895322 passed cold database authentication but failed before deployment. Vercel-token normalization differed between access verification and the new producer; the mask-all loop also rendered JSON booleans and source/origin evidence unusable. Normalize only the provider token, retain its verified bytes through a masked job-local handoff, and mask an explicit credential allowlist. Database password bytes and all existing target/source guards remain exact. Add bounded failure-stage labels and regression coverage for the complete handoff, readback and evidence preservation.

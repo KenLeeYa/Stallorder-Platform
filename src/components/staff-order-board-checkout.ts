@@ -3,6 +3,12 @@ import type { StaffOrderDto } from "@/lib/orders";
 import { hasPermission } from "@/lib/rbac";
 import { getStaffCheckoutPreview } from "@/lib/staff-discount-presentation";
 
+export class StaffOrderRequestError extends Error {
+  constructor(message: string, readonly code?: string) {
+    super(message);
+  }
+}
+
 export type StaffOrderCheckoutModules = {
   payment: boolean;
   discount: boolean;
@@ -111,6 +117,7 @@ export function staffOrderCheckoutReducer(
 }
 
 export function getStaffOrderCheckoutModel(input: {
+  cashShiftClosed?: boolean;
   state: StaffOrderCheckoutState;
   modules: StaffOrderCheckoutModules;
   paymentOptions: StaffOrderPaymentOption[];
@@ -137,6 +144,7 @@ export function getStaffOrderCheckoutModel(input: {
     (option) => option.id === state.selectedPaymentOptionId,
   ) ?? null;
   const usesCash = !modules.payment || payment?.kind === "CASH";
+  const cashShiftBlocked = usesCash && input.cashShiftClosed === true;
   const parsedCashReceived = state.cashReceived === ""
     ? preview.total
     : Number(state.cashReceived);
@@ -150,6 +158,7 @@ export function getStaffOrderCheckoutModel(input: {
   const managerAuthorizationCode = state.managerAuthorizationCode.trim();
   const ready = Boolean(
     order
+    && !cashShiftBlocked
     && (!modules.payment || payment)
     && (!usesCash || (
       Number.isInteger(parsedCashReceived)
@@ -181,6 +190,7 @@ export function getStaffOrderCheckoutModel(input: {
     total: preview.total,
     payment,
     usesCash,
+    cashShiftBlocked,
     change,
     needsApproval,
     operatorCanApproveDiscount,

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useReducer } from "react";
 import type { UserRole } from "@prisma/client";
 import Link from "next/link";
 import { TriangleAlert, X } from "lucide-react";
+import { closedCashShiftMessage } from "@/components/staff-start-reminder-state";
 import { StaffDiscountSelector } from "@/components/staff-discount-selector";
 import {
   createStaffOrderCheckoutState,
@@ -24,6 +25,9 @@ type CompleteTableCheckoutInput = {
 };
 
 type UseStaffOrderCheckoutOptions = {
+  cashShiftClosed: boolean;
+  canManageCashShift: boolean;
+  messageCode?: string;
   modules: StaffOrderCheckoutModules;
   paymentOptions: StaffOrderPaymentOption[];
   discountOptions: StaffOrderDiscountOption[];
@@ -38,6 +42,8 @@ type UseStaffOrderCheckoutOptions = {
 };
 
 export type StaffOrderCheckoutController = {
+  canManageCashShift: boolean;
+  messageCode?: string;
   state: ReturnType<typeof createStaffOrderCheckoutState>;
   model: ReturnType<typeof getStaffOrderCheckoutModel>;
   modules: StaffOrderCheckoutModules;
@@ -59,6 +65,9 @@ export type StaffOrderCheckoutController = {
 };
 
 export function useStaffOrderCheckout({
+  cashShiftClosed,
+  canManageCashShift,
+  messageCode,
   modules,
   paymentOptions,
   discountOptions,
@@ -73,12 +82,13 @@ export function useStaffOrderCheckout({
     createStaffOrderCheckoutState(),
   );
   const model = useMemo(() => getStaffOrderCheckoutModel({
+    cashShiftClosed,
     state,
     modules,
     paymentOptions,
     discountOptions,
     role,
-  }), [discountOptions, modules, paymentOptions, role, state]);
+  }), [cashShiftClosed, discountOptions, modules, paymentOptions, role, state]);
   const checkoutOrder = state.orders[0] ?? null;
 
   const dismiss = useCallback(() => dispatch({ type: "CLOSE" }), []);
@@ -112,7 +122,7 @@ export function useStaffOrderCheckout({
   }, []);
 
   const complete = useCallback(async () => {
-    if (state.orders.length === 0) return;
+    if (!model.ready || state.orders.length === 0) return;
     if (state.orders.length === 1) {
       const completed = await onCompleteSingle(state.orders[0]!, model.request);
       if (completed) dismiss();
@@ -131,7 +141,7 @@ export function useStaffOrderCheckout({
     });
     if (completed) dismiss();
     else dispatch({ type: "RESET_MANAGER_AUTHORIZATION_CODE" });
-  }, [dismiss, model.request, onCompleteSingle, onCompleteTable, onInvalidTable, state.orders]);
+  }, [dismiss, model.ready, model.request, onCompleteSingle, onCompleteTable, onInvalidTable, state.orders]);
 
   useEffect(() => {
     if (!checkoutOrder) return;
@@ -143,6 +153,8 @@ export function useStaffOrderCheckout({
   }, [checkoutOrder, dismiss, updatingOrderId]);
 
   return {
+    canManageCashShift,
+    messageCode,
     state,
     model,
     modules,
@@ -345,12 +357,18 @@ export function StaffOrderCheckoutDialog({
               <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" />
               <p className="font-semibold">{message}</p>
             </div>
-            {message === "現金交易前必須先開啟現金班次。" ? (
+          </div>
+        ) : null}
+
+        {model.cashShiftBlocked || (model.usesCash && controller.messageCode === "ACTIVE_SHIFT_REQUIRED") ? (
+          <div role="status" className="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-4 text-amber-950">
+            <p>{closedCashShiftMessage(controller.canManageCashShift)}</p>
+            {controller.canManageCashShift ? (
               <Link
                 href={cashShiftHref}
-                className="mt-3 inline-flex min-h-10 items-center rounded-md bg-teal-800 px-4 py-2 font-semibold text-white"
+                className="mt-3 inline-flex min-h-11 items-center rounded-md bg-teal-800 px-4 py-2 font-semibold text-white"
               >
-                前往現金交班
+                開始開班
               </Link>
             ) : null}
           </div>

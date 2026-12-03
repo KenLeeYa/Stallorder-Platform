@@ -1,4 +1,4 @@
-import type { StaffOrderCheckoutRequest } from "./staff-order-board-checkout";
+import { StaffOrderRequestError, type StaffOrderCheckoutRequest } from "./staff-order-board-checkout";
 import { csrfHeaders } from "@/lib/csrf-client";
 import type { StaffOrderDto } from "@/lib/orders";
 
@@ -109,7 +109,7 @@ export async function checkoutStaffDiningTable(input: FulfillmentTransport & {
       }),
     },
   );
-  const payload = await response.json() as { orderIds?: string[]; error?: string };
-  if (!response.ok) throw new Error(payload.error ?? "目前無法完成同桌結帳。");
+  const payload = await response.json() as { orderIds?: string[]; error?: string; code?: string };
+  if (!response.ok) throw new StaffOrderRequestError(payload.error ?? "目前無法完成同桌結帳。", payload.code);
   return payload.orderIds ?? [];
 }

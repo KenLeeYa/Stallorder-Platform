@@ -4,7 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { UserRole } from "@prisma/client";
 import { notifyStaffPrintQueueChanged } from "@/components/staff-auto-print-agent";
 import { useOperationsLocale } from "@/components/operations-locale";
-import type { StaffOrderCheckoutRequest } from "@/components/staff-order-board-checkout";
+import { useStaffCashShift } from "@/components/staff-start-reminder";
+import { StaffOrderRequestError, type StaffOrderCheckoutRequest } from "@/components/staff-order-board-checkout";
 import {
   useStaffOrderCheckout,
 } from "@/components/staff-order-board-checkout-lifecycle";
@@ -152,7 +153,9 @@ export function useStaffOrderBoardController({
   const [pickupLookupMessage, setPickupLookupMessage] = useState("");
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [liveConnection, setLiveConnection] = useState<StaffOrderLiveConnectionState>("connecting");
-  const [message, setMessage] = useState("");
+  const [{ message, messageCode }, setNotice] = useState<{ message: string; messageCode?: string }>({ message: "" });
+  const setMessage = useCallback((text: string, code?: string) => setNotice({ message: text, messageCode: code }), []);
+  const cashShift = useStaffCashShift(stall.slug, hasPermission(account.role, "VIEW_CASH_SHIFT"));
   const [query, setQuery] = useState("");
   const [now, setNow] = useState(initialNow);
   const [alertsEnabled, setAlertsEnabled] = useState(false);
@@ -225,6 +228,9 @@ export function useStaffOrderBoardController({
   });
   const reconcileTimeProposal = timeProposal.reconcile;
   const checkout = useStaffOrderCheckout({
+    cashShiftClosed: cashShift.data?.state.openShift === null,
+    canManageCashShift: cashShift.data?.permissions.canManage ?? hasPermission(account.role, "MANAGE_CASH_SHIFT"),
+    messageCode,
     modules,
     paymentOptions,
     discountOptions,
@@ -289,7 +295,7 @@ export function useStaffOrderBoardController({
       : modifiedOrderCount > 0
         ? t("staff.modifiedOrders", { count: modifiedOrderCount })
         : t("staff.newOrders", { count: newOrderCount }));
-  }, [playConfiguredAlert, t]);
+  }, [playConfiguredAlert, setMessage, t]);
 
   const loadOrderSnapshot = useCallback((signal?: AbortSignal) => loadStaffOrderSnapshot({
     stallId: stall.id,
@@ -331,7 +337,7 @@ export function useStaffOrderBoardController({
         }
       }
     },
-    [],
+    [setMessage],
   );
 
   useEffect(() => startStaffOrderOfflineIntake({
@@ -635,7 +641,7 @@ export function useStaffOrderBoardController({
       if (completedIds.size > 0 && checkoutUsesCash(checkoutRequest)) notifyCashPaymentCompleted();
       return true;
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : t("staff.error.network"));
+      setMessage(error instanceof Error ? error.message : t("staff.error.network"), error instanceof StaffOrderRequestError ? error.code : undefined);
       return false;
     } finally {
       setUpdatingOrderId(null);
@@ -818,7 +824,7 @@ export function useStaffOrderBoardController({
       controller.stop();
       if (liveControllerRef.current === controller) liveControllerRef.current = null;
     };
-  }, [applyOrderSnapshot, loadOrderSnapshot, stall.id, stall.slug, t]);
+  }, [applyOrderSnapshot, loadOrderSnapshot, setMessage, stall.id, stall.slug, t]);
 
   const filteredOrders = useMemo(
     () => filterStaffOrders(orders, query, locale),
@@ -857,7 +863,7 @@ export function useStaffOrderBoardController({
     newlyDue.forEach((orderId) => remindedPreorderIdsRef.current.add(orderId));
     if (newlyDue.length === 0) return;
     setMessage(t("staff.preorder.reminder", { count: newlyDue.length }));
-  }, [reminderOrderIds, t]);
+  }, [reminderOrderIds, setMessage, t]);
   const futureUnpaidTotal = futureOrders.reduce((sum, order) => (
     sum + (order.paymentStatus === "UNPAID" ? order.total : 0)
   ), 0);
@@ -893,6 +899,7 @@ export function useStaffOrderBoardController({
   );
 
   return {
+    cashShift,
     stall,
     account,
     modules,
