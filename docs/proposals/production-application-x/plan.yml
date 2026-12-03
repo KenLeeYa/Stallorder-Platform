@@ -1,0 +1,31 @@
+name: Application X Plan (proposal)
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  actions: read
+  contents: read
+  checks: read
+
+jobs:
+  plan:
+    if: github.repository_id == '1298874780' && github.ref == 'refs/heads/main' && github.ref_protected
+    runs-on: ubuntu-24.04
+    environment: production-plan-readonly
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      # Proposed verifier must read independently issued PR acceptance and current
+      # main, exact production baseline, parameters and compatible recovery evidence.
+      - name: Reserve Plan receipt v2 producer until it has been reviewed
+        run: exit 1
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: application-x-plan-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/application-x-plan.json
+          if-no-files-found: error
+          retention-days: 1
