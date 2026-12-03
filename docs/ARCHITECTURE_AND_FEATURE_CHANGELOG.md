@@ -456,3 +456,7 @@ The catalog candidate incorporates the released WebPRNT fix. Pre-integration cat
 ## 2026-11-28 - Direct automatic ticket selection after checkout
 
 Proposed. Field feedback identified a delay after checkout completed. Three staff POS tickets after #433 had a median 4.291 seconds from enqueue to claim. The connected agent now requests the next eligible ticket directly, including after successful table checkout, and avoids dashboard reads on acknowledgements. Physical timing and release acceptance are pending.
+
+## 2026-12-04 — Proposed main PR acceptance and Production approval policy
+
+ADR-007 records KY's December 3 decision and supersedes ADR-006 for the target release path. The ADR index, QA routing and release runbooks distinguish the intended gates from the current staging and Production controls. Verification is limited to document links and scope. Protected cutover, hosted acceptance and Production release remain pending.

@@ -72,7 +72,7 @@ Use Taiwan Traditional Chinese for StallOrder user-facing text and status, while
 
 ## DR retirement into independent Staging (2026-10-21)
 
-For environment/release work, read `docs/adr/ADR-006-dr-retirement-independent-staging.md`
+For the target PR acceptance and Production Plan/Apply policy, read `docs/adr/ADR-007-main-pr-acceptance-and-production-approval.md`. Require separate authorization at each cutover. Keep current staging tree and release gates until their replacements are qualified. For historical DR conversion and recovery constraints, read `docs/adr/ADR-006-dr-retirement-independent-staging.md`
 and `docs/qa/dr-to-staging-20261021.md` before using historical DR rules. The owner
 approved backup + actual restore proof, then only-DR replica cleanup and synthetic
 Staging. Until acceptance is complete, the old DR remains fenced, not ready Staging.
