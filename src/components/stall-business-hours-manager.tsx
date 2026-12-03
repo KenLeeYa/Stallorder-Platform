@@ -80,7 +80,7 @@ export function StallBusinessHoursManager({ stallId, initialHours }: { stallId: 
       <div className="divide-y divide-stone-200 border-y border-stone-200">{hours.map((hour, index) => {
         const opensAtKey = `hours.${index}.opensAt`;
         const closesAtKey = `hours.${index}.closesAt`;
-        return <div key={hour.dayOfWeek} className="grid gap-3 py-3 sm:grid-cols-[100px_100px_1fr] sm:items-center"><strong className="text-sm">{formatAppDate(locale, new Date(Date.UTC(2024, 0, 7 + hour.dayOfWeek)), { weekday: "long", timeZone: "UTC" })}</strong><label className="flex items-center gap-2 text-xs font-semibold text-stone-600"><input type="checkbox" checked={hour.isClosed} onChange={(event) => update(hour.dayOfWeek, { isClosed: event.target.checked })} />{m("公休")}</label><div className="grid grid-cols-2 gap-3"><label className="text-xs font-semibold text-stone-600">{m("開始")}<input {...fieldValidationProps(opensAtKey, fieldErrors[opensAtKey])} type="time" disabled={hour.isClosed} value={hour.opensAt} onChange={(event) => update(hour.dayOfWeek, { opensAt: event.target.value })} className={timeInputClass(fieldErrors[opensAtKey])} />{fieldErrors[opensAtKey] ? <span id={fieldErrorId(opensAtKey)} role="alert" className="mt-1 block text-xs text-red-700">{fieldErrors[opensAtKey]}</span> : null}</label><label className="text-xs font-semibold text-stone-600">{m("結束")}<input {...fieldValidationProps(closesAtKey, fieldErrors[closesAtKey])} type="time" disabled={hour.isClosed} value={hour.closesAt} onChange={(event) => update(hour.dayOfWeek, { closesAt: event.target.value })} className={timeInputClass(fieldErrors[closesAtKey])} />{fieldErrors[closesAtKey] ? <span id={fieldErrorId(closesAtKey)} role="alert" className="mt-1 block text-xs text-red-700">{fieldErrors[closesAtKey]}</span> : null}</label></div></div>;
+        return <div key={hour.dayOfWeek} className="grid gap-3 py-3 sm:grid-cols-[100px_max-content_minmax(0,1fr)] sm:items-center"><strong className="text-sm">{formatAppDate(locale, new Date(Date.UTC(2024, 0, 7 + hour.dayOfWeek)), { weekday: "long", timeZone: "UTC" })}</strong><label className="flex min-h-11 items-center gap-2 whitespace-nowrap text-xs font-semibold text-stone-600"><input type="checkbox" checked={hour.isClosed} onChange={(event) => update(hour.dayOfWeek, { isClosed: event.target.checked })} />{m("公休")}</label><div className="grid grid-cols-2 gap-3"><label className="text-xs font-semibold text-stone-600">{m("開始")}<input {...fieldValidationProps(opensAtKey, fieldErrors[opensAtKey])} type="time" disabled={hour.isClosed} value={hour.opensAt} onChange={(event) => update(hour.dayOfWeek, { opensAt: event.target.value })} className={timeInputClass(fieldErrors[opensAtKey])} />{fieldErrors[opensAtKey] ? <span id={fieldErrorId(opensAtKey)} role="alert" className="mt-1 block text-xs text-red-700">{fieldErrors[opensAtKey]}</span> : null}</label><label className="text-xs font-semibold text-stone-600">{m("結束")}<input {...fieldValidationProps(closesAtKey, fieldErrors[closesAtKey])} type="time" disabled={hour.isClosed} value={hour.closesAt} onChange={(event) => update(hour.dayOfWeek, { closesAt: event.target.value })} className={timeInputClass(fieldErrors[closesAtKey])} />{fieldErrors[closesAtKey] ? <span id={fieldErrorId(closesAtKey)} role="alert" className="mt-1 block text-xs text-red-700">{fieldErrors[closesAtKey]}</span> : null}</label></div></div>;
       })}</div>
       <fieldset className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-4">
         <legend className="px-1 font-semibold">QR 最後點餐時間</legend>
@@ -94,7 +94,7 @@ export function StallBusinessHoursManager({ stallId, initialHours }: { stallId: 
         })}</div>
         <p className="mt-3 text-xs text-stone-600">{label("特殊營業日會優先使用該日期的營業與最後點餐時間，請一併設定。")}</p>
       </fieldset>
-      <button type="button" disabled={busy || !dirty} onClick={() => void save()} className="mt-4 inline-flex h-10 items-center gap-2 rounded-md bg-stone-900 px-4 text-sm font-semibold text-white disabled:opacity-50"><Save className="h-4 w-4" />{m("儲存營業時間")}</button>
+      <button type="button" disabled={busy || !dirty} onClick={() => void save()} className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-md bg-stone-900 px-4 text-sm font-semibold text-white disabled:opacity-50"><Save className="h-4 w-4" />{m("儲存營業時間")}</button>
     </div>
     {message ? <SettingsFeedbackDialog message={message} kind={hasError ? "error" : "success"} onClose={() => setMessage("")} focusAfterClose={() => focusFirstInvalidField(containerRef.current, fieldErrors)} /> : null}
   </section>;
@@ -113,7 +113,7 @@ function fieldValidationProps(field: string, error?: string) {
 }
 
 function timeInputClass(error?: string) {
-  return `mt-1 h-10 w-full rounded-md border px-2 text-sm disabled:bg-stone-100 ${error ? "border-red-500 bg-red-50" : "border-stone-300"}`;
+  return `mt-1 h-11 w-full rounded-md border px-2 text-sm disabled:bg-stone-100 ${error ? "border-red-500 bg-red-50" : "border-stone-300"}`;
 }
 
 function parseFieldErrors(value: unknown) {
