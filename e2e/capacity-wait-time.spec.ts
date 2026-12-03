@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 import {
   continueQrCheckout,
-  dismissStaffStartReminder,
+  expectStaffBoardReady,
   gotoLocalPath,
   qrProductSelectionControl,
 } from "./local-navigation";
@@ -234,7 +234,7 @@ test.describe.serial("產能與等候時間", () => {
       await warmupResponse.dispose();
     }
     await gotoLocalPath(page, `/staff/${stallSlug}`);
-    await dismissStaffStartReminder(page);
+    await expectStaffBoardReady(page);
 
     const panel = page
       .locator("details")

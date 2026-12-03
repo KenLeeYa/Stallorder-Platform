@@ -1,8 +1,6 @@
 import { Suspense } from "react";
 import { RouteLoadingSkeleton } from "@/components/route-loading-skeleton";
 import { LazyStaffOrderBoard } from "@/components/lazy-staff-order-board";
-import { StaffStartReminder } from "@/components/staff-start-reminder";
-import { staffStartReminderPolicy } from "@/components/staff-start-reminder-state";
 import { requirePagePermission } from "@/lib/authorization";
 import { prisma } from "@/lib/prisma";
 import { activeOrderStatuses, serializeStaffOrder, staffOrderSelect } from "@/lib/orders";
@@ -80,36 +78,29 @@ async function StaffOrderContent({ stall, principal, role, roles, timing }: Staf
   const serverNow = getServerNowMs();
   timing.finish({ status: 200 });
   const workModeDestinations = buildWorkModeDestinations(workspaces);
-  const startReminderPolicy = staffStartReminderPolicy(role);
 
   return (
-    <>
-      <LazyStaffOrderBoard
-        stall={{
-          id: stall.id,
-          organizationId: stall.organizationId,
-          slug: stall.slug,
-          name: stall.name,
-          currency: stall.currency,
-          timezone: stall.timezone,
-          businessDayCutoffHour: configuration.businessDayCutoffHour,
-        }}
-        initialOrders={orders.map(serializeStaffOrder)}
-        initialNow={serverNow}
-        account={{ displayName: principal.user.displayName, role }}
-        modules={configuration.modules}
-        paymentOptions={paymentOptions}
-        discountOptions={discountOptions}
-        orderCatalog={configuration.catalog}
-        capacity={capacity}
-        workModeDestinations={workModeDestinations}
-        appVersion={(process.env.VERCEL_GIT_COMMIT_SHA ?? "web").slice(0, 40)}
-      />
-      <StaffStartReminder
-        stallSlug={stall.slug}
-        canUseAttendance={startReminderPolicy.attendanceRequired}
-        canManageCashShift={startReminderPolicy.cashShiftRequired}
-      />
-    </>
+    <LazyStaffOrderBoard
+      key={`${stall.id}:${role}`}
+      stall={{
+        id: stall.id,
+        organizationId: stall.organizationId,
+        slug: stall.slug,
+        name: stall.name,
+        currency: stall.currency,
+        timezone: stall.timezone,
+        businessDayCutoffHour: configuration.businessDayCutoffHour,
+      }}
+      initialOrders={orders.map(serializeStaffOrder)}
+      initialNow={serverNow}
+      account={{ displayName: principal.user.displayName, role }}
+      modules={configuration.modules}
+      paymentOptions={paymentOptions}
+      discountOptions={discountOptions}
+      orderCatalog={configuration.catalog}
+      capacity={capacity}
+      workModeDestinations={workModeDestinations}
+      appVersion={(process.env.VERCEL_GIT_COMMIT_SHA ?? "web").slice(0, 40)}
+    />
   );
 }

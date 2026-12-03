@@ -5,7 +5,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 import { buildFulfillmentTimeSlots } from "../src/lib/fulfillment-time-options";
 import {
-  dismissStaffStartReminder,
+  expectStaffBoardReady,
   qrProductSelectionControl,
 } from "./local-navigation";
 
@@ -613,7 +613,7 @@ test.describe("分享連結 PREORDER 同單跨角色", () => {
       const staffPage = await staffContext.newPage();
       await login(staffPage, "staff@stallorder.test");
       await staffPage.goto("/staff/aming-chicken");
-      await dismissStaffStartReminder(staffPage);
+      await expectStaffBoardReady(staffPage);
       await staffPage
         .getByRole("main")
         .getByPlaceholder("搜尋桌號、訂單編號或顧客")

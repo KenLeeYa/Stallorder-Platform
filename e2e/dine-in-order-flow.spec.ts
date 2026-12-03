@@ -9,7 +9,7 @@ import {
 import { PrismaClient } from "@prisma/client";
 import { createEnglishOrderCatalogFixture } from "./english-order-catalog-fixture";
 import {
-  dismissStaffStartReminder,
+  expectStaffBoardReady,
   qrProductSelectionControl,
 } from "./local-navigation";
 
@@ -128,30 +128,12 @@ test.beforeAll(async ({ playwright }) => {
       data: { opensAt: "00:00", closesAt: "00:00", isClosed: false },
     }),
   ]);
-  const staff = await prisma.profile.findUniqueOrThrow({
-    where: { email: "staff@stallorder.test" },
-    select: { id: true },
-  });
   const activeShift = await prisma.cashShift.findFirst({
     where: { stallId, status: "OPEN" },
     select: { id: true },
     orderBy: { openedAt: "desc" },
   });
-  if (activeShift) {
-    cashShiftId = activeShift.id;
-  } else {
-    const shift = await prisma.cashShift.create({
-      data: {
-        organizationId,
-        stallId,
-        openingAmount: 0,
-        openedById: staff.id,
-        note: "Dine-in E2E 班次",
-      },
-    });
-    cashShiftId = shift.id;
-    ownsCashShift = true;
-  }
+  cashShiftId = activeShift?.id ?? "";
 });
 
 test.afterAll(async () => {
@@ -428,7 +410,7 @@ test("內用桌位從 QR 點餐連動廚房、出餐與折扣結帳", async ({
   const staffPage = await staffContext.newPage();
   await login(staffPage, "staff@stallorder.test");
   await staffPage.goto("/staff/aming-chicken");
-  await dismissStaffStartReminder(staffPage);
+  await expectStaffBoardReady(staffPage);
   const staffMain = staffPage.getByRole("main");
   await expect(
     staffMain.getByRole("switch", { name: /新單提示音已(?:開啟|關閉)/ }),
@@ -550,6 +532,14 @@ test("內用桌位從 QR 點餐連動廚房、出餐與折扣結帳", async ({
       () => document.documentElement.scrollWidth <= window.innerWidth + 1,
     ),
   ).toBe(true);
+  const cashShiftApi = "/api/stalls/aming-chicken/cash-shifts";
+  if (cashShiftId) {
+    // Exercise the closed-shift UI without closing a retained demo shift.
+    await staffPage.route(cashShiftApi, route => {
+      if (route.request().method() !== "GET") return route.fallback();
+      return route.fulfill({ json: { state: { openShift: null }, permissions: { canManage: true } } });
+    });
+  }
   await staffPage.getByRole("button", { name: "訂單看板" }).click();
   await expect(staffPage).toHaveURL(/\/staff\/aming-chicken$/);
   await expect(
@@ -570,9 +560,54 @@ test("內用桌位從 QR 點餐連動廚房、出餐與折扣結帳", async ({
   ).toHaveAttribute("aria-expanded", "true");
   await expect(staffOrder.getByText("已出餐", { exact: true })).toHaveCount(expectedLineCount);
   await expect(staffOrder.getByLabel("3 位數取餐碼")).toHaveCount(0);
+  const shiftGuidanceText = "尚未開班，現金收款前請先開班。";
+  const banner = staffPage.getByRole("status").filter({ hasText: shiftGuidanceText });
+  await expect(banner.getByRole("button", { name: "開始開班", exact: true })).toBeVisible();
+  await expect(staffPage.getByRole("dialog", { name: "現金開班", exact: true })).toHaveCount(0);
+  const orderApi = `/api/stalls/aming-chicken/orders/${createdOrderId}`;
+  let orderPatches = 0;
+  staffPage.on("request", request => {
+    if (request.method() === "PATCH" && new URL(request.url()).pathname === orderApi) orderPatches++;
+  });
   await summaryCheckoutButton.click();
-
   const checkout = staffPage.getByRole("dialog", { name: "結帳收款" });
+  const confirmPayment = checkout.getByRole("button", { name: "確認收款", exact: true });
+  const guidance = checkout.getByRole("status").filter({ hasText: shiftGuidanceText });
+  const openShiftLink = guidance.getByRole("link", { name: "開始開班", exact: true });
+  await checkout.getByRole("button", { name: "現金", exact: true }).click();
+  await expect(guidance).toBeVisible();
+  await expect(openShiftLink).toHaveAttribute("href", "/staff/aming-chicken/cash");
+  await expect(confirmPayment).toBeDisabled();
+  await confirmPayment.evaluate((button: HTMLButtonElement) => button.click());
+  if (cashShiftId) await staffPage.unroute(cashShiftApi);
+  await openShiftLink.click();
+  await expect(staffPage).toHaveURL(/\/staff\/aming-chicken\/cash$/);
+  expect(orderPatches).toBe(0);
+
+  if (!cashShiftId) {
+    await staffPage.getByRole("button", { name: "開始現金班次", exact: true }).click();
+    const openShift = staffPage.getByRole("dialog", { name: "開啟現金班次", exact: true });
+    await openShift.getByLabel("開班金額").fill("0");
+    await openShift.getByLabel("備註（選填）").fill("Dine-in E2E 班次");
+    const opened = staffPage.waitForResponse(response =>
+      new URL(response.url()).pathname === cashShiftApi && response.request().method() === "POST",
+    );
+    await openShift.getByRole("button", { name: "開始班次", exact: true }).click();
+    const response = await opened;
+    expect(response.status()).toBe(200);
+    cashShiftId = (await response.json()).state.openShift.id;
+    ownsCashShift = true;
+    const feedback = staffPage.getByRole("dialog", { name: "操作已完成", exact: true });
+    await expect(feedback).toContainText("現金班次已開啟。");
+    await feedback.getByRole("button", { name: "我知道了", exact: true }).click();
+  }
+  await expect(staffPage.getByRole("heading", { name: "進行中的班次", exact: true })).toBeVisible();
+  await staffPage.getByRole("button", { name: "返回訂單看板", exact: true }).click();
+  await expect(staffPage).toHaveURL(/\/staff\/aming-chicken$/);
+  await expectStaffBoardReady(staffPage);
+  await summaryCheckoutButton.click();
+  await checkout.getByRole("button", { name: "現金", exact: true }).click();
+  await expect(guidance).toHaveCount(0);
   await expect(
     checkout.getByRole("button", { name: "LINE Pay" }),
   ).toBeVisible();
@@ -590,44 +625,44 @@ test("內用桌位從 QR 點餐連動廚房、出餐與折扣結帳", async ({
   await captureMobileScreenshot(staffPage, testInfo, "05-staff-checkout");
   await verifyCompactViewport(staffPage, [
     checkout,
-    checkout.getByRole("button", { name: "確認收款", exact: true }),
+    confirmPayment,
   ]);
   await staffPage.route(
-    "**/api/stalls/aming-chicken/orders/*",
+    orderApi,
     async (route) => {
+      if (route.request().method() !== "PATCH") return route.fallback();
       await route.fulfill({
         status: 409,
         contentType: "application/json",
         body: JSON.stringify({
-          error: "現金交易前必須先開啟現金班次。",
+          error: "班次狀態已變更。",
           code: "ACTIVE_SHIFT_REQUIRED",
         }),
       });
     },
-    { times: 1 },
   );
   const rejectedCheckoutResponse = staffPage.waitForResponse(
     (response) =>
-      response.url().includes("/api/stalls/aming-chicken/orders/") &&
+      new URL(response.url()).pathname === orderApi &&
       response.request().method() === "PATCH",
   );
-  await checkout.getByRole("button", { name: "確認收款", exact: true }).click();
+  await confirmPayment.click();
   expect((await rejectedCheckoutResponse).status()).toBe(409);
-  await expect(checkout.getByRole("alert")).toContainText(
-    "現金交易前必須先開啟現金班次。",
-  );
-  await expect(
-    checkout.getByRole("link", { name: "前往現金交班" }),
-  ).toHaveAttribute("href", "/staff/aming-chicken/cash");
+  await expect(checkout.getByRole("alert")).toContainText("班次狀態已變更。");
+  await expect(guidance).toBeVisible();
+  await expect(openShiftLink).toHaveAttribute("href", "/staff/aming-chicken/cash");
+  expect(orderPatches).toBe(1);
+  await staffPage.unroute(orderApi);
   const checkoutResponse = staffPage.waitForResponse(
     (response) =>
-      response.url().includes("/api/stalls/aming-chicken/orders/") &&
+      new URL(response.url()).pathname === orderApi &&
       response.request().method() === "PATCH",
   );
-  await checkout.getByRole("button", { name: "確認收款", exact: true }).click();
+  await confirmPayment.click();
   expect((await checkoutResponse).status()).toBe(200);
+  expect(orderPatches).toBe(2);
   await expect(staffOrder).toBeVisible();
-  await expect(staffOrder.getByText("已付款", { exact: true })).toBeVisible();
+  await expect(staffOrder).toContainText("已付款");
   const finalizeButton = staffOrder.getByRole("button", {
     name: "完成訂單",
     exact: true,

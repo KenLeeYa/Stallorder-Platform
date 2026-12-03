@@ -1,7 +1,7 @@
 import { openSharedCatalogManagement } from "./local-navigation";
 import { PrismaClient } from "@prisma/client";
 import { expect, test } from "@playwright/test";
-import { continueQrCheckout, dismissStaffStartReminder, establishLocalTestSession, gotoLocalPath } from "./local-navigation";
+import { continueQrCheckout, expectStaffBoardReady, establishLocalTestSession, gotoLocalPath } from "./local-navigation";
 
 const prisma = new PrismaClient();
 const organizationId = "11111111-1111-4111-8111-111111111111";
@@ -122,7 +122,7 @@ test("Staff item selection checkboxes never cover item details or production act
   await page.setViewportSize({ width: 1112, height: 834 });
   await establishLocalTestSession(page, prisma, ownerId);
   await gotoLocalPath(page, "/staff/aming-chicken");
-  await dismissStaffStartReminder(page);
+  await expectStaffBoardReady(page);
   await page.locator('input[type="search"]').fill(order.orderNo);
   await expect(page.getByTestId("staff-order-list-pane").getByRole("button")).toHaveCount(1);
 
@@ -191,7 +191,7 @@ test("Staff modifier checkboxes change the actual cart draft without submitting 
   test.setTimeout(120_000);
   await establishLocalTestSession(page, prisma, ownerId);
   await gotoLocalPath(page, "/staff/aming-chicken");
-  await dismissStaffStartReminder(page);
+  await expectStaffBoardReady(page);
   await page.getByRole("button", { name: "店員點餐", exact: true }).click();
   const product = page.getByTestId("staff-product-card").filter({ hasText: "香酥雞排" }).first();
   await product.getByTestId("staff-open-product-configurator").click();

@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 import { dateInTimeZone } from "../src/lib/special-closures-client";
-import { dismissStaffStartReminder, gotoLocalPath, loginLocalTestAccount } from "./local-navigation";
+import { expectStaffBoardReady, gotoLocalPath, loginLocalTestAccount } from "./local-navigation";
 
 const prisma = new PrismaClient();
 const organizationId = "11111111-1111-4111-8111-111111111111";
@@ -84,7 +84,7 @@ test("only an arriving new order plays sound; edit, checkout, completion and rea
   await loginLocalTestAccount(page, "staff@stallorder.test", "StallOrderDemo!2026");
   await page.setViewportSize({ width: 1024, height: 768 });
   await gotoLocalPath(page, "/staff/aming-chicken");
-  await dismissStaffStartReminder(page);
+  await expectStaffBoardReady(page);
   const tones = () => page.evaluate(() => (window as typeof window & { orderToneCount: number }).orderToneCount);
   await page.getByRole("switch", { name: "新單提示音已關閉", exact: true }).click();
   await expect.poll(tones).toBeGreaterThan(0);
