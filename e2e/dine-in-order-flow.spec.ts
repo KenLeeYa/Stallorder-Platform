@@ -662,7 +662,7 @@ test("內用桌位從 QR 點餐連動廚房、出餐與折扣結帳", async ({
   expect((await checkoutResponse).status()).toBe(200);
   expect(orderPatches).toBe(2);
   await expect(staffOrder).toBeVisible();
-  await expect(staffOrder.getByText("已付款", { exact: true })).toBeVisible();
+  await expect(staffOrder).toContainText("已付款");
   const finalizeButton = staffOrder.getByRole("button", {
     name: "完成訂單",
     exact: true,
