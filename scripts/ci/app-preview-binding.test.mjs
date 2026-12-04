@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { appDeployment, appPreviewEvent, ownedBranch } from "./app-preview-binding.mjs";
+import { appDeployment, appPreviewEvent, ownedBranch, verifyDepsAuditDiff } from "./app-preview-binding.mjs";
+import { verifyPreviewInvocation } from "./delivery-preview-binding.mjs";
 
 const repository = "KenLeeYa/Stallorder-Platform";
 const headSha = "a".repeat(40);
@@ -19,6 +20,72 @@ const env = {
 const binding = appPreviewEvent(event, env);
 
 describe("dedicated application Preview", () => {
+  const depsBranch = "codex/deps-audit-447-staging";
+  const depsEnv = { ...env, DEPS_AUDIT_PR452_HEAD: headSha, DEPS_AUDIT_PROMOTION_PR: "453", DEPS_AUDIT_PROMOTION_HEAD: headSha };
+  const depsCases = [
+    [452, depsBranch, "staging", "91f3d795b7bb927cf5fc40c926f5b442767e3aa5"],
+    [453, "staging", "main", "22dd1251fa04fa909f72532aa5ce9255934db404"],
+  ];
+
+  describe.each(depsCases)("dependency audit PR %i", (number, branch, base, baseSha) => {
+    function request() {
+      const pr = structuredClone(event.pull_request);
+      pr.number = number;
+      Object.assign(pr.head, { ref: branch });
+      Object.assign(pr.base, { ref: base, sha: baseSha });
+      return pr;
+    }
+
+    it("binds the reviewed source and a dedicated Preview Git branch", () => {
+      expect(appPreviewEvent({ pull_request: request() }, depsEnv)).toMatchObject({ gitBranch: depsBranch, branch, base: baseSha, head: headSha });
+      expect(() => appPreviewEvent({ pull_request: request() }, env)).toThrow();
+    });
+
+    it.each([
+      ["head SHA", pr => { pr.head.sha = env.GITHUB_SHA; }],
+      ["base SHA", pr => { pr.base.sha = env.GITHUB_SHA; }],
+      ["target branch", pr => { pr.base.ref = "elsewhere"; }],
+      ["source branch", pr => { pr.head.ref = "elsewhere"; }],
+      ["PR number", pr => { pr.number = 999; }],
+      ["fork source", pr => { pr.head.repo.full_name = "fork/Stallorder-Platform"; }],
+    ])("rejects a different %s", (_field, mutate) => {
+      const pr = request();
+      mutate(pr);
+      expect(() => appPreviewEvent({ pull_request: pr }, depsEnv)).toThrow();
+    });
+
+    it("cannot fall back to the shared delivery resource", () => {
+      const invocation = { repository, headRepo: repository, event: "pull_request", number,
+        headBranch: branch, baseBranch: base, headSha, depsPromotionPr: "453", depsPromotionHead: headSha };
+      expect(() => verifyPreviewInvocation(invocation)).toThrow();
+      if (branch === "staging") {
+        expect(() => verifyPreviewInvocation({ ...invocation, number: 999 })).toThrow();
+        expect(() => verifyPreviewInvocation({ ...invocation, headSha: env.GITHUB_SHA })).toThrow();
+        expect(() => verifyPreviewInvocation({ ...invocation, number: 999, depsPromotionPr: undefined,
+          depsPromotionHead: undefined, includesDepsPayload: true })).toThrow();
+      }
+    });
+  });
+
+  describe("dependency audit file and tree binding", () => {
+    const product = ["docs/ARCHITECTURE_AND_FEATURE_CHANGELOG.md", "package-lock.json", "package.json", "scripts/dependency-security.test.mjs"];
+    const controls = [".github/workflows/ephemeral-preview.yml", "scripts/ci/app-preview-binding.mjs",
+      "scripts/ci/app-preview-binding.test.mjs", "scripts/ci/delivery-preview-binding.mjs"];
+    it("accepts the pinned tree with the reviewed payload and Preview controls", () => {
+      expect(() => verifyDepsAuditDiff(headSha, headSha, product, controls)).not.toThrow();
+    });
+    it.each([
+      ["wrong tree", env.GITHUB_SHA, product, controls],
+      ["missing pin", undefined, product, controls],
+      ["extra payload file", headSha, [...product, "vercel.json"], controls],
+      ["missing payload file", headSha, product.slice(1), controls],
+      ["extra control file", headSha, product, [...controls, "supabase/extra.sql"]],
+      ["dependency edit after the reviewed payload", headSha, product, [...controls, "package-lock.json"]],
+    ])("rejects %s", (_reason, tree, payloadFiles, controlFiles) => {
+      expect(() => verifyDepsAuditDiff(headSha, tree, payloadFiles, controlFiles)).toThrow();
+    });
+  });
+
   it.each([
     [417, "codex/pr365-menu-search", "staging", "d59f693fa4d6273f30b3bb8de08ad28f7cb4dddc", "codex/pr365-menu-search"],
     [423, "staging", "main", "0079effa188847f2d3c832c8413e59b82ba5689c", "codex/pr423-menu-search-preview"],
