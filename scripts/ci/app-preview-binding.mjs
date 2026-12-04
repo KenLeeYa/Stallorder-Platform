@@ -37,6 +37,19 @@ const holdPrintBranch = "codex/hold-print-424-20261127";
 const servingBase = "750d205f9a9338bdb3c04dedc2fdbd3272862359";
 const sha = /^[a-f0-9]{40}$/;
 const ref = /^[a-z]{20}$/;
+const depsBranch = "codex/deps-audit-447-staging";
+const depsPayload = "00a89351588e1c7ded611d1528b4f3a02033ce3c";
+const depsProductFiles = ["docs/ARCHITECTURE_AND_FEATURE_CHANGELOG.md", "package-lock.json",
+  "package.json", "scripts/dependency-security.test.mjs"];
+const depsControlFiles = new Set([".github/workflows/ephemeral-preview.yml", "scripts/ci/app-preview-binding.mjs",
+  "scripts/ci/app-preview-binding.test.mjs", "scripts/ci/delivery-preview-binding.mjs"]);
+
+export function verifyDepsAuditDiff(tree, expectedTree, productFiles, controlFiles) {
+  assert.match(expectedTree, sha);
+  assert.equal(tree, expectedTree);
+  assert.deepEqual(productFiles.toSorted(), depsProductFiles);
+  assert.ok(controlFiles.every(path => depsControlFiles.has(path)));
+}
 
 export function appPreviewEvent(event, env) {
   assert.equal(env.GITHUB_EVENT_NAME, "pull_request");
@@ -45,6 +58,11 @@ export function appPreviewEvent(event, env) {
   assert.equal(pr.head.repo.full_name, repo);
   assert.equal(pr.base.repo.full_name, repo);
   assert.ok(sha.test(pr.head.sha) && sha.test(env.GITHUB_SHA));
+  const depsCandidate = pr.number === 452 && pr.head.ref === depsBranch && pr.base.ref === "staging"
+    && pr.base.sha === "91f3d795b7bb927cf5fc40c926f5b442767e3aa5" && pr.head.sha === env.DEPS_AUDIT_PR452_HEAD;
+  const depsPromotion = Number.isSafeInteger(pr.number) && pr.number > 452 && String(pr.number) === env.DEPS_AUDIT_PROMOTION_PR
+    && pr.head.ref === "staging" && pr.base.ref === "main" && pr.base.sha === "22dd1251fa04fa909f72532aa5ce9255934db404"
+    && pr.head.sha === env.DEPS_AUDIT_PROMOTION_HEAD;
   const integration = pr.number === 413 && pr.head.ref === headBranch
     && pr.base.ref === "staging" && pr.base.sha === stagingBase;
   const repair = pr.number === 415 && pr.head.ref === repairBranch
@@ -93,7 +111,7 @@ export function appPreviewEvent(event, env) {
     && pr.base.sha === "756fbc9b027fceacde99002734ffa77948bcac1a" && pr.head.sha === env.PRINT_RELEASE_PR430_HEAD;
   const printPromotion = pr.number === 431 && pr.head.ref === "staging" && pr.base.ref === "main"
     && pr.base.sha === "a835e3c9c58e2b9b1fc40fa83c16d3e24262906f" && pr.head.sha === env.PRINT_RELEASE_PR431_HEAD;
-  assert.ok(nextTicket || nextRelease || catalog || catalogRelease || fastPrint || fastPromotion || printRelease || printPromotion || checkoutPrint || webApplications || webPromotion || holdPrint || menu || menuPromotion || integration || repair || reportScope || settlement || promotion || batchPromotion || recoveryFix || recoveryPromotion,
+  assert.ok(depsCandidate || depsPromotion || nextTicket || nextRelease || catalog || catalogRelease || fastPrint || fastPromotion || printRelease || printPromotion || checkoutPrint || webApplications || webPromotion || holdPrint || menu || menuPromotion || integration || repair || reportScope || settlement || promotion || batchPromotion || recoveryFix || recoveryPromotion,
     "Unreviewed application Preview source");
   assert.match(env.GITHUB_RUN_ID, /^[1-9][0-9]*$/);
   assert.match(env.GITHUB_RUN_ATTEMPT, /^[1-9][0-9]*$/);
@@ -101,7 +119,7 @@ export function appPreviewEvent(event, env) {
     head: pr.head.sha,
     base: pr.base.sha,
     branch: pr.head.ref,
-    gitBranch: nextRelease ? nextTicketPromotion : catalogRelease ? catalogPromotion : fastPromotion ? fastPrintPromotion : printPromotion ? printReleasePromotion : webPromotion ? "codex/pr" + pr.number + "-web-applications-preview" : menuPromotion ? menuPromotionBranch : recoveryPromotion ? recoveryPromotionBranch : batchPromotion ? "codex/pr419-app-batch1-preview" : promotion ? promotionGitBranch : pr.head.ref,
+    gitBranch: depsPromotion ? depsBranch : nextRelease ? nextTicketPromotion : catalogRelease ? catalogPromotion : fastPromotion ? fastPrintPromotion : printPromotion ? printReleasePromotion : webPromotion ? "codex/pr" + pr.number + "-web-applications-preview" : menuPromotion ? menuPromotionBranch : recoveryPromotion ? recoveryPromotionBranch : batchPromotion ? "codex/pr419-app-batch1-preview" : promotion ? promotionGitBranch : pr.head.ref,
     resource: "pr-" + pr.number + "-app-" + env.GITHUB_RUN_ID + "-" + env.GITHUB_RUN_ATTEMPT,
   };
 }
@@ -157,6 +175,19 @@ function main(mode, env) {
     assert.equal(git("rev-parse", "HEAD^1"), binding.base);
     assert.equal(git("rev-parse", "HEAD^2"), binding.head);
     assert.equal(git("rev-parse", "HEAD^{tree}"), git("rev-parse", binding.head + "^{tree}"));
+    if (binding.gitBranch === depsBranch) {
+      git("merge-base", "--is-ancestor", depsPayload, binding.head);
+      const changedPaths = (base, head) => execFileSync("git", ["diff", "--no-renames", "--name-only", "-z", base, head],
+        { encoding: "utf8" }).split("\0").slice(0, -1);
+      verifyDepsAuditDiff(git("rev-parse", binding.head + "^{tree}"), env.DEPS_AUDIT_PR452_TREE,
+        changedPaths(binding.base, depsPayload), changedPaths(depsPayload, binding.head));
+      if (binding.branch === "staging") {
+        assert.match(env.DEPS_AUDIT_PR452_HEAD, sha);
+        assert.equal(git("rev-parse", "refs/remotes/origin/" + depsBranch), env.DEPS_AUDIT_PR452_HEAD);
+        git("merge-base", "--is-ancestor", env.DEPS_AUDIT_PR452_HEAD, binding.head);
+        assert.equal(git("rev-parse", env.DEPS_AUDIT_PR452_HEAD + "^{tree}"), env.DEPS_AUDIT_PR452_TREE);
+      }
+    }
     assert.equal(git("merge-base", binding.head, "42f1ec92ae31f56883f62c04b9bbf8a74eb9ef6b"),
       "42f1ec92ae31f56883f62c04b9bbf8a74eb9ef6b");
     if (binding.gitBranch !== headBranch) git("merge-base", "--is-ancestor", mainBase, binding.head);
