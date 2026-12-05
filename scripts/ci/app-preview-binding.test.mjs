@@ -1,5 +1,9 @@
-import { describe, expect, it } from "vitest";
-import { appDeployment, appPreviewEvent, ownedBranch, verifyDepsAuditDiff } from "./app-preview-binding.mjs";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { appDeployment, appPreviewEvent, ownedBranch, verifyDepsAuditDiff, verifyDocsRuntimeSource, verifyPayloadContent } from "./app-preview-binding.mjs";
 import { verifyPreviewInvocation } from "./delivery-preview-binding.mjs";
 
 const repository = "KenLeeYa/Stallorder-Platform";
@@ -18,6 +22,83 @@ const env = {
   DELIVERY_DEPLOYMENT_ID: "dpl_fixture",
 };
 const binding = appPreviewEvent(event, env);
+
+const docsBranch = "codex/docs-production-runtime-secrets-20261203";
+const controlBranch = "codex/docs-runtime-448-controls";
+const controlBase = "a75b5f43ad9e20bc1d7e3c93bf9e4cbf5a3ba22c";
+const promotionBase = "e3f3082c4e6a35910b272bea31087f9a80d76778";
+const docsEnv = { ...env, DOCS_RUNTIME_CONTROL_HEAD: headSha, DOCS_RUNTIME_PR448_HEAD: headSha,
+  DOCS_RUNTIME_PR448_BASE: "c".repeat(40), DOCS_RUNTIME_PROMOTION_HEAD: headSha };
+
+describe.each([
+  [454, controlBranch, "staging", controlBase, controlBranch],
+  [448, docsBranch, "staging", docsEnv.DOCS_RUNTIME_PR448_BASE, docsBranch],
+  [455, "staging", "main", promotionBase, docsBranch],
+])("runtime documentation Preview PR %i", (number, branch, base, baseSha, previewBranch) => {
+  function request() {
+    return { pull_request: { number, head: { ref: branch, sha: headSha, repo: { full_name: repository } },
+      base: { ref: base, sha: baseSha, repo: { full_name: repository } } } };
+  }
+  it("binds the exact source to its isolated Preview", () => {
+    expect(appPreviewEvent(request(), docsEnv)).toMatchObject({ branch, gitBranch: previewBranch, head: headSha, base: baseSha });
+  });
+  it.each([
+    ["wrong PR", pr => { pr.number = 999; }],
+    ["fork", pr => { pr.head.repo.full_name = "other/repo"; }],
+    ["wrong base repository", pr => { pr.base.repo.full_name = "other/repo"; }],
+    ["wrong head", pr => { pr.head.sha = env.GITHUB_SHA; }],
+    ["wrong base", pr => { pr.base.sha = env.GITHUB_SHA; }],
+    ["wrong branch", pr => { pr.head.ref = "other"; }],
+    ["wrong target", pr => { pr.base.ref = "other"; }],
+  ])("rejects %s", (_name, change) => {
+    const input = request();
+    change(input.pull_request);
+    expect(() => appPreviewEvent(input, docsEnv)).toThrow();
+  });
+  it("cannot use the shared delivery Preview", () => {
+    expect(() => verifyPreviewInvocation({ repository, headRepo: repository, event: "pull_request",
+      number, headBranch: branch, baseBranch: base, baseSha, headSha })).toThrow();
+  });
+});
+
+describe("reviewed Git objects", () => {
+  let cwd, before, reviewed, tampered, extra;
+  const path = "docs/PRODUCTION_ENVIRONMENT_VARIABLES.md";
+  function git(args, input) {
+    return execFileSync("git", args, { cwd, input, encoding: "utf8" }).trim();
+  }
+  function tree(blob, extraPath) {
+    const nested = git(["mktree", "--missing"], `100644 blob ${blob}\tPRODUCTION_ENVIRONMENT_VARIABLES.md\n`);
+    return git(["mktree", "--missing"], `040000 tree ${nested}\tdocs\n` + (extraPath ? `100644 blob ${blob}\tvercel.json\n` : ""));
+  }
+  beforeAll(() => {
+    cwd = mkdtempSync(join(tmpdir(), "runtime-binding-"));
+    git(["init", "--quiet"]);
+    before = tree(git(["hash-object", "-w", "--stdin"], "previous\n"));
+    // A tree entry can address the owner's reviewed blob without copying the document into the fixture.
+    reviewed = tree("49dac0f4217fe6866f3cfe5a8afa95ceb1b62a0d");
+    tampered = tree(git(["hash-object", "-w", "--stdin"], "different\n"));
+    extra = tree("49dac0f4217fe6866f3cfe5a8afa95ceb1b62a0d", true);
+  });
+  afterAll(() => { if (cwd) rmSync(cwd, { recursive: true, force: true }); });
+  function verifyDocs(head, pinnedTree = head, base = before) {
+    verifyDocsRuntimeSource({ branch: docsBranch, base, head },
+      { DOCS_RUNTIME_CONTROL_TREE: before, DOCS_RUNTIME_PR448_TREE: pinnedTree }, cwd);
+  }
+  it("accepts only the approved document after the control tree", () => {
+    expect(() => verifyDocs(reviewed)).not.toThrow();
+    expect(() => verifyDocs(tampered)).toThrow();
+    expect(() => verifyDocs(extra)).toThrow();
+    expect(() => verifyDocs(reviewed, tampered)).toThrow();
+    expect(() => verifyDocs(reviewed, reviewed, tampered)).toThrow();
+  });
+  it("compares payload content across unrelated revisions and rejects altered or missing entries", () => {
+    // Separate tree objects have no commit ancestry and differ outside the payload.
+    expect(() => verifyPayloadContent(reviewed, extra, [path], cwd)).not.toThrow();
+    expect(() => verifyPayloadContent(reviewed, tampered, [path], cwd)).toThrow();
+    expect(() => verifyPayloadContent(reviewed, tampered, ["missing"], cwd)).toThrow();
+  });
+});
 
 describe("dedicated application Preview", () => {
   const depsBranch = "codex/deps-audit-447-staging";

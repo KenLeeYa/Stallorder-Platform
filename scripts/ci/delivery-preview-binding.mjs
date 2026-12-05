@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -52,8 +51,13 @@ export function verifyPreviewInvocation(v) {
  } else {
   assert.equal(v.event,'pull_request'); assert.equal(v.headRepo,v.repository);
   assert.ok(Number.isSafeInteger(v.number)&&v.number>0);
+  assert.ok(![448,454,455].includes(v.number)
+   && !['codex/docs-runtime-448-controls','codex/docs-production-runtime-secrets-20261203'].includes(v.headBranch)
+   && !(v.headBranch==='staging' && v.baseBranch==='main' && v.baseSha==='e3f3082c4e6a35910b272bea31087f9a80d76778'),
+   'runtime documentation requires its dedicated application Preview');
   assert.ok(v.number!==452 && v.headBranch!=='codex/deps-audit-447-staging'
    && String(v.number)!==v.depsPromotionPr && !v.includesDepsPayload
+   && !(v.headBranch==='staging' && v.baseBranch==='main' && v.baseSha==='22dd1251fa04fa909f72532aa5ce9255934db404')
    && !(v.headBranch==='staging' && v.headSha && v.headSha===v.depsPromotionHead),
    'dependency audit requires its dedicated application Preview');
   assert.ok((v.number===409 && v.headBranch===PREVIEW_BINDING.gitBranch && v.baseBranch==='staging')
@@ -71,16 +75,10 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
    const eventBytes=readFileSync(process.env.GITHUB_EVENT_PATH,'utf8');
    assert.ok(Buffer.byteLength(eventBytes)<=131072); const e=JSON.parse(eventBytes);
    const pr=e.pull_request;
-   const depsPayload='00a89351588e1c7ded611d1528b4f3a02033ce3c';
-   let includesDepsPayload=false;
-   if(pr?.head?.ref==='staging' && pr.base?.ref==='main' && pr.base.sha==='22dd1251fa04fa909f72532aa5ce9255934db404') {
-    assert.match(pr.head.sha,/^[a-f0-9]{40}$/);
-    includesDepsPayload=execFileSync('git',['merge-base',depsPayload,pr.head.sha],{encoding:'utf8'}).trim()===depsPayload;
-   }
    verifyPreviewInvocation({repository:process.env.GITHUB_REPOSITORY,actor:process.env.GITHUB_ACTOR,
     event:process.env.GITHUB_EVENT_NAME,ref:process.env.GITHUB_REF,headRepo:e.pull_request?.head?.repo?.full_name,
     headSha:pr?.head?.sha,depsPromotionPr:process.env.DEPS_AUDIT_PROMOTION_PR,
-    depsPromotionHead:process.env.DEPS_AUDIT_PROMOTION_HEAD,includesDepsPayload,
+    depsPromotionHead:process.env.DEPS_AUDIT_PROMOTION_HEAD,baseSha:pr?.base?.sha,
     headBranch:e.pull_request?.head?.ref,baseBranch:e.pull_request?.base?.ref,number:e.pull_request?.number});
   } else {
    const input=readFileSync(0,'utf8'); assert.ok(Buffer.byteLength(input)<=131072,'input too large');
