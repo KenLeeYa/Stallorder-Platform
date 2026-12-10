@@ -229,7 +229,7 @@ export function StallSpecialClosuresManager({
       </div>
 
       {editorOpen ? (
-        <div className="fixed inset-0 z-[80] bg-black/50 sm:p-6">
+        <div className="safe-area-frame fixed inset-0 z-[80] bg-black/50 sm:p-6">
           <form
             role="dialog"
             aria-modal="true"

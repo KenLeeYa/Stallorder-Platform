@@ -37,7 +37,7 @@ export function StorefrontModeNav({
     if (!header) return;
     const root = document.documentElement;
     const updateOffset = () => {
-      root.style.setProperty("--storefront-mode-nav-height", `${header.offsetHeight}px`);
+      root.style.setProperty("--storefront-mode-nav-height", `calc(${header.offsetHeight}px + env(safe-area-inset-top))`);
     };
     updateOffset();
     const observer = new ResizeObserver(updateOffset);
@@ -51,7 +51,7 @@ export function StorefrontModeNav({
   }, []);
 
   return (
-    <header ref={headerRef} data-testid="storefront-mode-nav" className="sticky top-0 z-40 border-b border-stone-200 bg-white/95 shadow-sm backdrop-blur print:static print:hidden">
+    <header ref={headerRef} data-testid="storefront-mode-nav" className="safe-area-sticky-top sticky top-0 z-40 border-b border-stone-200 bg-white/95 shadow-sm backdrop-blur print:static print:hidden">
       <div className="mx-auto max-w-5xl px-4 py-4 md:px-8">
         <nav aria-label={publicMessages.get(locale, "storefrontModeNav")} className="grid grid-cols-3 gap-2">
           {modes.map((view) => {
