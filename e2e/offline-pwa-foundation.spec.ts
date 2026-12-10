@@ -180,7 +180,7 @@ test.describe("P4 離線 PWA 基礎", () => {
       ));
       await saveOfflinePolicyButton.click();
       expect((await updatePolicyResponse).status()).toBe(200);
-      await expect(ownerSettings.getByRole("status")).toContainText("離線裝置設定已更新");
+      await expect(ownerSettings.getByRole("status").filter({ hasText: "離線裝置設定已更新" })).toBeVisible();
 
       const conflictCard = ownerSettings
         .getByRole("article")

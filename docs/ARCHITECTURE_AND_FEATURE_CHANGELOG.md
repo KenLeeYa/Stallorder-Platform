@@ -460,3 +460,9 @@ The catalog candidate incorporates the released WebPRNT fix. Pre-integration cat
 ## 2026-11-28 - Direct automatic ticket selection after checkout
 
 Proposed. Field feedback identified a delay after checkout completed. Three staff POS tickets after #433 had a median 4.291 seconds from enqueue to claim. The connected agent now requests the next eligible ticket directly, including after successful table checkout, and avoids dashboard reads on acknowledgements. Physical timing and release acceptance are pending.
+
+## 2026-12-02 — Merchant workspace connection status and account name (X-2)
+
+Implemented locally on the merchant header. The scrolling tools leave the connection indicator and logout reachable at phone widths. Each connection state keeps its localized name and distinct signal icon. Hover or keyboard focus reveals the connection details, and Escape dismisses them. The single-line label appears from 1536 CSS pixels. From 1024 CSS pixels the account name can occupy up to 144 pixels and exposes the full name by title.
+
+Local Chromium verification covers zh-TW and en, three connection states, five widths from 320 to 1920 pixels, and four zoom levels from 110% to 175%. The 54 cases exercise the real header and global CSS offline. Release evidence is limited to this worktree.
