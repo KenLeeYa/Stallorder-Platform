@@ -1,0 +1,41 @@
+name: Application X Apply (proposal)
+
+# An independently verified GitHub App dispatches only after a completed Plan.
+on:
+  workflow_dispatch:
+    inputs:
+      plan_run_id:
+        required: true
+        type: string
+      plan_attempt:
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: production-application-release
+  cancel-in-progress: false
+
+jobs:
+  admission:
+    if: github.repository_id == '1298874780' && github.ref == 'refs/heads/main' && github.ref_protected
+    runs-on: ubuntu-24.04
+    steps:
+      # Verify the actual actor, triggering actor, App installation and the trusted
+      # Plan run, attempt, artifact and live main before requesting KY's review.
+      - name: Reserve identity and receipt verification until qualified
+        run: exit 1
+
+  apply:
+    needs: admission
+    runs-on: ubuntu-24.04
+    environment: production
+    steps:
+      # After environment approval, re-read the initiating deployment identity,
+      # KY's approval, exact Plan, current main and production prestate.
+      # Claim the one-use receipt atomically before the first provider write.
+      - name: Reserve protected application release until qualified
+        run: exit 1
