@@ -464,3 +464,7 @@ The catalog candidate incorporates the released WebPRNT fix. Pre-integration cat
 ## 2026-11-28 - Direct automatic ticket selection after checkout
 
 Proposed. Field feedback identified a delay after checkout completed. Three staff POS tickets after #433 had a median 4.291 seconds from enqueue to claim. The connected agent now requests the next eligible ticket directly, including after successful table checkout, and avoids dashboard reads on acknowledgements. Physical timing and release acceptance are pending.
+
+## 2026-12-04 — Proposed information-only PR acceptance shadow
+
+The shadow workflow records source eligibility and current PR merge identity without provisioning cloud resources. Negative cases exercise source changes, expiry, replay and skipped evidence. Its receipt explicitly marks hosted acceptance as not run. Required checks, release workflows and Production controls are unchanged. See [the shadow receipt contract](qa/pr-acceptance-shadow.md).

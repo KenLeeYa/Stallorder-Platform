@@ -1,0 +1,38 @@
+name: PR acceptance shadow
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review, edited]
+
+permissions:
+  contents: read
+
+jobs:
+  source:
+    name: Shadow PR source receipt
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Classify source and record merge identity
+        run: node scripts/ci/pr-acceptance-shadow-cli.mjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: pr-shadow-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/pr-acceptance-shadow.json
+          retention-days: 1
+          if-no-files-found: error
+
+  cloud:
+    name: Shadow isolated acceptance (disabled)
+    if: false
+    runs-on: ubuntu-24.04
+    steps:
+      # KY must authorize isolated provisioning, candidate execution and cleanup
+      # in separate jobs before this placeholder can be replaced.
+      - run: exit 1
