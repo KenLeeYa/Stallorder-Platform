@@ -10,6 +10,7 @@ import {
 const NOW = new Date("2026-08-02T00:00:00.000Z");
 const COMMIT_SHA = "a".repeat(40);
 const TREE_SHA = "b".repeat(40);
+const VERIFIED_CI_RUN_ID = "30723323488";
 
 function validReceipt(overrides = {}) {
   return createProductionApprovalReceipt({
@@ -17,7 +18,7 @@ function validReceipt(overrides = {}) {
     planRunId: "30723323487",
     commitSha: COMMIT_SHA,
     treeSha: TREE_SHA,
-    stagingTreeSha: TREE_SHA,
+    verifiedCiRunId: VERIFIED_CI_RUN_ID,
     operation: "production-migrations",
     parameters: { includeAllMigrations: false },
     requestedBy: "KenLeeYa",
@@ -50,7 +51,7 @@ function validate(receipt = validReceipt(), overrides = {}) {
       planRunId: "30723323487",
       commitSha: COMMIT_SHA,
       treeSha: TREE_SHA,
-      stagingTreeSha: TREE_SHA,
+      verifiedCiRunId: VERIFIED_CI_RUN_ID,
       operation: "production-migrations",
       parameters: { includeAllMigrations: false },
       repositoryOwner: "KenLeeYa",
@@ -63,7 +64,7 @@ function validate(receipt = validReceipt(), overrides = {}) {
 }
 
 describe("production approval receipts", () => {
-  it("creates and validates an immutable receipt for the verified Staging tree", () => {
+  it("creates and validates an immutable receipt bound to the verified main CI run", () => {
     expect(validate()).toMatchObject({
       operation: "production-migrations",
       planRunId: "30723323487",
@@ -139,9 +140,12 @@ describe("production approval receipts", () => {
     );
   });
 
-  it("rejects a plan created from a tree that differs from Staging", () => {
-    expect(() => validReceipt({ stagingTreeSha: "c".repeat(40) })).toThrow(
-      "STAGING_TREE_MISMATCH",
+  it("rejects a plan with an invalid or mismatched verified CI run", () => {
+    expect(() => validReceipt({ verifiedCiRunId: "not-a-run-id" })).toThrow(
+      "VERIFIED_CI_RUN_ID_INVALID",
+    );
+    expect(() => validate(validReceipt({ verifiedCiRunId: "999" }))).toThrow(
+      "PLAN_VERIFIED_CI_RUN_MISMATCH",
     );
   });
 

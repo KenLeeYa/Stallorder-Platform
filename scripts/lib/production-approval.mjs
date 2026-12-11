@@ -33,7 +33,7 @@ export function createProductionApprovalReceipt({
   planRunId,
   commitSha,
   treeSha,
-  stagingTreeSha,
+  verifiedCiRunId,
   operation,
   parameters = {},
   requestedBy,
@@ -45,9 +45,8 @@ export function createProductionApprovalReceipt({
   validateRunId(planRunId);
   validateSha(commitSha, "COMMIT_SHA");
   validateSha(treeSha, "TREE_SHA");
-  validateSha(stagingTreeSha, "STAGING_TREE_SHA");
+  validateVerifiedCiRunId(verifiedCiRunId);
   validateActor(requestedBy, "REQUESTED_BY");
-  if (treeSha !== stagingTreeSha) throw approvalError("STAGING_TREE_MISMATCH");
   if (!Number.isSafeInteger(ttlMs) || ttlMs <= 0 || ttlMs > PRODUCTION_PLAN_TTL_MS) {
     throw approvalError("PLAN_TTL_INVALID");
   }
@@ -61,7 +60,7 @@ export function createProductionApprovalReceipt({
     planRunId: String(planRunId),
     commitSha,
     treeSha,
-    stagingTreeSha,
+    verifiedCiRunId: String(verifiedCiRunId),
     operation,
     parameters: normalizedParameters,
     parametersDigest: sha256(stableJson(normalizedParameters)),
@@ -92,14 +91,11 @@ export function validateProductionApprovalReceipt({
   validateRunId(expected.planRunId);
   validateSha(expected.commitSha, "COMMIT_SHA");
   validateSha(expected.treeSha, "TREE_SHA");
-  validateSha(expected.stagingTreeSha, "STAGING_TREE_SHA");
+  validateVerifiedCiRunId(expected.verifiedCiRunId);
   validateActor(expected.repositoryOwner, "REPOSITORY_OWNER");
   validateActor(expected.applyActor, "APPLY_ACTOR");
   if (expected.applyActor !== expected.repositoryOwner) {
     throw approvalError("APPLY_ACTOR_NOT_REPOSITORY_OWNER");
-  }
-  if (expected.treeSha !== expected.stagingTreeSha) {
-    throw approvalError("STAGING_TREE_MISMATCH");
   }
 
   const normalizedParameters = normalizeParameters(expected.parameters ?? {});
@@ -109,7 +105,7 @@ export function validateProductionApprovalReceipt({
     [String(receipt.planRunId), String(expected.planRunId), "PLAN_RUN_ID_MISMATCH"],
     [receipt.commitSha, expected.commitSha, "PLAN_COMMIT_MISMATCH"],
     [receipt.treeSha, expected.treeSha, "PLAN_TREE_MISMATCH"],
-    [receipt.stagingTreeSha, expected.stagingTreeSha, "PLAN_STAGING_TREE_MISMATCH"],
+    [String(receipt.verifiedCiRunId), String(expected.verifiedCiRunId), "PLAN_VERIFIED_CI_RUN_MISMATCH"],
     [receipt.operation, expected.operation, "PLAN_OPERATION_MISMATCH"],
     [receipt.requestedBy, expected.repositoryOwner, "PLAN_REQUESTER_NOT_REPOSITORY_OWNER"],
     [
@@ -339,6 +335,12 @@ function validateRepository(repository) {
 
 function validateRunId(runId) {
   if (!RUN_ID_PATTERN.test(String(runId))) throw approvalError("PLAN_RUN_ID_INVALID");
+}
+
+function validateVerifiedCiRunId(runId) {
+  if (!RUN_ID_PATTERN.test(String(runId))) {
+    throw approvalError("VERIFIED_CI_RUN_ID_INVALID");
+  }
 }
 
 function validateSha(value, name) {
