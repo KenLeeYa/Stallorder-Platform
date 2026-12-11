@@ -1,6 +1,3 @@
-import { spawnSync } from "node:child_process";
-import { resolve } from "node:path";
-
 export const failureInjectionScenarios = Object.freeze([
   {
     id: "REALTIME_UNAVAILABLE",
@@ -37,22 +34,6 @@ export const failureInjectionScenarios = Object.freeze([
     ],
   },
   {
-    id: "DR_UNAVAILABLE",
-    expected: "未提升前維持 Primary；不得自動 promotion",
-    automatedEvidence: [
-      "src/server/resilience/health-service.test.ts",
-      "scripts/lib/dr-failover-operations.test.mjs",
-    ],
-  },
-  {
-    id: "REPLICATION_LAG",
-    expected: "報表讀取退回 Primary，DR promotion readiness 失敗",
-    automatedEvidence: [
-      "src/server/database/read-router.test.ts",
-      "src/server/resilience/replication-monitor.test.ts",
-    ],
-  },
-  {
     id: "TURNSTILE_UNAVAILABLE",
     expected: "公開送單 fail closed；不移除或繞過 Turnstile",
     automatedEvidence: ["supabase/functions/_shared/turnstile.test.ts"],
@@ -79,58 +60,6 @@ export const failureInjectionScenarios = Object.freeze([
   },
 ]);
 
-export const drDryRunSteps = Object.freeze([
-  {
-    id: "DR_READINESS",
-    script: "scripts/check-dr-readiness.mjs",
-    args: ["--target", "DR"],
-    action: "CHECK_DR_READINESS",
-    target: "DR",
-  },
-  {
-    id: "PRIMARY_FREEZE",
-    script: "scripts/prepare-dr-failover.mjs",
-    args: ["--target", "DR"],
-    action: "PREPARE_DR_FAILOVER",
-    target: "DR",
-  },
-  {
-    id: "DR_PROMOTION",
-    script: "scripts/switch-active-backend.mjs",
-    args: ["--target", "DR"],
-    action: "PROMOTE_DR",
-    target: "DR",
-  },
-  {
-    id: "DR_ACTIVE_VALIDATION",
-    script: "scripts/validate-active-backend.mjs",
-    args: ["--target", "DR"],
-    action: "VALIDATE_DR_ACTIVE",
-    target: "DR",
-  },
-  {
-    id: "PRIMARY_FAILBACK_PREPARE",
-    script: "scripts/prepare-primary-failback.mjs",
-    args: ["--target", "PRIMARY"],
-    action: "PREPARE_PRIMARY_FAILBACK",
-    target: "PRIMARY",
-  },
-  {
-    id: "PRIMARY_PROMOTION",
-    script: "scripts/switch-active-backend.mjs",
-    args: ["--target", "PRIMARY"],
-    action: "PROMOTE_PRIMARY",
-    target: "PRIMARY",
-  },
-  {
-    id: "PRIMARY_ACTIVE_VALIDATION",
-    script: "scripts/validate-active-backend.mjs",
-    args: ["--target", "PRIMARY"],
-    action: "VALIDATE_PRIMARY_ACTIVE",
-    target: "PRIMARY",
-  },
-]);
-
 export class GameDayError extends Error {
   constructor(code) {
     super(code);
@@ -149,60 +78,15 @@ export function selectFailureScenarios(ids = []) {
   return [...new Map(selected.map((scenario) => [scenario.id, scenario])).values()];
 }
 
-function parseDryRunOutput(step, result) {
-  if (result.status !== 0) throw new GameDayError(`DRY_RUN_FAILED_${step.id}`);
-  let payload;
-  try {
-    payload = JSON.parse(result.stdout);
-  } catch {
-    throw new GameDayError(`DRY_RUN_OUTPUT_INVALID_${step.id}`);
-  }
-  if (
-    payload.mode !== "dry-run"
-    || payload.action !== step.action
-    || payload.target !== step.target
-  ) {
-    throw new GameDayError(`DRY_RUN_CONTRACT_MISMATCH_${step.id}`);
-  }
-  return {
-    id: step.id,
-    action: payload.action,
-    target: payload.target,
-    applyWouldWrite: payload.writes === true,
-    status: "PASS",
-  };
-}
-
-export function runDrDryRunDrill({
-  root = process.cwd(),
-  spawn = spawnSync,
-} = {}) {
-  return drDryRunSteps.map((step) => {
-    const result = spawn(
-      process.execPath,
-      [resolve(root, step.script), ...step.args],
-      {
-        cwd: root,
-        encoding: "utf8",
-        windowsHide: true,
-        timeout: 30_000,
-      },
-    );
-    return parseDryRunOutput(step, result);
-  });
-}
-
 export function buildGameDayPlan({ scenarioIds = [] } = {}) {
   return {
     mode: "dry-run",
     destructiveWrites: false,
     productionAllowed: false,
     scenarios: selectFailureScenarios(scenarioIds),
-    drDrill: drDryRunSteps.map(({ id, action, target }) => ({ id, action, target })),
     operatorRules: [
       "只在 Local 或隔離的 Ephemeral Validation 執行故障注入",
       "Production 只允許唯讀健康檢查與已核准 canary",
-      "任何 DR apply 操作必須使用既有雙人核准與 fencing 流程",
       "輸出不得包含憑證、連線字串或顧客資料",
     ],
   };

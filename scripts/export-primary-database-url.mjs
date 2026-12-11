@@ -1,120 +1,20 @@
 import { appendFile } from "node:fs/promises";
 
-const options = process.argv.slice(2);
-const [mode] = options;
-if (options.length > 1 || (mode && !["--primary-only", "--dr-only"].includes(mode))) {
-  throw new Error("UNSUPPORTED_ARGUMENTS");
-}
-const primaryOnly = mode === "--primary-only";
-const drOnly = mode === "--dr-only";
-
+if (process.argv.length > 2) throw new Error("UNSUPPORTED_ARGUMENTS");
 const output = required("GITHUB_ENV");
-const primaryRef = drOnly
-  ? null
-  : projectRef(primaryOnly
-    ? "SUPABASE_PROJECT_REF"
-    : "PRIMARY_SUPABASE_PROJECT_REF");
-const drRef = primaryOnly ? null : projectRef("DR_SUPABASE_PROJECT_REF");
+const primaryRef = projectRef("SUPABASE_PROJECT_REF");
+if (primaryRef !== "eyuctbnlvnbnivwasvqr") throw new Error("PRIMARY_PROJECT_MISMATCH");
 
 try {
-  const accessToken = required("SUPABASE_ACCESS_TOKEN");
-  const temporaryAccessExpiresAt = primaryRef
-    ? await ensureTemporaryAccess(primaryRef, accessToken)
-    : null;
-  const [primaryConnection, drConnection] = await Promise.all([
-    primaryRef
-      ? discoverConnection(primaryRef, accessToken)
-      : Promise.resolve(null),
-    drRef ? discoverConnection(drRef, accessToken) : Promise.resolve(null),
-  ]);
-  const primaryDirectUrl = primaryConnection
-    ? poolerUrl(primaryConnection, accessToken, 5432, false, true)
-    : null;
-  let values;
-  if (primaryOnly) {
-    values = { SUPABASE_CI_DATABASE_URL: primaryDirectUrl };
-  } else if (drOnly) {
-    const drPassword = required("DR_SUPABASE_DB_PASSWORD");
-    values = {
-      DR_DIRECT_URL: poolerUrl(
-        drConnection,
-        drPassword,
-        5432,
-        false,
-        false,
-      ),
-      DR_RUNTIME_DATABASE_URL: poolerUrl(
-        drConnection,
-        drPassword,
-        drConnection.transactionPort,
-        true,
-        false,
-      ),
-    };
-  } else {
-    const drPassword = required("DR_SUPABASE_DB_PASSWORD");
-    const drDirectUrl = poolerUrl(
-      drConnection,
-      drPassword,
-      5432,
-      false,
-      false,
-    );
-    const drRuntimeUrl = poolerUrl(
-      drConnection,
-      drPassword,
-      drConnection.transactionPort,
-      true,
-      false,
-    );
-    const replicationUrl = postgresUrl({
-      username: "stallorder_replication",
-      password: required("PRIMARY_REPLICATION_PASSWORD"),
-      hostname: primaryConnection.databaseHost,
-      port: 5432,
-      database: "postgres",
-      search: {
-        sslmode: "require",
-        connect_timeout: "10",
-        options: "-crow_security=off",
-      },
-    });
-    values = {
-      DIRECT_URL: primaryDirectUrl,
-      DR_DIRECT_URL: drDirectUrl,
-      DR_RUNTIME_DATABASE_URL: drRuntimeUrl,
-      PRIMARY_REPLICATION_URL: replicationUrl,
-    };
-  }
-  for (const value of Object.values(values)) {
-    console.log(`::add-mask::${value}`);
-  }
-  await appendFile(
-    output,
-    Object.entries(values)
-      .map(([name, value]) => `${name}=${value}`)
-      .join("\n") + "\n",
-    { encoding: "utf8" },
-  );
-  console.log(JSON.stringify({
-    event: primaryOnly
-      ? "supabase_ci_database_url_exported"
-      : drOnly
-        ? "dr_database_url_exported"
-      : "dr_database_urls_exported",
-    variableNames: Object.keys(values),
-    endpointsDiscoveredFromManagementApi: true,
-    primaryTemporaryAccessExpiresAt: temporaryAccessExpiresAt,
-  }));
+  const token = required("SUPABASE_ACCESS_TOKEN");
+  const expiresAt = await ensureTemporaryAccess(primaryRef, token);
+  const connection = await discoverConnection(primaryRef, token);
+  const url = poolerUrl(connection, token);
+  console.log(`::add-mask::${url}`);
+  await appendFile(output, `SUPABASE_CI_DATABASE_URL=${url}\n`, { encoding: "utf8" });
+  console.log(JSON.stringify({ event: "supabase_ci_database_url_exported", primaryTemporaryAccessExpiresAt: expiresAt }));
 } catch (error) {
-  console.error(JSON.stringify({
-    event: primaryOnly
-      ? "supabase_ci_database_url_export_failed"
-      : drOnly
-        ? "dr_database_url_export_failed"
-      : "dr_database_url_export_failed",
-    reason: error instanceof Error ? error.message : "UNKNOWN",
-  }));
+  console.error(JSON.stringify({ event: "supabase_ci_database_url_export_failed", reason: error.message }));
   process.exitCode = 1;
 }
 
@@ -285,34 +185,15 @@ async function managementApi(
   return response.json();
 }
 
-function poolerUrl(
-  connection,
-  password,
-  port,
-  transactionMode,
-  temporaryAccess,
-) {
-  const search = transactionMode
-    ? {
-        pgbouncer: "true",
-        connection_limit: "5",
-        pool_timeout: "20",
-        sslmode: "require",
-      }
-    : {
-        sslmode: "require",
-        connect_timeout: "10",
-      };
-  if (temporaryAccess) search.options = "-c jit=true";
+function poolerUrl(connection, password) {
   const url = postgresUrl({
     username: connection.poolerUsername,
     password,
     hostname: connection.poolerHost,
-    port,
+    port: 5432,
     database: connection.database,
-    search,
+    search: { sslmode: "require", connect_timeout: "10", options: "-c jit=true" },
   });
-  if (!temporaryAccess) return url;
 
   const formEncodedOptions = "options=-c+jit%3Dtrue";
   if (!url.includes(formEncodedOptions)) {

@@ -101,6 +101,17 @@ describe("reviewed Git objects", () => {
 });
 
 describe("dedicated application Preview", () => {
+  it("admits a direct-to-main PR only for its exact reviewed source tuple", () => {
+    const pr = structuredClone(event);
+    pr.pull_request.base.ref = "main";
+    const { number, base, head } = pr.pull_request;
+    const pinned = { ...env, REVIEWED_PREVIEW_SOURCE: [number, base.sha, head.sha].join(":") };
+    expect(appPreviewEvent(pr, pinned).reviewedRelease).toBe(true);
+    expect(() => appPreviewEvent(pr, env)).toThrow();
+    pr.pull_request.head.sha = "c".repeat(40);
+    expect(() => appPreviewEvent(pr, pinned)).toThrow();
+  });
+
   const depsBranch = "codex/deps-audit-447-staging";
   const depsEnv = { ...env, DEPS_AUDIT_PR452_HEAD: headSha, DEPS_AUDIT_PROMOTION_PR: "453", DEPS_AUDIT_PROMOTION_HEAD: headSha };
   const depsCases = [

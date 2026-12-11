@@ -54,7 +54,7 @@ remain enabled.
 4. Dispatch `Production Readiness` Apply from the same commit with:
    - `apply_migrations=true`;
    - `include_all_migrations=false`;
-   - `dr_schema_run_id=<successful DR schema Apply run>`;
+   - `preview_run_id=<成功的 Ephemeral Preview Validation run ID>`;
    - `plan_run_id=<reviewed run>`; and
    - `confirmation=APPLY_PRODUCTION_RELEASE`.
 5. Apply builds a Production-target Vercel deployment without assigning the
