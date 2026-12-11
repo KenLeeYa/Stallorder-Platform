@@ -95,6 +95,11 @@ jobs:
     timeout-minutes: 25
     environment:
       name: production
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+      statuses: read
     env:
       TARGET_ENVIRONMENT: production
       APP_BASE_URL: ${{ vars.APP_BASE_URL }}
@@ -112,20 +117,17 @@ jobs:
       - uses: supabase/setup-cli@v1
         with:
           version: 2.109.1
-      - name: Require verified Staging tree for Production
+      - name: Require verified main CI for Production
         if: env.TARGET_ENVIRONMENT == 'production'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
           test "$GITHUB_REF" = "refs/heads/main" || {
             echo "::error::Production updates must run from main."
             exit 1
           }
-          git fetch --no-tags origin staging
-          main_tree="$(git rev-parse 'HEAD^{tree}')"
-          staging_tree="$(git rev-parse 'origin/staging^{tree}')"
-          test "$main_tree" = "$staging_tree" || {
-            echo "::error::Production tree does not match the verified staging tree. Merge and verify staging before production."
-            exit 1
-          }
+          node scripts/lib/verified-main.mjs
       - name: Validate manual Production apply invocation
         if: inputs.apply_migrations
         env:
@@ -241,6 +243,7 @@ jobs:
       - name: Create immutable Production plan receipt
         if: github.event_name == 'push' || !inputs.apply_migrations
         env:
+          GITHUB_TOKEN: ${{ github.token }}
           PRODUCTION_APPROVAL_OPERATION: production-migrations
           PRODUCTION_APPROVAL_PARAMETERS_JSON: ${{ steps.rehearsal.outputs.parameters }}
           PRODUCTION_APPROVAL_RECEIPT_PATH: artifacts/production-approval.json

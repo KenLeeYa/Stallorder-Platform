@@ -20,7 +20,7 @@ contains only non-sensitive evidence:
 
 - repository and workflow path;
 - Plan run ID;
-- commit, current tree and verified Staging tree SHA;
+- commit, current tree and verified main CI run ID;
 - operation and non-sensitive parameters;
 - repository owner;
 - creation and expiration time; and
@@ -33,7 +33,7 @@ Apply downloads the artifact by run ID and verifies it against GitHub's Actions
 run API. The operation is rejected unless:
 
 1. Plan completed successfully;
-2. Plan and Apply use the same workflow, `main` commit and Staging tree;
+2. Plan and Apply use the same workflow, `main` commit and verified main CI run;
 3. operation and parameters are identical;
 4. both runs were initiated by the repository owner;
 5. the receipt is no more than 24 hours old; and
@@ -44,8 +44,11 @@ run API. The operation is rejected unless:
 `main` Git auto-deployment is disabled in `vercel.json`. Preview deployments
 remain enabled.
 
-1. Merge the exact verified `staging` Git tree to `main`. This is a source-tree
-   gate, not an online Staging environment.
+1. Release only a commit verified on `main` (ADR-009 S1): it must be an
+   ancestor of `origin/main`, have a successful `ci.yml` push run on `main`
+   for that exact commit, and have reached `main` through a merged PR. This
+   replaces the former verified staging-tree gate; the `staging` branch is
+   no longer read by these release paths and is kept until ADR-009 S6.
 2. Run `plan-dr-schema` with `PLAN_PRODUCTION_DR`; review it, then run
    `dr-schema` with its Plan run ID and `APPLY_PRODUCTION_DR_SCHEMA`.
 3. Manually dispatch the `Production Readiness` Plan from the same `main`

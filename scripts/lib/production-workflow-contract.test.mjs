@@ -122,6 +122,15 @@ describe("Production workflow approval contract", () => {
     );
   });
 
+  it("gates Production paths on verified main CI instead of the staging tree", () => {
+    const secretRecovery = read(".github/workflows/production-public-order-secret-recovery.yml");
+    for (const workflow of [applicationRelease, readiness, statusPage, secretRecovery]) {
+      expect(workflow).toContain("node scripts/lib/verified-main.mjs");
+      expect(workflow).toContain("pull-requests: read");
+      expect(workflow).not.toContain("origin/staging");
+    }
+  });
+
   it("requires same-tree Preview evidence before temporary Production access", () => {
     const verify = readiness.indexOf("node scripts/ci/verify-preview-rehearsal.mjs");
     expect(verify).toBeGreaterThan(readiness.indexOf("name: Download successful Preview rehearsal"));

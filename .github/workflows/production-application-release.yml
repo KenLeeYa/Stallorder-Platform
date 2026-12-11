@@ -36,6 +36,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     environment: production
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+      statuses: read
     env:
       APP_BASE_URL: ${{ vars.APP_BASE_URL }}
       VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
@@ -75,19 +80,15 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Require the verified Staging tree
-        run: |
-          set -euo pipefail
-          git fetch --no-tags origin staging
-          test "$(git rev-parse 'HEAD^{tree}')" = "$(git rev-parse 'origin/staging^{tree}')" || {
-            echo "::error::main does not match the verified staging tree."
-            exit 1
-          }
-
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
+
+      - name: Require verified main CI
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/lib/verified-main.mjs
 
       - run: npm ci
       - run: npm run prisma:generate
@@ -110,6 +111,7 @@ jobs:
 
       - name: Create immutable Production application Plan receipt
         env:
+          GITHUB_TOKEN: ${{ github.token }}
           PRODUCTION_APPROVAL_OPERATION: production-application
           PRODUCTION_APPROVAL_PARAMETERS_JSON: ${{ env.APPLICATION_APPROVAL_PARAMETERS }}
           PRODUCTION_APPROVAL_RECEIPT_PATH: artifacts/production-application-approval.json
@@ -130,6 +132,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 35
     environment: production
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+      statuses: read
     env:
       APP_BASE_URL: ${{ vars.APP_BASE_URL }}
       SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
@@ -170,19 +177,15 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Require the verified Staging tree
-        run: |
-          set -euo pipefail
-          git fetch --no-tags origin staging
-          test "$(git rev-parse 'HEAD^{tree}')" = "$(git rev-parse 'origin/staging^{tree}')" || {
-            echo "::error::main does not match the verified staging tree."
-            exit 1
-          }
-
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
+
+      - name: Require verified main CI
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/lib/verified-main.mjs
 
       - run: npm ci
       - run: npm run production:check
