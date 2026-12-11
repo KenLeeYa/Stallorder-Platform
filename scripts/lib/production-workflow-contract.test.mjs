@@ -139,7 +139,7 @@ describe("Production workflow approval contract", () => {
   });
 
   it("keeps main and the CI retirement review branch free of Git auto-deploy", () => {
-    expect(vercel.git.deploymentEnabled).toEqual({ main: false, "codex/retire-dr-ci-20261202": false });
+    expect(vercel.git.deploymentEnabled).toEqual({ main: false });
   });
 
   it("requires the exact existing isolated branch and stable database before Preview migrations", () => {

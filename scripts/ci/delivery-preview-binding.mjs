@@ -51,6 +51,15 @@ export function verifyPreviewInvocation(v) {
  } else {
   assert.equal(v.event,'pull_request'); assert.equal(v.headRepo,v.repository);
   assert.ok(Number.isSafeInteger(v.number)&&v.number>0);
+  assert.ok(![448,454,455].includes(v.number)
+   && !['codex/docs-runtime-448-controls','codex/docs-production-runtime-secrets-20261203'].includes(v.headBranch)
+   && !(v.headBranch==='staging' && v.baseBranch==='main' && v.baseSha==='e3f3082c4e6a35910b272bea31087f9a80d76778'),
+   'runtime documentation requires its dedicated application Preview');
+  assert.ok(v.number!==452 && v.headBranch!=='codex/deps-audit-447-staging'
+   && String(v.number)!==v.depsPromotionPr && !v.includesDepsPayload
+   && !(v.headBranch==='staging' && v.baseBranch==='main' && v.baseSha==='22dd1251fa04fa909f72532aa5ce9255934db404')
+   && !(v.headBranch==='staging' && v.headSha && v.headSha===v.depsPromotionHead),
+   'dependency audit requires its dedicated application Preview');
   assert.ok((v.number===409 && v.headBranch===PREVIEW_BINDING.gitBranch && v.baseBranch==='staging')
    || (v.headBranch==='staging' && v.baseBranch==='main'),'unapproved installation source');
  }
@@ -65,8 +74,11 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
   if(mode==='invocation') {
    const eventBytes=readFileSync(process.env.GITHUB_EVENT_PATH,'utf8');
    assert.ok(Buffer.byteLength(eventBytes)<=131072); const e=JSON.parse(eventBytes);
+   const pr=e.pull_request;
    verifyPreviewInvocation({repository:process.env.GITHUB_REPOSITORY,actor:process.env.GITHUB_ACTOR,
     event:process.env.GITHUB_EVENT_NAME,ref:process.env.GITHUB_REF,headRepo:e.pull_request?.head?.repo?.full_name,
+    headSha:pr?.head?.sha,depsPromotionPr:process.env.DEPS_AUDIT_PROMOTION_PR,
+    depsPromotionHead:process.env.DEPS_AUDIT_PROMOTION_HEAD,baseSha:pr?.base?.sha,
     headBranch:e.pull_request?.head?.ref,baseBranch:e.pull_request?.base?.ref,number:e.pull_request?.number});
   } else {
    const input=readFileSync(0,'utf8'); assert.ok(Buffer.byteLength(input)<=131072,'input too large');

@@ -1,3 +1,7 @@
+## 2026-12-03 - Proposed dependency audit fix
+
+Pin minimatch to 11.0.10, ws to 8.23.1 and cross-spawn to 7.1.2 across the npm dependency tree. Update the minimatch version assertion in the dependency security test. The local CI audit reports zero vulnerabilities. Clean installation, lint, typecheck, unit tests, build and the status Worker dry run passed. The local Docker engine was unavailable, so E2E verification is deferred to GitHub CI.
+
 ## 2026-12-02 — Proposed: retire persistent DR from CI and rehearse migrations on paired Preview
 
 Kenny approved ADR-007. Production migration Plan/Apply bind the successful PR Preview run, attempt, source and migration tree while retaining immutable approval, additive SQL review and Primary availability checks. Application release uses the qualified Primary recovery path. Remove DR-only automation and keep historical documents for incident review. See [inventory](qa/dr-retirement-inventory-20261202.md) and [ADR-007](adr/ADR-007-retire-dr-preview-branch-only-staging.md). Local lint, typecheck, Vitest (3,612 passed, 9 skipped), Production readiness guardrails (146 migrations), workflow YAML and shell syntax passed. The draft PR records the commands and limitations. Hosted rehearsal, deployment and provider deletion are outside this change.

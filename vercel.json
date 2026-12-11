@@ -2,8 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "git": {
     "deploymentEnabled": {
-      "main": false,
-      "codex/retire-dr-ci-20261202": false
+      "main": false
     }
   },
   "regions": ["hnd1"],

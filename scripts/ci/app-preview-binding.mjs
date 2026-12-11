@@ -37,6 +37,68 @@ const holdPrintBranch = "codex/hold-print-424-20261127";
 const servingBase = "750d205f9a9338bdb3c04dedc2fdbd3272862359";
 const sha = /^[a-f0-9]{40}$/;
 const ref = /^[a-z]{20}$/;
+const depsBranch = "codex/deps-audit-447-staging";
+const depsPayload = "00a89351588e1c7ded611d1528b4f3a02033ce3c";
+const depsProductFiles = ["docs/ARCHITECTURE_AND_FEATURE_CHANGELOG.md", "package-lock.json",
+  "package.json", "scripts/dependency-security.test.mjs"];
+const bindingControlFiles = new Set([".github/workflows/ephemeral-preview.yml", "scripts/ci/app-preview-binding.mjs",
+  "scripts/ci/app-preview-binding.test.mjs", "scripts/ci/delivery-preview-binding.mjs"]);
+const docsBranch = "codex/docs-production-runtime-secrets-20261203";
+const docsControlBranch = "codex/docs-runtime-448-controls";
+const docsPath = "docs/PRODUCTION_ENVIRONMENT_VARIABLES.md";
+const docsBlob = "49dac0f4217fe6866f3cfe5a8afa95ceb1b62a0d";
+
+export function verifyDepsAuditDiff(tree, expectedTree, productFiles, controlFiles) {
+  assert.match(expectedTree, sha);
+  assert.equal(tree, expectedTree);
+  assert.deepEqual(productFiles.toSorted(), depsProductFiles);
+  assert.ok(controlFiles.every(path => bindingControlFiles.has(path)));
+}
+
+function gitPaths(args, cwd) {
+  const output = execFileSync("git", args, { cwd, encoding: "utf8" });
+  return output.split("\0").slice(0, -1);
+}
+
+function changedPaths(base, head, cwd) {
+  return gitPaths(["diff", "--no-renames", "--name-only", "-z", base, head, "--"], cwd);
+}
+
+function fileEntries(tree, paths, cwd) {
+  return gitPaths(["ls-tree", "-z", "--full-tree", tree, "--", ...paths], cwd);
+}
+
+export function verifyPayloadContent(payload, head, paths, cwd) {
+  const reviewed = fileEntries(payload, paths, cwd);
+  assert.equal(reviewed.length, paths.length);
+  assert.deepEqual(fileEntries(head, paths, cwd), reviewed);
+}
+
+export function verifyDocsRuntimeSource(binding, env, cwd) {
+  const treeOf = revision => execFileSync("git", ["rev-parse", "--verify", revision + "^{tree}"], { cwd, encoding: "utf8" }).trim();
+  const tree = treeOf(binding.head);
+  const controlTree = env.DOCS_RUNTIME_CONTROL_TREE;
+  assert.match(controlTree, sha);
+  const checkControls = () => assert.deepEqual(changedPaths(binding.base, controlTree, cwd).toSorted(), [...bindingControlFiles].toSorted());
+  if (binding.branch === docsControlBranch) {
+    assert.equal(tree, controlTree);
+    checkControls();
+    return;
+  }
+  assert.match(env.DOCS_RUNTIME_PR448_TREE, sha);
+  assert.equal(tree, env.DOCS_RUNTIME_PR448_TREE);
+  if (binding.branch === "staging") {
+    checkControls();
+    assert.match(env.DOCS_RUNTIME_PR448_HEAD, sha);
+    assert.equal(treeOf(env.DOCS_RUNTIME_PR448_HEAD), tree);
+    execFileSync("git", ["merge-base", "--is-ancestor", env.DOCS_RUNTIME_PR448_HEAD, binding.head], { cwd });
+  } else {
+    assert.equal(binding.branch, docsBranch);
+    assert.equal(treeOf(binding.base), controlTree);
+  }
+  assert.deepEqual(changedPaths(controlTree, binding.head, cwd), [docsPath]);
+  assert.deepEqual(fileEntries(binding.head, [docsPath], cwd), [`100644 blob ${docsBlob}\t${docsPath}`]);
+}
 
 export function appPreviewEvent(event, env) {
   assert.equal(env.GITHUB_EVENT_NAME, "pull_request");
@@ -48,6 +110,17 @@ export function appPreviewEvent(event, env) {
   const reviewedRelease = pr.base.ref === "main" && Number.isSafeInteger(pr.number) && pr.number > 0
     && sha.test(pr.base.sha) && /^codex\/[A-Za-z0-9][A-Za-z0-9._/-]*$/u.test(pr.head.ref)
     && env.REVIEWED_PREVIEW_SOURCE === [pr.number, pr.base.sha, pr.head.sha].join(":");
+  const docsControl = pr.number === 454 && pr.head.ref === docsControlBranch && pr.base.ref === "staging"
+    && pr.base.sha === "a75b5f43ad9e20bc1d7e3c93bf9e4cbf5a3ba22c" && pr.head.sha === env.DOCS_RUNTIME_CONTROL_HEAD;
+  const docsCandidate = pr.number === 448 && pr.head.ref === docsBranch && pr.base.ref === "staging"
+    && sha.test(pr.base.sha) && pr.base.sha === env.DOCS_RUNTIME_PR448_BASE && pr.head.sha === env.DOCS_RUNTIME_PR448_HEAD;
+  const docsPromotion = pr.number === 455 && pr.head.ref === "staging" && pr.base.ref === "main"
+    && pr.base.sha === "e3f3082c4e6a35910b272bea31087f9a80d76778" && pr.head.sha === env.DOCS_RUNTIME_PROMOTION_HEAD;
+  const depsCandidate = pr.number === 452 && pr.head.ref === depsBranch && pr.base.ref === "staging"
+    && pr.base.sha === "91f3d795b7bb927cf5fc40c926f5b442767e3aa5" && pr.head.sha === env.DEPS_AUDIT_PR452_HEAD;
+  const depsPromotion = Number.isSafeInteger(pr.number) && pr.number > 452 && String(pr.number) === env.DEPS_AUDIT_PROMOTION_PR
+    && pr.head.ref === "staging" && pr.base.ref === "main" && pr.base.sha === "22dd1251fa04fa909f72532aa5ce9255934db404"
+    && pr.head.sha === env.DEPS_AUDIT_PROMOTION_HEAD;
   const integration = pr.number === 413 && pr.head.ref === headBranch
     && pr.base.ref === "staging" && pr.base.sha === stagingBase;
   const repair = pr.number === 415 && pr.head.ref === repairBranch
@@ -96,7 +169,7 @@ export function appPreviewEvent(event, env) {
     && pr.base.sha === "756fbc9b027fceacde99002734ffa77948bcac1a" && pr.head.sha === env.PRINT_RELEASE_PR430_HEAD;
   const printPromotion = pr.number === 431 && pr.head.ref === "staging" && pr.base.ref === "main"
     && pr.base.sha === "a835e3c9c58e2b9b1fc40fa83c16d3e24262906f" && pr.head.sha === env.PRINT_RELEASE_PR431_HEAD;
-  assert.ok(reviewedRelease || nextTicket || nextRelease || catalog || catalogRelease || fastPrint || fastPromotion || printRelease || printPromotion || checkoutPrint || webApplications || webPromotion || holdPrint || menu || menuPromotion || integration || repair || reportScope || settlement || promotion || batchPromotion || recoveryFix || recoveryPromotion,
+  assert.ok(reviewedRelease || docsControl || docsCandidate || docsPromotion || depsCandidate || depsPromotion || nextTicket || nextRelease || catalog || catalogRelease || fastPrint || fastPromotion || printRelease || printPromotion || checkoutPrint || webApplications || webPromotion || holdPrint || menu || menuPromotion || integration || repair || reportScope || settlement || promotion || batchPromotion || recoveryFix || recoveryPromotion,
     "Unreviewed application Preview source");
   assert.match(env.GITHUB_RUN_ID, /^[1-9][0-9]*$/);
   assert.match(env.GITHUB_RUN_ATTEMPT, /^[1-9][0-9]*$/);
@@ -105,7 +178,7 @@ export function appPreviewEvent(event, env) {
     head: pr.head.sha,
     base: pr.base.sha,
     branch: pr.head.ref,
-    gitBranch: nextRelease ? nextTicketPromotion : catalogRelease ? catalogPromotion : fastPromotion ? fastPrintPromotion : printPromotion ? printReleasePromotion : webPromotion ? "codex/pr" + pr.number + "-web-applications-preview" : menuPromotion ? menuPromotionBranch : recoveryPromotion ? recoveryPromotionBranch : batchPromotion ? "codex/pr419-app-batch1-preview" : promotion ? promotionGitBranch : pr.head.ref,
+    gitBranch: docsPromotion ? docsBranch : depsPromotion ? depsBranch : nextRelease ? nextTicketPromotion : catalogRelease ? catalogPromotion : fastPromotion ? fastPrintPromotion : printPromotion ? printReleasePromotion : webPromotion ? "codex/pr" + pr.number + "-web-applications-preview" : menuPromotion ? menuPromotionBranch : recoveryPromotion ? recoveryPromotionBranch : batchPromotion ? "codex/pr419-app-batch1-preview" : promotion ? promotionGitBranch : pr.head.ref,
     resource: "pr-" + pr.number + "-app-" + env.GITHUB_RUN_ID + "-" + env.GITHUB_RUN_ATTEMPT,
   };
 }
@@ -161,6 +234,17 @@ function main(mode, env) {
     assert.equal(git("rev-parse", "HEAD^1"), binding.base);
     assert.equal(git("rev-parse", "HEAD^2"), binding.head);
     assert.equal(git("rev-parse", "HEAD^{tree}"), git("rev-parse", binding.head + "^{tree}"));
+    if (binding.gitBranch === depsBranch) {
+      verifyPayloadContent(depsPayload, binding.head, depsProductFiles);
+      verifyDepsAuditDiff(git("rev-parse", binding.head + "^{tree}"), env.DEPS_AUDIT_PR452_TREE,
+        changedPaths(binding.base, depsPayload), changedPaths(depsPayload, binding.head));
+      if (binding.branch === "staging") {
+        assert.match(env.DEPS_AUDIT_PR452_HEAD, sha);
+        assert.equal(git("rev-parse", "refs/remotes/origin/" + depsBranch), env.DEPS_AUDIT_PR452_HEAD);
+        git("merge-base", "--is-ancestor", env.DEPS_AUDIT_PR452_HEAD, binding.head);
+        assert.equal(git("rev-parse", env.DEPS_AUDIT_PR452_HEAD + "^{tree}"), env.DEPS_AUDIT_PR452_TREE);
+      }
+    }
     assert.equal(git("merge-base", binding.head, "42f1ec92ae31f56883f62c04b9bbf8a74eb9ef6b"),
       "42f1ec92ae31f56883f62c04b9bbf8a74eb9ef6b");
     if (binding.gitBranch !== headBranch) git("merge-base", "--is-ancestor", mainBase, binding.head);
@@ -233,7 +317,8 @@ function main(mode, env) {
     if (nextTicket) git("merge-base", "--is-ancestor", nextTicketPayload, binding.head);
     const paths = nextTicket || catalog || fastPrint || printRelease || webApplications || checkoutPrint ? previewControls : holdPrint ? holdFiles : menu ? menuFiles : recovery ? recoveryFiles : allowed;
     const diffBase = nextTicket ? nextTicketPayload : catalog ? catalogPayload : fastPrint ? fastPrintPayload : printRelease ? printReleasePayload : checkoutPrint ? checkoutPrintPayload : webApplications ? webApplicationsPayload : holdPrint ? servingBase : binding.base;
-    assert.ok(git("diff", "--no-renames", "--name-only", diffBase, binding.head).split("\n").every(name => paths.has(name)));
+    if (binding.gitBranch === docsControlBranch || binding.gitBranch === docsBranch) verifyDocsRuntimeSource(binding, env);
+    else assert.ok(git("diff", "--no-renames", "--name-only", diffBase, binding.head).split("\n").every(name => paths.has(name)));
     console.log(JSON.stringify({ resource: binding.resource, branch: binding.branch, gitBranch: binding.gitBranch }));
   } else if (mode === "branch") {
     const branch = ownedBranch(input(), binding);
