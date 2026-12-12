@@ -3,11 +3,9 @@ name: Source security scan
 on:
   pull_request:
     branches:
-      - staging
       - main
   push:
     branches:
-      - staging
       - main
   schedule:
     - cron: "17 19 * * 1"

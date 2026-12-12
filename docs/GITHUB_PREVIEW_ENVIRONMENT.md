@@ -103,6 +103,8 @@ gh variable list --env Preview --repo KenLeeYa/Stallorder-Platform
 
 ## 自動生命週期
 
+一般化 Preview 閘門（ADR-009 c-2）：`APP_PREVIEW` 只在 `pull_request`、head 與 base 皆為本儲存庫、base 為 `main`、head 分支符合 `codex/` 格式、PR 作者為儲存庫擁有者且 PR 非 draft 時成立；不再使用舊的 per-PR 白名單、逐 PR 變數或 `REVIEWED_PREVIEW_SOURCE`。每個 validate 執行都由 `Preview` Environment 的 required reviewer（儲存庫擁有者）核准後才開始。
+
 - PR opened、synchronize、reopened、ready_for_review：
   建立或沿用 `pr-<PR>-oauth-delivery`，套用 migration、fixture、DB tests、
   DB lint、Edge Functions、Vercel Preview 與 synthetic smoke。

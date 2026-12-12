@@ -128,14 +128,14 @@ describe("owned isolated principal probe lifecycle", () => {
     const directory = mkdtempSync(join(tmpdir(), "stallorder-preview-event-"));
     const eventPath = join(directory, "event.json");
     const repo = { full_name: "KenLeeYa/Stallorder-Platform" };
-    writeFileSync(eventPath, JSON.stringify({ pull_request: { number: 413,
-      head: { repo, ref: "codex/dependency-integration-20261123", sha: input.sourceSha },
-      base: { repo, ref: "staging", sha: "04c6c4678767ad23b2f2d4acbed7157b01250e1b" },
+    writeFileSync(eventPath, JSON.stringify({ pull_request: { number: 413, user: { login: "KenLeeYa" }, draft: false,
+      head: { repo, ref: "codex/adr009-c2-s3", sha: input.sourceSha },
+      base: { repo, ref: "main", sha: "6143ee9ce31793faa02f157bd04ab4080b4103ca" },
     } }));
     try {
       for (const [key, value] of Object.entries({ APP_PREVIEW: "true", APP_PREVIEW_CHILD: child,
         GITHUB_EVENT_PATH: eventPath, GITHUB_EVENT_NAME: "pull_request", GITHUB_SHA: input.sourceSha,
-        GITHUB_RUN_ID: "123", GITHUB_RUN_ATTEMPT: "1" })) vi.stubEnv(key, value);
+        GITHUB_RUN_ID: "123", GITHUB_RUN_ATTEMPT: "1", GITHUB_REPOSITORY_OWNER: "KenLeeYa" })) vi.stubEnv(key, value);
       const f = fixture();
       const exact = { ...input, ref: child, supabaseUrl: "https://" + child + ".supabase.co",
         databaseUrl: input.databaseUrl.replace(input.ref, child) };
