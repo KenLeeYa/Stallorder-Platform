@@ -1,5 +1,7 @@
 # ADR-007 — Retire DR; Preview-branch-only staging
 
+- Status: Accepted for the DR retirement; the release path is further defined by [ADR-009](ADR-009-single-path-production-deploy.md).
+
 2026-12-02，Kenny 核准目標架構。本 PR 提出 CI、腳本與文件變更。遠端退役由獨立任務執行。
 
 ## 決策
