@@ -104,6 +104,8 @@ Preview 不配置這三把正式金鑰。配對的 PR 測試流程為前兩項�
 - Variable `VERCEL_ORG_ID`
 - Variable `VERCEL_PROJECT_ID`
 
+一般化 Preview 閘門（ADR-009 c-2）：`APP_PREVIEW` 只在 `pull_request`、head 與 base 皆為本儲存庫、base 為 `main`、head 分支符合 `codex/` 格式、PR 作者為儲存庫擁有者且 PR 非 draft 時成立；不再使用舊的 per-PR 白名單、逐 PR 變數或 `REVIEWED_PREVIEW_SOURCE`。每個 validate 執行都由 `Preview` Environment 的 required reviewer（儲存庫擁有者）核准後才開始。
+
 `production` Environment 設定：
 
 - Secret `SUPABASE_ACCESS_TOKEN`
