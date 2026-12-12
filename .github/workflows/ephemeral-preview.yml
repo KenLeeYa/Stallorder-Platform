@@ -18,8 +18,39 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  changes:
+    if: github.event_name == 'pull_request' && github.event.action != 'closed'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      docs_only: ${{ steps.classify.outputs.docs_only }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+      - id: classify
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          files="$(git diff --name-only "$BASE_SHA"..."$HEAD_SHA")"
+          docs_only=true
+          while IFS= read -r f; do
+            [ -z "$f" ] && continue
+            case "$f" in
+              *.md|*.mdx|docs/*|*/docs/*|LICENSE*|*/LICENSE*|NOTICE*|*/NOTICE*) ;;
+              *) docs_only=false ;;
+            esac
+          done <<< "$files"
+          echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
+          printf 'Changed files:\n%s\ndocs_only=%s\n' "$files" "$docs_only"
+
   validate:
-    if: github.event_name == 'workflow_dispatch' || github.event.action != 'closed'
+    needs: changes
+    if: >-
+      always() &&
+      (github.event_name == 'workflow_dispatch' ||
+      (github.event.action != 'closed' && needs.changes.outputs.docs_only != 'true'))
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     environment:
