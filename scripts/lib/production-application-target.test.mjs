@@ -526,12 +526,12 @@ it("binds the recovery deployment and SHA to the immutable application Plan", ()
   const parameters = applicationPlanParameters(expected);
   expect(parameters).toMatchObject({ resilienceMode: "PRIMARY_ONLY", primaryDeploymentId: "dpl_healthy", primarySha: beforeSha });
   const receipt = createProductionApprovalReceipt({ repository: "KenLeeYa/Stallorder-Platform", planRunId: "123",
-    commitSha: afterSha, treeSha: beforeSha, stagingTreeSha: beforeSha, operation: "production-application",
+    commitSha: afterSha, treeSha: beforeSha, verifiedCiRunId: "456789", operation: "production-application",
     parameters, requestedBy: "KenLeeYa", createdAt });
   const invocation = {
     receipt, now: new Date("2026-10-12T10:00:00Z"),
     expected: { repository: "KenLeeYa/Stallorder-Platform", planRunId: "123", commitSha: afterSha,
-      treeSha: beforeSha, stagingTreeSha: beforeSha, operation: "production-application", parameters,
+      treeSha: beforeSha, verifiedCiRunId: "456789", operation: "production-application", parameters,
       repositoryOwner: "KenLeeYa", applyActor: "KenLeeYa" },
     runMetadata: { id: 123, path: ".github/workflows/production-application-release.yml", head_branch: "main",
       head_sha: afterSha, status: "completed", conclusion: "success", event: "workflow_dispatch",

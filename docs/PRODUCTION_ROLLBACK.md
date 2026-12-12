@@ -3,8 +3,8 @@
 核心原則：先止血、保留證據、避免資料破壞。Database schema 優先 forward-fix；沒有已驗證備份與事故指揮核准，不做 destructive rollback。
 
 事故分級、角色、前 15 分鐘與溝通方式見
-[INCIDENT_RESPONSE.md](INCIDENT_RESPONSE.md)；跨專案資料復原原則見
-[DISASTER_RECOVERY.md](DISASTER_RECOVERY.md)。
+[INCIDENT_RESPONSE.md](INCIDENT_RESPONSE.md)；正式環境以 Primary 備份、已驗證的相容部署與本文件的復原程序為準，現行架構見
+[ADR-007](adr/ADR-007-retire-dr-preview-branch-only-staging.md)。
 
 韌性功能發生回歸時，先透過受稽核的 server-side feature flag 停止 rollout，
 再判斷是否回滾 Vercel deployment。不得只改前端開關，也不得以
@@ -76,7 +76,7 @@ Primary epoch 3。需確認 recheck 工作確實執行、26 項通過及 session
 關閉旗標不會停用既有 QR 點餐，也不會改變訂單狀態、價格計算、RLS、
 Turnstile 或 idempotency。
 
-## 已提升 DR 的回復限制
+## 已提升 DR 的回復限制（歷史，已由 ADR-007 取代）
 
 DR 成為 `ACTIVE_WRITER` 後，不得把 Vercel 變數直接切回 Primary，也不得解除
 Primary fence。依 [PRODUCTION_FAILBACK_RUNBOOK.md](PRODUCTION_FAILBACK_RUNBOOK.md)
@@ -85,7 +85,7 @@ Primary fence。依 [PRODUCTION_FAILBACK_RUNBOOK.md](PRODUCTION_FAILBACK_RUNBOOK
 
 ## 2026-11-23 應用程式發布回復證據
 
-應用程式 Plan 使用目前 Primary 的固定 redeploy 部署作為回復候選。透過 GitHub API 驗證原受保護發布執行，並對儲存庫保留的原封存位元組比對 SHA-256。再讀回 Vercel 的部署來源、正式路由設定中繼資料及 Primary 執行狀態。資料庫、Edge 與路由合約仍比較固定來源，僅允許已驗收的健康診斷 rate-limit 清理變更。回復候選或設定發生變動時，驗證須重新建立證據。
+應用程式 Plan 使用目前 Primary 的固定 redeploy 部署作為回復候選。透過 GitHub API 驗證原受保護發布執行，並對儲存庫保留的原封存位元組比對 SHA-256。再讀回 Vercel 的部署來源、正式路由設定中繼資料及 Primary 執行狀態。資料庫、Edge 與路由合約仍比較固定來源，僅允許已驗收的健康診斷 rate-limit 清理變更。回復候選或設定發生變動時，驗證須重新建立證據。ADR-007 另固定 `vercel.json` 的 Git blob 及檔案模式；與已驗證版本的唯一差異為停用 03A 審查分支的 Git 自動部署，所有正式路由及 Cron 維持一致。
 
 ## 2026-11-23 Production promotion readback
 

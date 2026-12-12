@@ -106,11 +106,11 @@ npm audit --audit-level=moderate
 npm run resilience:game-day -- --verify-dry-runs
 ```
 
-`npm run test:e2e` 只允許連接 `localhost/127.0.0.1` 資料庫，會啟動本機 OAuth 測試端、Next.js 與 Edge Functions。外部 Google 同意頁仍需在 staging/production 使用真實 Google/Supabase 憑證做部署驗收。
+`npm run test:e2e` 只允許連接 `localhost/127.0.0.1` 資料庫，會啟動本機 OAuth 測試端、Next.js 與 Edge Functions。外部 Google 同意頁仍需在核准的配對 Preview／正式環境使用真實 Google/Supabase 憑證做部署驗收。
 
 ## 正式部署
 
-1. 分別建立 Staging 與 Production Supabase 專案；先在 Staging 驗證所有 migration，再以同一版本化歷史部署 Production，且 Production 不執行 demo seed。
+1. 每個 PR 使用配對的 Supabase Preview branch 與 Vercel Preview。正式 migration 的 Plan 和 Apply 均須核對同一筆成功演練與 migration tree，Production 禁用 demo seed。發布流程見 [ADR-007](docs/adr/ADR-007-retire-dr-preview-branch-only-staging.md)。
 2. 設定 Google provider、Site URL 與 `/auth/callback` redirect allow list。
 3. 部署 `create-order-session`、`create-public-order`、`get-public-order`，維持 `verify_jwt=false`；函式自行執行 CORS、Turnstile、session 與 rate limit 驗證。
 4. 設定 Edge secrets：`ABUSE_HASH_SECRET`、`TOKEN_DERIVATION_SECRET`、`TURNSTILE_SECRET_KEY`、`TURNSTILE_EXPECTED_HOSTNAME`、`PUBLIC_APP_ORIGINS`、`TRUSTED_CLIENT_IP_HEADER`、`APP_ENV=production`。

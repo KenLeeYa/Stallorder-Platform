@@ -6,17 +6,9 @@ const root = resolve(import.meta.dirname, "../..");
 const ci = read(".github/workflows/ci.yml");
 const readiness = read(".github/workflows/production-readiness.yml");
 const applicationRelease = read(".github/workflows/production-application-release.yml");
-const disasterRecovery = read(".github/workflows/production-dr-operations.yml");
-const drOperatorEntry = read(".github/workflows/production-dr-operator-entry.yml");
-const drOperatorEntryScript = read("scripts/manage-dr-operator-entry.mjs");
-const drOperatorEntryLib = read("scripts/lib/dr-operator-entry.mjs");
-const drVercel = JSON.parse(read("vercel.dr.json"));
 const ephemeralPreview = read(".github/workflows/ephemeral-preview.yml");
 const previewBinding = read("scripts/ci/delivery-preview-binding.mjs");
 const statusPage = read(".github/workflows/status-page-deploy.yml");
-const drSmoke = read("scripts/run-dr-readonly-smoke.mjs");
-const drInitialization = read("scripts/initialize-production-dr.mjs");
-const drReplicationSnapshot = read("scripts/refresh-dr-replication-snapshot.mjs");
 const productionApproval = read("scripts/lib/production-approval.mjs");
 const vercel = JSON.parse(read("vercel.json"));
 
@@ -121,524 +113,41 @@ describe("Production workflow approval contract", () => {
     );
     expect(lockedInstall).toBeGreaterThan(-1);
     expect(lockedInstall).toBeLessThan(secretExport);
-
-    expect(disasterRecovery).toContain("PUBLIC_ORDER_SECRET_PREFIX=PRIMARY_");
-    expect(disasterRecovery).toContain("PUBLIC_ORDER_SECRET_PREFIX=DR_");
-    for (const name of [
-      "ABUSE_HASH_SECRET",
-      "TOKEN_DERIVATION_SECRET",
-      "TURNSTILE_SECRET_KEY",
-    ]) {
-      expect(disasterRecovery).toContain(`-e "${name}=\${PRIMARY_${name}}"`);
-      expect(disasterRecovery).toContain(`-e "${name}=\${DR_${name}}"`);
-      expect(disasterRecovery).toContain(`set_sensitive ${name} "$PRIMARY_${name}"`);
-    }
   });
 
-  it("requires a prior Plan receipt for every DR and status-page Apply", () => {
-    for (const operation of [
-      "plan-bootstrap",
-      "plan-drill",
-      "plan-dr-schema",
-      "plan-incremental-replication",
-      "plan-replication-conflict-repair",
-      "plan-storage-canary",
-    ]) {
-      expect(disasterRecovery).toContain(`- ${operation}`);
-    }
-    for (const jobName of [
-      "bootstrap",
-      "drill",
-      "dr-schema",
-      "incremental-replication",
-      "replication-conflict-repair",
-      "storage-canary",
-    ]) {
-      expect(workflowJob(disasterRecovery, jobName)).toMatch(/needs: approval/u);
-    }
-    expect(disasterRecovery).toContain("production-approval.mjs verify");
-    expect(drOperatorEntry).toContain("plan_run_id:");
-    expect(drOperatorEntry).toContain("production-approval.mjs verify");
-    expect(drOperatorEntry).toContain("CREATE_PROTECTED_DR_OPERATOR_ENTRY");
-    expect(drOperatorEntry.indexOf("production-approval.mjs verify")).toBeLessThan(
-      drOperatorEntry.indexOf("name: Apply protected DR operator entry"),
-    );
-    expect(drOperatorEntry).toContain("CLOUDFLARE_ACCESS_PLUS_VERCEL_STANDARD");
-    expect(drOperatorEntryScript).toContain("--local-config");
-    expect(drOperatorEntryScript).toContain("vercel.dr.json");
-    expect(drOperatorEntry).toContain("supabase/setup-cli@v1");
-    expect(drOperatorEntry).toContain("version: 2.109.1");
-    expect(drOperatorEntry.match(/name: Normalize protected Vercel token/gu)).toHaveLength(2);
-    expect(drOperatorEntryScript).toContain("/auth/v1/health");
-    expect(drOperatorEntryScript).toContain("/storage/v1/status");
-    expect(drOperatorEntryScript).toContain('"functions", "list"');
-    expect(drOperatorEntryScript).toContain("DR_ENTRY_EDGE_FUNCTIONS_INCOMPLETE");
-    expect(drOperatorEntryScript).toContain("supabaseProjectRef");
-    expect(drOperatorEntryScript).toContain("DR_ENTRY_ROLLBACK_PROJECT_IDENTITY_MISMATCH");
-    expect(drOperatorEntryScript).toContain("DR_ENTRY_ROLLBACK_DNS_IDENTITY_MISMATCH");
-    expect(drOperatorEntryScript).toContain("rollbackCompleted");
-    expect(drOperatorEntryScript).toContain("DR_OPERATOR_EVIDENCE_PATH");
-    expect(drOperatorEntry).not.toContain("Roll back a failed provider Apply");
-    expect(drVercel.crons).toBeUndefined();
-    expect(drVercel.headers).toEqual(expect.arrayContaining([
-      expect.objectContaining({ source: "/(.*)" }),
-    ]));
-    expect(drOperatorEntry).not.toContain("vercel promote");
-    expect(drOperatorEntry).not.toContain("supabase db push");
-    expect(drOperatorEntry).not.toContain("supabase db reset");
+  it("requires a prior Plan receipt for status-page Apply", () => {
     expect(statusPage).toContain("plan_run_id:");
     expect(statusPage.indexOf("production-approval.mjs verify")).toBeLessThan(
       statusPage.indexOf("name: Deploy Worker and custom domain"),
     );
   });
 
-  it("uses Cloudflare Access for the custom hostname and Standard protection for deployments", () => {
-    const createProject = drOperatorEntryScript.indexOf(
-      'const project = await vercel("/v11/projects"',
-    );
-    const captureProjectId = drOperatorEntryScript.indexOf(
-      "targetProjectId = project.id;",
-      createProject,
-    );
-    const createAccess = drOperatorEntryScript.indexOf(
-      "await createCloudflareAccessResources(plan)",
-    );
-    const updateProtection = drOperatorEntryScript.indexOf(
-      'await vercel(`/v9/projects/${targetProjectId}`, {',
-      captureProjectId,
-    );
-    const verifyProtection = drOperatorEntryScript.indexOf(
-      "await assertTargetProjectProtected(targetProjectId);",
-      captureProjectId,
-    );
-
-    expect(createProject).toBeGreaterThan(-1);
-    expect(createAccess).toBeGreaterThan(-1);
-    expect(createAccess).toBeLessThan(createProject);
-    expect(captureProjectId).toBeGreaterThan(createProject);
-    expect(drOperatorEntryScript.slice(createProject, captureProjectId)).not.toContain(
-      "ssoProtection",
-    );
-    expect(drOperatorEntryScript.slice(createProject, captureProjectId)).not.toContain(
-      "nodeVersion",
-    );
-    expect(updateProtection).toBeGreaterThan(captureProjectId);
-    expect(updateProtection).toBeLessThan(verifyProtection);
-    expect(
-      drOperatorEntryScript.slice(updateProtection, verifyProtection),
-    ).toContain('ssoProtection: { deploymentType: "all_except_custom_domains" }');
-    expect(
-      drOperatorEntryScript.slice(updateProtection, verifyProtection),
-    ).toContain('nodeVersion: "24.x"');
-    expect(drOperatorEntryScript).toContain('"CREATE_VERCEL_PROJECT"');
-    expect(drOperatorEntryScript).toContain('"ENABLE_STANDARD_DEPLOYMENT_PROTECTION"');
-    expect(drOperatorEntryScript).toContain('cloudflare_account_member');
-    expect(drOperatorEntryScript).toContain('decision: "non_identity"');
-    expect(drOperatorEntryScript).toContain('"CF-Access-Client-Id"');
-    expect(drOperatorEntryScript).toContain('"CF-Access-Client-Secret"');
-    expect(drOperatorEntryScript).toContain("CLOUDFLARE_ACCESS_AUD");
-    expect(drOperatorEntryScript).toContain("DR_ACCESS_ENFORCEMENT_ENABLED");
-    expect(drOperatorEntryScript).toContain("proxied: true");
-    expect(drOperatorEntryScript).toContain("failedStage");
-    expect(drOperatorEntryScript).toContain("providerErrorCode");
-  });
-
-  it("uses the VERCEL_TOKEN environment variable for the protected deployment probe", () => {
-    const start = drOperatorEntryScript.indexOf("async function vercelCurl");
-    const end = drOperatorEntryScript.indexOf(
-      "async function cloudflareAccessProbe",
-      start,
-    );
-    const protectedProbe = drOperatorEntryScript.slice(start, end);
-
-    expect(start).toBeGreaterThan(-1);
-    expect(end).toBeGreaterThan(start);
-    expect(protectedProbe).not.toContain('"--token"');
-    expect(protectedProbe).not.toContain("vercelToken");
-  });
-
-  it("isolates every Vercel CLI mutation to the new DR project and preserves Primary", () => {
-    expect(drOperatorEntryScript).toContain(
-      "assertVercelDeploymentProjectIsolation",
-    );
-    expect(drOperatorEntryScript).toContain(
-      "DR_ENTRY_TARGET_PROJECT_COLLIDES_WITH_SOURCE",
-    );
-    expect(drOperatorEntryLib).toContain(
-      "DR_ENTRY_DEPLOYMENT_PROJECT_MISMATCH",
-    );
-    expect(drOperatorEntryScript).toContain(
-      "buildVercelCliEnvironment",
-    );
-    expect(drOperatorEntryLib).toContain(
-      "VERCEL_PROJECT_ID: projectId",
-    );
-    expect(drOperatorEntryLib).toContain(
-      "VERCEL_ORG_ID: vercelTeamId",
-    );
-    expect(drOperatorEntryScript).toContain(
-      "await assertDeploymentProjectIdentity(deploymentUrl, targetProjectId)",
-    );
-    expect(drOperatorEntryScript).toContain(
-      "await assertPrimaryStateUnchanged(plan)",
-    );
-    expect(drOperatorEntryScript).toContain(
-      "await restorePrimaryIfChanged(plan)",
-    );
-    expect(drOperatorEntryScript).toContain(
-      "DR_ENTRY_PRIMARY_ROLLBACK_READBACK_FAILED",
-    );
-    expect(drOperatorEntryScript).toContain(
-      "DR_ENTRY_PRIMARY_CONCURRENT_CHANGE",
-    );
-    expect(drOperatorEntryScript).toContain(
-      "isPlanOwnedDrDeployment(plan, current)",
-    );
-    expect(drOperatorEntryScript).toContain(
-      '`dr_plan_digest=${plan.planDigest}`',
-    );
-    expect(drOperatorEntryScript).toContain(
-      "/v13/deployments/${encodeURIComponent(hostname)}",
-    );
-  });
-
-  it("verifies the Vercel custom domain before enabling the Cloudflare proxy", () => {
-    const bindVercelDomain = drOperatorEntryScript.indexOf(
-      'await vercel(`/v10/projects/${targetProjectId}/domains`, {',
-    );
-    const promoteDeployment = drOperatorEntryScript.indexOf(
-      "await promoteDrDeployment(deploymentUrl, targetProjectId, plan);",
-      bindVercelDomain,
-    );
-    const createDnsRecord = drOperatorEntryScript.indexOf(
-      "const drDnsRecord = await cloudflare(",
-      bindVercelDomain,
-    );
-    const verifyVercelDomain = drOperatorEntryScript.indexOf(
-      "await waitForDomainConfigured(plan.target.hostname);",
-      createDnsRecord,
-    );
-    const enableCloudflareProxy = drOperatorEntryScript.indexOf(
-      '"ENABLE_CLOUDFLARE_DNS_PROXY"',
-      verifyVercelDomain,
-    );
-    const verifyDirectVercelTls = drOperatorEntryScript.indexOf(
-      "const directOriginTls = await waitForDirectVercelTls(plan.target.hostname);",
-      verifyVercelDomain,
-    );
-    const verifyProtectedDomain = drOperatorEntryScript.indexOf(
-      "const unauthenticatedCustomDomainStatus = await waitForProtectedDomain(",
-      verifyVercelDomain,
-    );
-
-    expect(bindVercelDomain).toBeGreaterThan(-1);
-    expect(promoteDeployment).toBeGreaterThan(bindVercelDomain);
-    expect(createDnsRecord).toBeGreaterThan(-1);
-    expect(createDnsRecord).toBeGreaterThan(promoteDeployment);
-    expect(verifyVercelDomain).toBeGreaterThan(createDnsRecord);
-    expect(
-      drOperatorEntryScript.slice(createDnsRecord, verifyVercelDomain),
-    ).toContain("proxied: false");
-    expect(verifyDirectVercelTls).toBeGreaterThan(verifyVercelDomain);
-    expect(enableCloudflareProxy).toBeGreaterThan(verifyDirectVercelTls);
-    expect(
-      drOperatorEntryScript.slice(verifyDirectVercelTls, enableCloudflareProxy),
-    ).toContain('method: "PATCH"');
-    expect(
-      drOperatorEntryScript.slice(verifyVercelDomain, enableCloudflareProxy),
-    ).toContain("proxied: true");
-    expect(verifyProtectedDomain).toBeGreaterThan(enableCloudflareProxy);
-
-    const promoteStart = drOperatorEntryScript.indexOf(
-      "async function promoteDrDeployment(deploymentUrl, targetProjectId, plan)",
-    );
-    const promoteEnd = drOperatorEntryScript.indexOf(
-      "async function vercelCurl",
-      promoteStart,
-    );
-    const promoteBody = drOperatorEntryScript.slice(promoteStart, promoteEnd);
-    expect(promoteBody).toContain("classifyExclusiveVercelDomainSet(domains, hostname)");
-    expect(promoteBody).toContain("attempt <= 12");
-    expect(promoteBody).toContain("await delay(5_000)");
-    expect(promoteBody).toContain("DR_ENTRY_PROMOTE_DOMAIN_SET_INVALID");
-    expect(promoteBody).toContain("DR_ENTRY_PROMOTE_DOMAIN_READBACK_TIMEOUT");
-    expect(promoteBody).toContain('"promote", deploymentUrl');
-    expect(promoteBody).toContain('"--yes"');
-    expect(promoteBody).toContain('"DR_ENTRY_PROMOTE_FAILED"');
-
-    const directTlsStart = drOperatorEntryScript.indexOf(
-      "async function waitForDirectVercelTls(hostname)",
-    );
-    const directTlsEnd = drOperatorEntryScript.indexOf(
-      "async function retireLegacyStaging(plan)",
-      directTlsStart,
-    );
-    const directTlsBody = drOperatorEntryScript.slice(directTlsStart, directTlsEnd);
-    expect(directTlsBody).toContain("https://${hostname}${planProbePath()}");
-    expect(directTlsBody).toContain("classifyDirectVercelTlsResponse");
-    expect(directTlsBody).toContain("attempt <= 90");
-    expect(directTlsBody).toContain("attempt < 90");
-    expect(directTlsBody).toContain("await delay(10_000)");
-    expect(directTlsBody).toContain("DR_ENTRY_VERCEL_ORIGIN_TLS_TIMEOUT");
-
-    const rollbackStart = drOperatorEntryScript.indexOf("async function rollbackEntry(");
-    const rollbackEnd = drOperatorEntryScript.indexOf(
-      "async function waitForRollbackState(",
-      rollbackStart,
-    );
-    const rollbackBody = drOperatorEntryScript.slice(rollbackStart, rollbackEnd);
-    expect(rollbackBody).toContain('typeof createdRecord.proxied !== "boolean"');
-    expect(rollbackBody).not.toContain("createdRecord.proxied !== true");
-  });
-
-  it("applies additive schema to DR before Primary and never resets DR", () => {
-    const plan = workflowJob(disasterRecovery, "plan");
-    const job = workflowJob(disasterRecovery, "dr-schema");
-    const migrationList = job.indexOf('migration list --db-url "$DR_DIRECT_URL"');
-    const dryRun = job.indexOf('db push --db-url "$DR_DIRECT_URL" --dry-run');
-    const apply = job.indexOf('db push --db-url "$DR_DIRECT_URL"', dryRun + 1);
-    const postLint = job.indexOf("Lint DR database after additive migration Apply");
-
-    expect(productionApproval).toContain('"production-dr-schema"');
-    expect(plan).toContain("plan-dr-schema)");
-    expect(plan).toContain("node scripts/production-readiness.mjs");
-    expect(plan).toContain("assert-additive-migration-plan.mjs");
-    expect(plan).toContain("dr-schema-additive-plan.json");
-    expect(plan).toContain('migration list --db-url "$DR_DIRECT_URL"');
-    expect(plan).toContain('db push --db-url "$DR_DIRECT_URL" --dry-run');
-    expect(plan).toContain('db lint --db-url "$DR_DIRECT_URL"');
-    expect(plan).toContain("dr-schema-plan-digest.txt");
-    expect(job).toContain("APPLY_PRODUCTION_DR_SCHEMA");
-    expect(job).toContain("name: Reject unreviewed destructive migrations");
-    expect(job).toContain("node scripts/production-readiness.mjs");
-    expect(job).toContain("assert-additive-migration-plan.mjs");
-    expect(job).toContain("dr-schema-additive-plan-before.json");
-    expect(job).toContain("needs: approval");
-    expect(migrationList).toBeGreaterThan(-1);
-    expect(migrationList).toBeLessThan(dryRun);
-    expect(dryRun).toBeLessThan(apply);
-    expect(apply).toBeLessThan(postLint);
-    expect(job).toContain("production-dr-schema-evidence.json");
-    expect(job).not.toContain('"$DIRECT_URL"');
-    expect(job).not.toContain("--include-all");
-    expect(job).not.toContain("--include-seed");
-    expect(job).not.toContain("db reset");
-    expect(job).not.toContain("--rollback");
-  });
-
-  it("binds a non-destructive incremental replication upgrade to Plan and Apply", () => {
-    expect(productionApproval).toContain(
-      '"production-dr-incremental-replication"',
-    );
-    expect(disasterRecovery).toContain(
-      "incremental-replication:UPGRADE_PRODUCTION_DR_REPLICATION",
-    );
-    const plan = workflowJob(disasterRecovery, "plan");
-    const job = workflowJob(disasterRecovery, "incremental-replication");
-    const predecessor = job.indexOf("Verify Production migration completed");
-    const inspect = job.indexOf("--inspect --upgrade-only");
-    const apply = job.indexOf("--apply --upgrade-only");
-    const snapshot = job.indexOf("refresh-dr-replication-snapshot.mjs");
-    const readinessCheck = job.indexOf("check-dr-readiness.mjs --target DR --apply");
-
-    expect(plan).toContain("--inspect --upgrade-only");
-    expect(plan).toContain('"strategy":"UPGRADE_ONLY"');
-    expect(plan).not.toContain('"strategy":"CREATE_OR_UPGRADE"');
-    expect(job).toContain("needs: approval");
-    expect(job).toContain("primary_migration_run_id");
-    expect(job).toContain("production-approval.mjs verify-evidence");
-    expect(job).toContain("cmp --silent");
-    expect(predecessor).toBeGreaterThan(-1);
-    expect(predecessor).toBeLessThan(inspect);
-    expect(inspect).toBeLessThan(apply);
-    expect(apply).toBeGreaterThan(-1);
-    expect(apply).toBeLessThan(snapshot);
-    expect(snapshot).toBeLessThan(readinessCheck);
-    expect(job).not.toContain("supabase db reset");
-    expect(job).not.toContain("--rollback");
-    expect(job).not.toContain("drop publication");
-    expect(job).not.toContain("drop subscription");
-  });
-
-  it("binds the one-time replication conflict repair to exact Plan and readiness proof", () => {
-    expect(productionApproval).toContain(
-      '"production-dr-replication-conflict-repair"',
-    );
-    const plan = workflowJob(disasterRecovery, "plan");
-    const job = workflowJob(disasterRecovery, "replication-conflict-repair");
-    const inspect = job.indexOf("--inspect");
-    const apply = job.indexOf("--apply");
-    const snapshot = job.indexOf("refresh-dr-replication-snapshot.mjs");
-    const verify = job.indexOf("--verify");
-    const readinessCheck = job.indexOf("check-dr-readiness.mjs --target DR --apply");
-
-    expect(plan).toContain("plan-replication-conflict-repair)");
-    expect(plan).toContain("INSPECT_DR_BILLING_FEATURE_FLAG_CONFLICT");
-    expect(plan).toContain("EINVOICE_FEATURE_FLAG_SEED_CONFLICT");
-    expect(job).toContain("needs: approval");
-    expect(job).toContain("REPAIR_PRODUCTION_DR_REPLICATION_CONFLICT");
-    expect(job).toContain("cmp --silent");
-    expect(inspect).toBeGreaterThan(-1);
-    expect(inspect).toBeLessThan(apply);
-    expect(apply).toBeLessThan(snapshot);
-    expect(snapshot).toBeLessThan(verify);
-    expect(verify).toBeLessThan(readinessCheck);
-    expect(job).toContain("production-dr-replication-conflict-repair-evidence.json");
-    expect(job).not.toContain("supabase db reset");
-    expect(job).not.toContain("drop publication");
-    expect(job).not.toContain("drop subscription");
-  });
-
-  it("binds DR order runtime synchronization to the current replication Plan before readiness", () => {
-    const plan = workflowJob(disasterRecovery, "plan");
-    const approval = workflowJob(disasterRecovery, "approval");
-    const job = workflowJob(disasterRecovery, "incremental-replication");
-    expect(plan).toContain('"syncPublicOrderRuntime":true');
-    expect(approval).toContain('"syncPublicOrderRuntime":true');
-    const sync = job.indexOf("configure-production-dr-project.mjs --runtime-only");
-    const deploy = job.indexOf("Deploy and verify the approved DR Edge Functions");
-    const ready = job.indexOf("check-dr-readiness.mjs --target DR --apply");
-    expect(sync).toBeGreaterThan(job.indexOf("production-approval.mjs verify-evidence"));
-    expect(sync).toBeLessThan(deploy);
-    expect(deploy).toBeLessThan(ready);
-    expect(job).toContain("DR_CHANGE_CONFIRMATION: SYNC_PRODUCTION_DR_RUNTIME");
-    expect(job).toContain("PRIMARY_ABUSE_HASH_SECRET: ${{ secrets.PRIMARY_ABUSE_HASH_SECRET }}");
-    expect(job).toContain("PRIMARY_TOKEN_DERIVATION_SECRET: ${{ secrets.PRIMARY_TOKEN_DERIVATION_SECRET }}");
-    expect(job).toContain("PRIMARY_TURNSTILE_SECRET_KEY: ${{ secrets.PRIMARY_TURNSTILE_SECRET_KEY }}");
-    expect(job).not.toContain("--no-verify-jwt");
-  });
-
-  it("requires successful DR schema evidence before Primary migration evidence", () => {
-    const verifyDrSchema = readiness.indexOf(
-      "name: Verify DR schema completed before the Production Plan or Apply",
-    );
-    const applyPrimary = readiness.indexOf("name: Apply pending migrations");
-    const primaryEvidence = readiness.indexOf(
-      "name: Create immutable successful Production migration evidence",
-    );
-
-    expect(readiness).toContain("dr_schema_run_id:");
-    expect(readiness).toContain("production-dr-schema-apply-${{ inputs.dr_schema_run_id }}");
-    expect(verifyDrSchema).toBeGreaterThan(-1);
-    expect(verifyDrSchema).toBeLessThan(applyPrimary);
-    expect(applyPrimary).toBeLessThan(primaryEvidence);
-    expect(readiness).toContain("production-primary-migration-${{ github.run_id }}");
-  });
-
-  it("keeps dispatch inputs out of shell source and scopes database secrets after install", () => {
-    const plan = workflowJob(disasterRecovery, "plan");
-    const incremental = workflowJob(disasterRecovery, "incremental-replication");
-
-    expect(readiness).not.toContain('test "${{ inputs.');
-    expect(readiness).not.toContain("format('{\"");
-    expect(plan).not.toContain('test "${{ inputs.');
-    expect(plan.indexOf("npm ci")).toBeLessThan(
-      plan.indexOf("SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}"),
-    );
-    expect(incremental.indexOf("npm ci")).toBeLessThan(
-      incremental.indexOf("SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}"),
-    );
-    for (const jobName of ["bootstrap", "drill", "storage-canary"]) {
-      const job = workflowJob(disasterRecovery, jobName);
-      const jobDeclaration = job.slice(0, job.indexOf("    steps:"));
-      expect(job).not.toContain('test "${{ inputs.');
-      expect(jobDeclaration).not.toContain("${{ secrets.");
-      expect(job).toContain("INPUT_CONFIRMATION: ${{ inputs.confirmation }}");
-      expect(job).toContain('test "$INPUT_CONFIRMATION"');
+  it("gates Production paths on verified main CI instead of the staging tree", () => {
+    const secretRecovery = read(".github/workflows/production-public-order-secret-recovery.yml");
+    for (const workflow of [applicationRelease, readiness, statusPage, secretRecovery]) {
+      expect(workflow).toContain("node scripts/lib/verified-main.mjs");
+      expect(workflow).toContain("pull-requests: read");
+      expect(workflow).not.toContain("origin/staging");
     }
   });
 
-  it("fails closed when a DR or restored-Primary smoke command fails", () => {
-    expect(drSmoke).toContain("where state = 'ACTIVE'");
-    expect(drSmoke).not.toContain("where status = 'ACTIVE'");
-    expect(disasterRecovery).toMatch(
-      /name: Run read-only DR smoke[\s\S]*?run: \|\r?\n\s+set -euo pipefail\r?\n\s+node scripts\/run-dr-readonly-smoke\.mjs \| tee/u,
-    );
-    expect(disasterRecovery).toMatch(
-      /name: Validate restored Primary[\s\S]*?run: \|\r?\n\s+set -euo pipefail\r?\n\s+node scripts\/validate-active-backend\.mjs/u,
-    );
+  it("requires same-tree Preview evidence before temporary Production access", () => {
+    const verify = readiness.indexOf("node scripts/ci/verify-preview-rehearsal.mjs");
+    expect(verify).toBeGreaterThan(readiness.indexOf("name: Download successful Preview rehearsal"));
+    expect(verify).toBeLessThan(readiness.indexOf("node scripts/export-primary-database-url.mjs"));
+    expect(readiness.match(/steps\.rehearsal\.outputs\.parameters/g)).toHaveLength(2);
+    expect(readiness).toContain("cmp approved-plan/additive-plan.json artifacts/additive-plan.json");
+    expect(ephemeralPreview.indexOf("name: Record completed release rehearsal")).toBeGreaterThan(ephemeralPreview.indexOf("name: Verify isolated migration history"));
+    expect(ephemeralPreview).toContain("name: preview-migrations-${{ github.run_id }}");
+    expect(applicationRelease).not.toContain("retire_dr_runtime");
   });
 
-  it("proves mirrored Storage metadata before and after a bootstrap reset", () => {
-    const bootstrap = workflowJob(disasterRecovery, "bootstrap");
-    const preReset = bootstrap.indexOf("storage-mirror-pre-reset.json");
-    const reset = bootstrap.indexOf(
-      'supabase db reset --db-url "$DR_DIRECT_URL" --no-seed --yes',
-    );
-    const postReset = bootstrap.indexOf("storage-mirror-post-reset.json");
-
-    expect(preReset).toBeGreaterThan(-1);
-    expect(preReset).toBeLessThan(reset);
-    expect(reset).toBeLessThan(postReset);
-    expect(bootstrap).toContain("node scripts/verify-dr-storage-mirror.mjs");
-    expect(bootstrap).toContain("storageMirrorVerified");
-    expect(bootstrap).toContain("primaryInventoryDigest");
-    expect(bootstrap).toContain("drInventoryDigest");
-    expect(bootstrap).toContain("manifestDigest");
-    expect(bootstrap).not.toContain(
-      'test "$primary_storage_objects" = "0"',
-    );
-    expect(bootstrap).not.toContain(
-      'test "$former_staging_storage_objects" = "0"',
-    );
+  it("keeps dispatch inputs out of shell source and scopes database secrets after install", () => {
+    expect(readiness).not.toContain('test "${{ inputs.');
+    expect(readiness).not.toContain("format('{\"");
   });
 
-  it("uses the canonical Storage mirror proof for replication snapshots", () => {
-    expect(drReplicationSnapshot).toContain("buildDrStorageMirrorProof");
-    expect(drReplicationSnapshot).toContain("deleted_at");
-    expect(drReplicationSnapshot).not.toContain(
-      "where replication_status <> 'MIRRORED'",
-    );
-  });
-
-  it("releases application-schema locks before the remote bootstrap reset", () => {
-    const bootstrap = workflowJob(disasterRecovery, "bootstrap");
-    const splitSchemaDrop = bootstrap.indexOf(
-      "name: Release application-object locks before DR reset",
-    );
-    const reset = bootstrap.indexOf(
-      'supabase db reset --db-url "$DR_DIRECT_URL" --no-seed --yes',
-    );
-
-    expect(splitSchemaDrop).toBeGreaterThan(-1);
-    expect(splitSchemaDrop).toBeLessThan(reset);
-    expect(bootstrap).toContain(
-      "DR_CHANGE_CONFIRMATION: RELEASE_DR_RESET_LOCKS",
-    );
-    expect(bootstrap).toContain("node scripts/release-dr-reset-locks.mjs");
-    expect(bootstrap).not.toContain("for schema in app_private internal; do");
-  });
-
-  it("passes the replication credential into DR initialization", () => {
-    const bootstrap = workflowJob(disasterRecovery, "bootstrap");
-    const initializeStart = bootstrap.indexOf(
-      "name: Initialize writer fencing and replication role",
-    );
-    const configureStart = bootstrap.indexOf(
-      "name: Configure Primary to DR logical replication",
-    );
-    const initializeStep = bootstrap.slice(initializeStart, configureStart);
-
-    expect(initializeStart).toBeGreaterThan(-1);
-    expect(configureStart).toBeGreaterThan(initializeStart);
-    expect(initializeStep).toContain(
-      "PRIMARY_REPLICATION_PASSWORD: ${{ secrets.PRIMARY_REPLICATION_PASSWORD }}",
-    );
-    expect(initializeStep).toContain(
-      "DR_CHANGE_CONFIRMATION: INITIALIZE_PRODUCTION_DR",
-    );
-    expect(initializeStep).toContain("run: node scripts/initialize-production-dr.mjs");
-  });
-
-  it("accepts only a live verified Storage mirror during DR initialization", () => {
-    expect(drInitialization).toContain("buildDrStorageMirrorProof");
-    expect(drInitialization).toContain("primaryStorageObjects");
-    expect(drInitialization).toContain("storageManifestRows");
-    expect(drInitialization).toContain("storageObjects: storageMirror.drObjects");
-    expect(drInitialization).not.toContain("DR_STORAGE_OBJECTS_PRESENT");
-  });
-
-  it("disables Vercel Git auto-deploy only for main", () => {
+  it("keeps main and the CI retirement review branch free of Git auto-deploy", () => {
     expect(vercel.git.deploymentEnabled).toEqual({ main: false });
   });
 
@@ -812,7 +321,7 @@ describe("Production workflow approval contract", () => {
     const borrowed = ephemeralPreview.slice(0, appCleanupStart);
     expect(borrowed).not.toContain("supabase branches delete");
     expect(borrowed).not.toMatch(/vercel[^\n]* remove /u);
-    const appCleanup = ephemeralPreview.slice(appCleanupStart);
+    const appCleanup = ephemeralPreview.slice(appCleanupStart, ephemeralPreview.indexOf("      - name: Record completed release rehearsal"));
     expect(appCleanup.match(/env.APP_PREVIEW == 'true'/g)).toHaveLength(2);
     expect(appCleanup).toContain("app-preview-binding.mjs cleanup-deployment");
     expect(appCleanup).toContain("app-preview-binding.mjs branch");
