@@ -24,12 +24,14 @@ Production Primary、Production DR 或舊 Staging 連線填入通用 Git Preview
 | `TURNSTILE_SECRET_KEY` | 隔離 widget 的測試策略 | GitHub `production` 的 `PRIMARY_TURNSTILE_SECRET_KEY` | 是 | Circuit B 建立及修改訂單時的伺服器端 Siteverify |
 | `AUDIT_IP_HASH_SECRET` | 每次流程產生的獨立值 | Production unique secret | 是 | Next.js audit IP HMAC |
 | `TRUSTED_CLIENT_IP_HEADER` | `x-forwarded-for` | `x-forwarded-for` | 否 | Vercel 覆寫的單一 client IP header |
-| `ALLOW_DEMO_SEED` | `false` | `false` | 否 | 正式 guardrail |
-| `LOCAL_QA_DISABLE_LOGIN_RATE_LIMIT` | `false` | `false` | 否 | 只能在雙 loopback 本機 QA 使用 |
+| `ALLOW_DEMO_SEED` | `false` | `false` | 否 | Vercel Production 一律拒絕執行示範 seed。其餘環境須明確設為 `true` 且資料庫為 loopback。 |
+| `LOCAL_QA_DISABLE_LOGIN_RATE_LIMIT` | `false` | `false` | 否 | Vercel Production 一律保留登入限流。其餘環境須明確設為 `true`、網站使用 HTTP loopback 或 RFC 1918 私有 IPv4，且資料庫為 loopback，才會停用限流。 |
 | `CRON_SECRET` | 每次流程產生的獨立值 | Production unique secret | 是 | `/api/cron/report-deliveries` bearer authorization；Supabase Vault 需保存同值供資料庫排程呼叫 |
 | `RESEND_API_KEY` | 不注入；Preview 不寄真實郵件 | Production key | 是 | 排程報表寄送 |
 | `REPORT_FROM_EMAIL` | 不注入 | 已驗證 qidaigo.com sender | 否 | 報表寄件者 |
 | `REPORT_DELIVERY_MODE` | `simulate` | `live` | 否 | 正式不得 simulate |
+
+正式環境建議不設定 `ALLOW_DEMO_SEED` 與 `LOCAL_QA_DISABLE_LOGIN_RATE_LIMIT`。在 `VERCEL_ENV=production` 時，即使誤設為 `true`，seed 仍會中止，登入限流仍會生效。本機 Playwright 可用 `next start` 測試 production build，此時 `NODE_ENV=production` 代表 Next.js 的執行模式。本機 QA 仍須符合上表的旗標與位址限制。`npm run build` 只產生 Prisma Client 並建置 Next.js，不會執行 seed。
 
 本專案沒有 `TRUST_PROXY_HEADERS`；不要新增未實作的 variable。Vercel 官方邊緣層會覆寫 `x-forwarded-for`，程式仍只接受單一合法 IP，拒絕逗號鏈與任意 header 名稱。
 

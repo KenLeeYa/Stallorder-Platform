@@ -13,6 +13,12 @@ Pin minimatch to 11.0.10, ws to 8.23.1 and cross-spawn to 7.1.2 across the npm d
 
 Kenny approved ADR-007. Production migration Plan/Apply bind the successful PR Preview run, attempt, source and migration tree while retaining immutable approval, additive SQL review and Primary availability checks. Application release uses the qualified Primary recovery path. Remove DR-only automation and keep historical documents for incident review. See [inventory](qa/dr-retirement-inventory-20261202.md) and [ADR-007](adr/ADR-007-retire-dr-preview-branch-only-staging.md). Local lint, typecheck, Vitest (3,612 passed, 9 skipped), Production readiness guardrails (146 migrations), workflow YAML and shell syntax passed. The draft PR records the commands and limitations. Hosted rehearsal, deployment and provider deletion are outside this change.
 
+## 2026-12-02 — Production guards for local QA flags
+
+Proposed. With `VERCEL_ENV=production`, the password login API keeps rate limiting and the demo seed rejects execution before reading the database URL. Local Playwright runs using `next start` can still opt out of login rate limiting with an HTTP loopback or private IPv4 app URL and a loopback database.
+
+Local verification passed lint (nine warnings), typecheck and all 25 security and login route tests. The full Vitest run passed 3,951 tests and skipped nine opt-in database replay cases. Production readiness checked both guards. With no database URL, the seed entry point exited with code 1 at the opt-in check when the flag was off and at the Production check when it was on. Hosted verification and release are pending.
+
 ## 2026-11-14 — Proposed old-App credential handoff and Preview deployment correction
 
 Actual Preview baseline43607895322 passed cold database authentication but failed before deployment. Vercel-token normalization differed between access verification and the new producer; the mask-all loop also rendered JSON booleans and source/origin evidence unusable. Normalize only the provider token, retain its verified bytes through a masked job-local handoff, and mask an explicit credential allowlist. Database password bytes and all existing target/source guards remain exact. Add bounded failure-stage labels and regression coverage for the complete handoff, readback and evidence preservation.

@@ -133,11 +133,13 @@ export function resolveAppOrigin(
 export function isLocalQaLoginRateLimitDisabled(
   environment: {
     NODE_ENV?: string;
+    VERCEL_ENV?: string;
     LOCAL_QA_DISABLE_LOGIN_RATE_LIMIT?: string;
     NEXT_PUBLIC_APP_URL?: string;
     DATABASE_URL?: string;
   } = process.env,
 ) {
+  if (environment.VERCEL_ENV === "production") return false;
   if (environment.LOCAL_QA_DISABLE_LOGIN_RATE_LIMIT !== "true") return false;
 
   return isLocalQaAppUrl(environment.NEXT_PUBLIC_APP_URL)
