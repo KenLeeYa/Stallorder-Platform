@@ -6,7 +6,6 @@ const apply = process.argv.includes("--apply");
 const checkOnly = process.argv.includes("--check");
 const supabaseToken = process.env.SUPABASE_ACCESS_TOKEN?.trim();
 const supabaseRefs = [
-  ["staging", process.env.SUPABASE_STAGING_PROJECT_REF?.trim()],
   ["production", process.env.SUPABASE_PRODUCTION_PROJECT_REF?.trim()],
 ].filter(([, ref]) => ref);
 const vercelProject = process.env.VERCEL_PROJECT_NAME?.trim() || "stallorder-platform";
@@ -83,7 +82,7 @@ async function supabaseRequest(projectRef, method, body) {
 
 async function configureSupabaseAuth() {
   if (supabaseRefs.length === 0) {
-    console.log("WARN: Missing SUPABASE_STAGING_PROJECT_REF and SUPABASE_PRODUCTION_PROJECT_REF; skipped Supabase Auth Pro settings.");
+    console.log("WARN: Missing SUPABASE_PRODUCTION_PROJECT_REF; skipped Supabase Auth Pro settings.");
     return;
   }
   if (!supabaseToken) {

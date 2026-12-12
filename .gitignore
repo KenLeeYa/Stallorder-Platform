@@ -66,9 +66,6 @@ next-env.d.ts
 /artifacts/catalog-translation-benchmark-*.json
 
 # Private, one-time DR conversion runner material (never source or deployment input)
-/staging-conversion-private/
 /approved-backup/
 /approved-transition-plan/
-/artifacts/staging-*
-/artifacts/dr-staging-*
 /artifacts/partial-proof-public/
