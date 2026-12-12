@@ -39,9 +39,7 @@ on:
         default: ""
 
 permissions:
-  actions: read
   contents: read
-  statuses: read
 
 concurrency:
   group: environment-readiness-${{ github.event_name == 'workflow_dispatch' && inputs.environment || (github.ref_name == 'main' && 'production' || 'staging') }}
@@ -51,6 +49,8 @@ jobs:
   verify-local:
     runs-on: ubuntu-24.04
     timeout-minutes: 35
+    permissions:
+      contents: read
     env:
       DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
       DIRECT_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
@@ -99,7 +99,6 @@ jobs:
       actions: read
       contents: read
       pull-requests: read
-      statuses: read
     env:
       TARGET_ENVIRONMENT: production
       APP_BASE_URL: ${{ vars.APP_BASE_URL }}

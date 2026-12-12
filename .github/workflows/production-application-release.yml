@@ -22,9 +22,7 @@ on:
         default: ""
 
 permissions:
-  actions: read
   contents: read
-  statuses: read
 
 concurrency:
   group: production-application-release
@@ -40,7 +38,6 @@ jobs:
       actions: read
       contents: read
       pull-requests: read
-      statuses: read
     env:
       APP_BASE_URL: ${{ vars.APP_BASE_URL }}
       VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
@@ -136,7 +133,6 @@ jobs:
       actions: read
       contents: read
       pull-requests: read
-      statuses: read
     env:
       APP_BASE_URL: ${{ vars.APP_BASE_URL }}
       SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}

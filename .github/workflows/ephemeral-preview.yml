@@ -853,5 +853,6 @@ jobs:
     if: github.event_name == 'pull_request' && github.event.action == 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 2
+    permissions: {}
     steps:
       - run: echo 'Existing paired PR389 resources retained for the reviewed delivery release; no creation or resource deletion is authorized.'
