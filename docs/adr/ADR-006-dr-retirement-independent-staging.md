@@ -1,9 +1,9 @@
-> **Superseded — 2026-12-02.** Kenny 決定刪除常駐 DR，改由每個 PR 的 Supabase Preview branch 與 Vercel Preview 驗證。現行決策見 [ADR-007](ADR-007-retire-dr-preview-branch-only-staging.md)。下文保留歷史內容。
+> **Superseded — 2026-12-10.** 常規發布路徑已由 [ADR-009](ADR-009-single-path-production-deploy.md) 取代；本文保留為歷史紀錄。
 
 # ADR-006: Retire the old DR into independent Staging
 
 - Date: 2026-10-21
-- Status: Owner approved; implementation and restore qualification in progress.
+- Status: Superseded by ADR-009 (2026-12-10); kept as a historical record.
 - Supersedes: ADR-005 decisions 2–6 and the DR readiness/replication release gates
   only after this conversion's acceptance evidence is complete. Until then the
   existing endpoint remains fenced; do not present it as ready Staging.

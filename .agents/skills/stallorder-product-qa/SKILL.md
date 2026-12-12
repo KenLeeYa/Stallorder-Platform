@@ -118,6 +118,14 @@ authorized task tab, avoid exposing unrelated private tabs, and never reset the
 runtime or repeatedly reopen login pages while waiting for the user's identity
 selection. Actual protected-page rendering remains the authentication evidence.
 
+### Docs-only Preview exception (ADR-009 D2)
+
+A PR counts as docs-only only when every changed path is `*.md`, `*.mdx`, a path with a `docs/` segment, `LICENSE*`, or `NOTICE*`.
+Any change to `SKILL.md`, `AGENTS.md`, `.agents/**`, or `.github/**` anywhere in the path makes it NOT docs-only.
+The skip also requires the normal Preview gate: same-repo, base `main`, owner author, non-draft, and a `codex/`/`ux/`/`docs/`/`ci/` branch.
+Fail closed: if classification is uncertain or errors, or the changes job does not succeed, Preview validate is required and runs.
+CI verify and Vercel always run. This note itself makes PR #462 not docs-only, which is expected.
+
 ## LINE Web authentication
 
 For LINE Web authentication or live PR testing, read `docs/OAUTH_IDENTITY_ARCHITECTURE.md` and `docs/GITHUB_PREVIEW_ENVIRONMENT.md`; run `QA-AUTH-LINE-01` and `QA-AUTH-LINE-02`. Keep strict Web HS256 verification, exact-branch deployment-only TEST credentials, a data-less paired backend, atomic prepared SQL fixtures, real callback/session evidence and verified temporary-resource cleanup. DR is not a test runtime and this workflow does not activate Production.

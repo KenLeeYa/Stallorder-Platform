@@ -56,9 +56,8 @@ export function verifyPreviewInvocation(v) {
    && !(v.headBranch==='staging' && v.baseBranch==='main' && v.baseSha==='e3f3082c4e6a35910b272bea31087f9a80d76778'),
    'runtime documentation requires its dedicated application Preview');
   assert.ok(v.number!==452 && v.headBranch!=='codex/deps-audit-447-staging'
-   && String(v.number)!==v.depsPromotionPr && !v.includesDepsPayload
-   && !(v.headBranch==='staging' && v.baseBranch==='main' && v.baseSha==='22dd1251fa04fa909f72532aa5ce9255934db404')
-   && !(v.headBranch==='staging' && v.headSha && v.headSha===v.depsPromotionHead),
+   && !v.includesDepsPayload
+   && !(v.headBranch==='staging' && v.baseBranch==='main' && v.baseSha==='22dd1251fa04fa909f72532aa5ce9255934db404'),
    'dependency audit requires its dedicated application Preview');
   assert.ok((v.number===409 && v.headBranch===PREVIEW_BINDING.gitBranch && v.baseBranch==='staging')
    || (v.headBranch==='staging' && v.baseBranch==='main'),'unapproved installation source');
@@ -77,8 +76,7 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
    const pr=e.pull_request;
    verifyPreviewInvocation({repository:process.env.GITHUB_REPOSITORY,actor:process.env.GITHUB_ACTOR,
     event:process.env.GITHUB_EVENT_NAME,ref:process.env.GITHUB_REF,headRepo:e.pull_request?.head?.repo?.full_name,
-    headSha:pr?.head?.sha,depsPromotionPr:process.env.DEPS_AUDIT_PROMOTION_PR,
-    depsPromotionHead:process.env.DEPS_AUDIT_PROMOTION_HEAD,baseSha:pr?.base?.sha,
+    headSha:pr?.head?.sha,baseSha:pr?.base?.sha,
     headBranch:e.pull_request?.head?.ref,baseBranch:e.pull_request?.base?.ref,number:e.pull_request?.number});
   } else {
    const input=readFileSync(0,'utf8'); assert.ok(Buffer.byteLength(input)<=131072,'input too large');
