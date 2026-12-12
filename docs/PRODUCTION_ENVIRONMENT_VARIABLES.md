@@ -104,7 +104,7 @@ Preview 不配置這三把正式金鑰。配對的 PR 測試流程為前兩項�
 - Variable `VERCEL_ORG_ID`
 - Variable `VERCEL_PROJECT_ID`
 
-一般化 Preview 閘門（ADR-009 c-2）：`APP_PREVIEW` 只在 `pull_request`、head 與 base 皆為本儲存庫、base 為 `main`、head 分支符合 `codex/` 格式、PR 作者為儲存庫擁有者且 PR 非 draft 時成立；不再使用舊的 per-PR 白名單、逐 PR 變數或 `REVIEWED_PREVIEW_SOURCE`。每個 validate 執行都由 `Preview` Environment 的 required reviewer（儲存庫擁有者）核准後才開始。
+一般化 Preview 閘門（ADR-009 c-2、D1+D2）：`APP_PREVIEW` 只在 `pull_request`、head 與 base 皆為本儲存庫、base 為 `main`、head 分支符合允許清單 `codex/`、`ux/`、`docs/`、`ci/` 格式、PR 作者為儲存庫擁有者且 PR 非 draft 時成立；不再使用舊的 per-PR 白名單、逐 PR 變數或 `REVIEWED_PREVIEW_SOURCE`。每個 validate 執行都由 `Preview` Environment 的 required reviewer（儲存庫擁有者）核准後才開始。僅包含文件路徑的 PR（`*.md`、`*.mdx`、`docs/` 段落、`LICENSE*`、`NOTICE*`，但不含 `SKILL.md`、`AGENTS.md`、`.agents/**`、`.github/**`）且符合上述閘門時，Preview `validate` 工作會略過；分類失敗或不符閘門時一律不略過（fail-closed），仍執行 `validate`。
 
 `production` Environment 設定：
 

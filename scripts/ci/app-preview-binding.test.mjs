@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { appDeployment, appPreviewEvent, ownedBranch } from "./app-preview-binding.mjs";
+import { readFileSync } from "node:fs";
+import { appDeployment, appPreviewEvent, ownedBranch, PREVIEW_BRANCH_PREFIXES } from "./app-preview-binding.mjs";
 
 const repository = "KenLeeYa/Stallorder-Platform";
 const headSha = "a".repeat(40);
@@ -34,13 +35,42 @@ describe("generalized Preview gate", () => {
     expect(binding.reviewedRelease).toBe(true);
   });
 
+  it.each(["codex/x", "ux/x", "docs/x", "ci/x"])("admits allowlisted branch prefix %s", (ref) => {
+    const candidate = structuredClone(event);
+    candidate.pull_request.head.ref = ref;
+    expect(appPreviewEvent(candidate, env).branch).toBe(ref);
+  });
+
+  it("rejects a GITHUB_REPOSITORY_OWNER mismatch", () => {
+    expect(() => appPreviewEvent(event, { ...env, GITHUB_REPOSITORY_OWNER: "other-owner" })).toThrow();
+  });
+
+  it("keeps the workflow APP_PREVIEW prefixes exactly consistent with the exported allowlist", () => {
+    const workflow = readFileSync(new URL("../../.github/workflows/ephemeral-preview.yml", import.meta.url), "utf8");
+    const line = workflow.split("\n").find((entry) => entry.includes("APP_PREVIEW:"));
+    expect(line).toBeTruthy();
+    const prefixes = [...line.matchAll(/startsWith\(github\.head_ref,\s*'([^']+)'\)/g)].map((match) => match[1]);
+    expect(prefixes).toEqual(PREVIEW_BRANCH_PREFIXES);
+    expect(PREVIEW_BRANCH_PREFIXES).toEqual(["codex/", "ux/", "docs/", "ci/"]);
+  });
+
   it.each([
     ["fork head repo", pr => { pr.head.repo.full_name = "other/repo"; }],
+    ["fork base repo", pr => { pr.base.repo.full_name = "other/repo"; }],
     ["base not main", pr => { pr.base.ref = "staging"; }],
     ["head branch not codex format", pr => { pr.head.ref = "feature/preview"; }],
     ["author not the repo owner", pr => { pr.user.login = "another-user"; }],
     ["draft PR", pr => { pr.draft = true; }],
     ["malformed SHA", pr => { pr.head.sha = "not-a-sha"; }],
+    ["non-allowlisted prefix feat/x", pr => { pr.head.ref = "feat/x"; }],
+    ["non-allowlisted prefix fix/x", pr => { pr.head.ref = "fix/x"; }],
+    ["non-allowlisted prefix release/x", pr => { pr.head.ref = "release/x"; }],
+    ["non-allowlisted branch staging", pr => { pr.head.ref = "staging"; }],
+    ["non-allowlisted branch codex-x/y", pr => { pr.head.ref = "codex-x/y"; }],
+    ["case-sensitive prefix CODEX/x", pr => { pr.head.ref = "CODEX/x"; }],
+    ["case-sensitive prefix Docs/x", pr => { pr.head.ref = "Docs/x"; }],
+    ["branch ux without slash", pr => { pr.head.ref = "ux"; }],
+    ["branch docs/ with empty name", pr => { pr.head.ref = "docs/"; }],
   ])("rejects %s", (_name, change) => {
     const candidate = structuredClone(event);
     change(candidate.pull_request);

@@ -10,6 +10,8 @@ const team = "team_MMfsiG94K9Zy3e6w7Ccc9xY4";
 const sha = /^[a-f0-9]{40}$/;
 const ref = /^[a-z]{20}$/;
 
+export const PREVIEW_BRANCH_PREFIXES = ["codex/", "ux/", "docs/", "ci/"];
+
 export function appPreviewEvent(event, env) {
   assert.equal(env.GITHUB_EVENT_NAME, "pull_request");
   assert.equal(env.GITHUB_REPOSITORY, repo);
@@ -17,7 +19,7 @@ export function appPreviewEvent(event, env) {
   assert.equal(pr.head.repo.full_name, repo);
   assert.equal(pr.base.repo.full_name, repo);
   assert.equal(pr.base.ref, "main");
-  assert.match(pr.head.ref, /^codex\/[A-Za-z0-9][A-Za-z0-9._/-]*$/u);
+  assert.match(pr.head.ref, /^(?:codex|ux|docs|ci)\/[A-Za-z0-9][A-Za-z0-9._/-]*$/u);
   assert.equal(env.GITHUB_REPOSITORY_OWNER, "KenLeeYa");
   assert.equal(pr.user.login, env.GITHUB_REPOSITORY_OWNER);
   assert.equal(pr.draft, false);

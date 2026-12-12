@@ -18,8 +18,35 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  changes:
+    if: github.event_name == 'pull_request' && github.event.action != 'closed'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      skip_preview: ${{ steps.classify.outputs.skip_preview }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - id: classify
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          echo "Changed files:"
+          git diff --name-only --no-renames "$BASE_SHA"..."$HEAD_SHA"
+          git diff --name-only --no-renames "$BASE_SHA"..."$HEAD_SHA" | node scripts/ci/preview-docs-only.mjs >> "$GITHUB_OUTPUT"
+          echo "Classify result:"
+          cat "$GITHUB_OUTPUT"
   validate:
-    if: github.event_name == 'workflow_dispatch' || github.event.action != 'closed'
+    needs: changes
+    if: "!cancelled() && (github.event_name == 'workflow_dispatch' || (github.event.action != 'closed' && !(needs.changes.result == 'success' && needs.changes.outputs.skip_preview == 'true')))"
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     environment:
@@ -28,7 +55,7 @@ jobs:
       run:
         working-directory: control
     env:
-      APP_PREVIEW: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.base_ref == 'main' && startsWith(github.head_ref, 'codex/') && github.event.pull_request.user.login == github.repository_owner && github.event.pull_request.draft == false }}
+      APP_PREVIEW: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.base_ref == 'main' && (startsWith(github.head_ref, 'codex/') || startsWith(github.head_ref, 'ux/') || startsWith(github.head_ref, 'docs/') || startsWith(github.head_ref, 'ci/')) && github.event.pull_request.user.login == github.repository_owner && github.event.pull_request.draft == false }}
       DO_NOT_TRACK: "1"
       SUPABASE_PARENT_PROJECT_REF: ${{ vars.SUPABASE_PARENT_PROJECT_REF }}
       PREVIEW_BRANCH_NAME: pr-389-oauth-delivery
