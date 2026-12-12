@@ -10,6 +10,7 @@ import {
 const NOW = new Date("2026-08-02T00:00:00.000Z");
 const COMMIT_SHA = "a".repeat(40);
 const TREE_SHA = "b".repeat(40);
+const VERIFIED_CI_RUN_ID = "30723323488";
 
 function validReceipt(overrides = {}) {
   return createProductionApprovalReceipt({
@@ -17,7 +18,7 @@ function validReceipt(overrides = {}) {
     planRunId: "30723323487",
     commitSha: COMMIT_SHA,
     treeSha: TREE_SHA,
-    stagingTreeSha: TREE_SHA,
+    verifiedCiRunId: VERIFIED_CI_RUN_ID,
     operation: "production-migrations",
     parameters: { includeAllMigrations: false },
     requestedBy: "KenLeeYa",
@@ -50,7 +51,7 @@ function validate(receipt = validReceipt(), overrides = {}) {
       planRunId: "30723323487",
       commitSha: COMMIT_SHA,
       treeSha: TREE_SHA,
-      stagingTreeSha: TREE_SHA,
+      verifiedCiRunId: VERIFIED_CI_RUN_ID,
       operation: "production-migrations",
       parameters: { includeAllMigrations: false },
       repositoryOwner: "KenLeeYa",
@@ -63,11 +64,7 @@ function validate(receipt = validReceipt(), overrides = {}) {
 }
 
 describe("production approval receipts", () => {
-  it("binds DR conversion to its own protected workflow", () => {
-    const receipt = validReceipt({ operation: "dr-staging-conversion" });
-    expect(receipt.workflowPath).toBe(".github/workflows/dr-staging-conversion.yml");
-  });
-  it("creates and validates an immutable receipt for the verified Staging tree", () => {
+  it("creates and validates an immutable receipt bound to the verified main CI run", () => {
     expect(validate()).toMatchObject({
       operation: "production-migrations",
       planRunId: "30723323487",
@@ -93,37 +90,13 @@ describe("production approval receipts", () => {
     })).toMatchObject({ operation: "production-application" });
   });
 
-  it("binds a DR operator entry Apply to its dedicated domain workflow", () => {
-    const parameters = {
-      hostname: "dr.qidaigo.com",
-      projectName: "stallorder-dr",
-      protection: "CLOUDFLARE_ACCESS_PLUS_VERCEL_STANDARD",
-      retireLegacyStaging: true,
-    };
-    const receipt = validReceipt({
-      operation: "production-dr-operator-entry",
-      parameters,
-    });
-
-    expect(validate(receipt, {
-      expected: {
-        operation: "production-dr-operator-entry",
-        parameters,
-      },
-      runMetadata: validMetadata({
-        path: ".github/workflows/production-dr-operator-entry.yml",
-        event: "workflow_dispatch",
-      }),
-    })).toMatchObject({ operation: "production-dr-operator-entry" });
-  });
-
   it("binds predecessor evidence to a completed successful operation run", () => {
     const evidence = createProductionOperationEvidence({
       repository: "KenLeeYa/Stallorder-Platform",
       runId: "40723323487",
       commitSha: COMMIT_SHA,
       treeSha: TREE_SHA,
-      operation: "production-dr-schema",
+      operation: "production-migrations",
       completedBy: "KenLeeYa",
     });
     const expected = {
@@ -131,13 +104,13 @@ describe("production approval receipts", () => {
       runId: "40723323487",
       commitSha: COMMIT_SHA,
       treeSha: TREE_SHA,
-      operation: "production-dr-schema",
+      operation: "production-migrations",
       repositoryOwner: "KenLeeYa",
       verifyingActor: "KenLeeYa",
     };
     const runMetadata = validMetadata({
       id: 40723323487,
-      path: ".github/workflows/production-dr-operations.yml",
+      path: ".github/workflows/production-readiness.yml",
       event: "workflow_dispatch",
     });
 
@@ -146,7 +119,7 @@ describe("production approval receipts", () => {
       expected,
       runMetadata,
     })).toMatchObject({
-      operation: "production-dr-schema",
+      operation: "production-migrations",
       runId: "40723323487",
     });
     expect(() => validateProductionOperationEvidence({
@@ -167,9 +140,12 @@ describe("production approval receipts", () => {
     );
   });
 
-  it("rejects a plan created from a tree that differs from Staging", () => {
-    expect(() => validReceipt({ stagingTreeSha: "c".repeat(40) })).toThrow(
-      "STAGING_TREE_MISMATCH",
+  it("rejects a plan with an invalid or mismatched verified CI run", () => {
+    expect(() => validReceipt({ verifiedCiRunId: "not-a-run-id" })).toThrow(
+      "VERIFIED_CI_RUN_ID_INVALID",
+    );
+    expect(() => validate(validReceipt({ verifiedCiRunId: "999" }))).toThrow(
+      "PLAN_VERIFIED_CI_RUN_MISMATCH",
     );
   });
 

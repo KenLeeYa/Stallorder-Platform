@@ -1,3 +1,24 @@
+## 2026-12-12 — Proposed: Preview branch allowlist and docs-only Preview skip (ADR-009 D1 + D2)
+
+- Status: proposed in PR #462 (head before this ledger commit 7b2380466c4b769f9c6b2bc12f0c0d5fd37f266f); not merged; Preview validate approval and merge pending owner action.
+- Affected surfaces: .github/workflows/ephemeral-preview.yml (APP_PREVIEW allowlist codex/, ux/, docs/, ci/; new changes job with contents: read; validate needs changes with the fail-closed if), scripts/ci/app-preview-binding.mjs (PREVIEW_BRANCH_PREFIXES and allowlist regex, appPreviewEvent(event, env) unchanged signature and all other gate conditions kept), new scripts/ci/preview-docs-only.mjs (isDocsPath, classifyDocsOnly, previewSkip), docs/GITHUB_PREVIEW_ENVIRONMENT.md, docs/PRODUCTION_ENVIRONMENT_VARIABLES.md, the stallorder-product-qa skill note. Required checks verify, validate and Vercel unchanged; no paths filters; concurrency group stallorder-preview-pr389-writer and delivery fallback unchanged.
+- Verification: local lint, typecheck, Vitest (563 files passed, 2 skipped; 3,676 tests passed, 9 skipped) and production:check each passed on their first run for 7b23804; new tests in scripts/ci/preview-docs-only.test.mjs and scripts/ci/app-preview-binding.test.mjs cover the allowlist, fork, non-owner, draft, non-allowlisted prefix, agent files, .github and mixed docs+code cases. Hosted for 7b23804: changes job passed with skip_preview=false, CodeQL, JavaScript and TypeScript, Vercel passed. Note: one first-run timing failure in the untouched delivery-database-executor.capture.test.mjs during a targeted delivery test run passed on rerun; it is not one of the four pre-push checks.
+- Pending release evidence: hosted verify and Preview validate for the final head, owner Preview approval, merge, then main CI / Production Readiness / Source security scan on the merge commit; a first real docs-only owner PR showing validate skipped and a code PR showing validate running.
+
+## 2026-12-03 - Proposed dependency audit fix
+
+Pin minimatch to 11.0.10, ws to 8.23.1 and cross-spawn to 7.1.2 across the npm dependency tree. Update the minimatch version assertion in the dependency security test. The local CI audit reports zero vulnerabilities. Clean installation, lint, typecheck, unit tests, build and the status Worker dry run passed. The local Docker engine was unavailable, so E2E verification is deferred to GitHub CI.
+
+## 2026-12-02 — Proposed: retire persistent DR from CI and rehearse migrations on paired Preview
+
+Kenny approved ADR-007. Production migration Plan/Apply bind the successful PR Preview run, attempt, source and migration tree while retaining immutable approval, additive SQL review and Primary availability checks. Application release uses the qualified Primary recovery path. Remove DR-only automation and keep historical documents for incident review. See [inventory](qa/dr-retirement-inventory-20261202.md) and [ADR-007](adr/ADR-007-retire-dr-preview-branch-only-staging.md). Local lint, typecheck, Vitest (3,612 passed, 9 skipped), Production readiness guardrails (146 migrations), workflow YAML and shell syntax passed. The draft PR records the commands and limitations. Hosted rehearsal, deployment and provider deletion are outside this change.
+
+## 2026-12-02 — Production guards for local QA flags
+
+Proposed. With `VERCEL_ENV=production`, the password login API keeps rate limiting and the demo seed rejects execution before reading the database URL. Local Playwright runs using `next start` can still opt out of login rate limiting with an HTTP loopback or private IPv4 app URL and a loopback database.
+
+Local verification passed lint (nine warnings), typecheck and all 25 security and login route tests. The full Vitest run passed 3,951 tests and skipped nine opt-in database replay cases. Production readiness checked both guards. With no database URL, the seed entry point exited with code 1 at the opt-in check when the flag was off and at the Production check when it was on. Hosted verification and release are pending.
+
 ## 2026-11-14 — Proposed old-App credential handoff and Preview deployment correction
 
 Actual Preview baseline43607895322 passed cold database authentication but failed before deployment. Vercel-token normalization differed between access verification and the new producer; the mask-all loop also rendered JSON booleans and source/origin evidence unusable. Normalize only the provider token, retain its verified bytes through a masked job-local handoff, and mask an explicit credential allowlist. Database password bytes and all existing target/source guards remain exact. Add bounded failure-stage labels and regression coverage for the complete handoff, readback and evidence preservation.

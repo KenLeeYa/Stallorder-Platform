@@ -10,7 +10,6 @@ vi.mock("@actions/core", () => actionCore);
 
 const originalArgv = [...process.argv];
 const managedEnvironmentNames = [
-  "PUBLIC_ORDER_SECRET_PREFIX",
   "SUPABASE_ACCESS_TOKEN",
   "SUPABASE_PROJECT_REF",
   "PRIMARY_ABUSE_HASH_SECRET",
@@ -38,7 +37,6 @@ describe("public-order runtime secret export", () => {
     const projectRef = "abcdefghijklmnopqrst";
     const logged = [];
 
-    process.env.PUBLIC_ORDER_SECRET_PREFIX = "PRIMARY_";
     process.env.SUPABASE_ACCESS_TOKEN = "test-access-token";
     process.env.SUPABASE_PROJECT_REF = projectRef;
     process.env.PRIMARY_ABUSE_HASH_SECRET = "abuse-value";
@@ -62,9 +60,9 @@ describe("public-order runtime secret export", () => {
       ["turnstile-value"],
     ]);
     expect(actionCore.exportVariable.mock.calls).toEqual([
-      ["PRIMARY_ABUSE_HASH_SECRET", "abuse-value"],
-      ["PRIMARY_TOKEN_DERIVATION_SECRET", "token-value"],
-      ["PRIMARY_TURNSTILE_SECRET_KEY", "turnstile-value"],
+      ["ABUSE_HASH_SECRET", "abuse-value"],
+      ["TOKEN_DERIVATION_SECRET", "token-value"],
+      ["TURNSTILE_SECRET_KEY", "turnstile-value"],
     ]);
     expect(logged).toEqual(['{"event":"public_order_runtime_secrets_exported"}']);
     expect(logged.join("\n")).not.toContain(projectRef);
@@ -72,7 +70,6 @@ describe("public-order runtime secret export", () => {
   });
 
   it("fails closed when a required project secret is missing", async () => {
-    process.env.PUBLIC_ORDER_SECRET_PREFIX = "";
     process.env.SUPABASE_ACCESS_TOKEN = "test-access-token";
     process.env.SUPABASE_PROJECT_REF = "abcdefghijklmnopqrst";
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify([
@@ -88,7 +85,6 @@ describe("public-order runtime secret export", () => {
 
   it.each(["digest-instead-of-secret", "wrong-secret", "missing-secret"])("rejects %s without exporting a partial environment", async (mode) => {
     vi.resetModules();
-    process.env.PUBLIC_ORDER_SECRET_PREFIX = "";
     process.env.SUPABASE_ACCESS_TOKEN = "test-access-token";
     process.env.SUPABASE_PROJECT_REF = "abcdefghijklmnopqrst";
     process.env.PRIMARY_ABUSE_HASH_SECRET = mode === "digest-instead-of-secret"

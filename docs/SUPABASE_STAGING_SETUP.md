@@ -1,3 +1,5 @@
+> **Superseded — 2026-12-02.** Kenny 決定刪除常駐 DR，改由每個 PR 的 Supabase Preview branch 與 Vercel Preview 驗證。現行決策見 [ADR-007](adr/ADR-007-retire-dr-preview-branch-only-staging.md)。下文保留歷史內容。
+
 # Supabase Staging 設定
 
 既有專案 `StallOrder Project` 已轉作 Staging，Project ref `daeqwtpaxcebmtwxqdkj`，Organization `KuanGuard`，區域 `ap-northeast-1`。目標顯示名稱為 `stallorder-staging`。
