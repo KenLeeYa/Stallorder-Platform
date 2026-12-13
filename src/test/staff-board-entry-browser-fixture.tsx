@@ -15,7 +15,7 @@ export type Scenario = {
 declare global {
   interface Window {
     scenario: Scenario;
-    calls: { path: string; method: string; body?: Record<string, unknown> }[];
+    staffBoardCalls: { path: string; method: string; body?: Record<string, unknown> }[];
   }
 }
 
@@ -37,14 +37,14 @@ export const orders = window.scenario.table ? ["1", "2"].map(id => ({
 })) : [rawOrder];
 
 async function mount() {
-  window.calls = [];
+  window.staffBoardCalls = [];
   let open = window.scenario.cash === "open";
   let clockedIn = false;
   window.fetch = async (input, init) => {
     const path = String(input);
     const method = init?.method ?? "GET";
     const body = init?.body ? JSON.parse(String(init.body)) : undefined;
-    window.calls.push({ path, method, body });
+    window.staffBoardCalls.push({ path, method, body });
     if (path.endsWith("/cash-shifts")) {
       if (window.scenario.cash === "offline") throw new TypeError("offline fixture");
       if (window.scenario.cash === "unavailable") return Response.json({}, { status: 403 });

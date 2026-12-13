@@ -85,7 +85,7 @@ async function mount(width: number, scenario: Scenario = {}) {
   if (scenario.locale) await page.getByRole("link").waitFor();
   else {
     await page.getByTestId("staff-sticky-header").waitFor();
-    await page.waitForFunction(() => window.calls.some(call => call.path.endsWith("/cash-shifts")));
+    await page.waitForFunction(() => window.staffBoardCalls.some(call => call.path.endsWith("/cash-shifts")));
     await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
   }
 }
@@ -102,7 +102,7 @@ async function checkout() {
   await page.getByRole("button", { name: "結帳收款", exact: true }).click();
   await finish().waitFor();
 }
-const patches = () => page.evaluate(() => window.calls.filter(c => c.method === "PATCH"));
+const patches = () => page.evaluate(() => window.staffBoardCalls.filter(c => c.method === "PATCH"));
 describe.each([390, 1440])("staff entry at %i px", { timeout: 30000 }, width => {
   it.each(["STAFF", "STALL_MANAGER"] as const)("loads without a dialog or input focus for %s", async role => {
     await mount(width, { role });
@@ -150,7 +150,7 @@ describe.each([390, 1440])("staff entry at %i px", { timeout: 30000 }, width => 
     await submit.click();
     await dialog().waitFor({ state: "hidden" });
     await screenshot("after-open-shift", width);
-    expect(await page.evaluate(() => window.calls.filter(c => c.method === "POST"))).toEqual([{ path: "/api/stalls/demo/cash-shifts", method: "POST", body: { operation: "OPEN", openingAmount: 75, note: null } }]);
+    expect(await page.evaluate(() => window.staffBoardCalls.filter(c => c.method === "POST"))).toEqual([{ path: "/api/stalls/demo/cash-shifts", method: "POST", body: { operation: "OPEN", openingAmount: 75, note: null } }]);
     expect(await start().count()).toBe(0);
     await checkout();
     expect(await finish().isEnabled()).toBe(true);
@@ -207,7 +207,7 @@ describe.each([390, 1440])("staff entry at %i px", { timeout: 30000 }, width => 
     await dialog().waitFor({ state: "hidden" });
     expect(await button.count()).toBe(0);
     expect(await start().isVisible()).toBe(true);
-    expect(await page.evaluate(() => window.calls.filter(c => c.method === "POST").map(c => c.body?.eventType))).toEqual(["CLOCK_IN"]);
+    expect(await page.evaluate(() => window.staffBoardCalls.filter(c => c.method === "POST").map(c => c.body?.eventType))).toEqual(["CLOCK_IN"]);
   });
   it.each([["STALL_MANAGER", true, true], ["STAFF", true, false], ["STALL_MANAGER", false, false]] as const)("gates kitchen entry for %s with kds=%s", async (role, kds, visible) => {
     await mount(width, { role, kds, cash: "open" });
