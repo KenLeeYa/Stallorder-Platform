@@ -6,7 +6,7 @@ import { PrismaClient } from "@prisma/client";
 import { hash } from "bcryptjs";
 import {
   addFirstStaffCatalogProduct,
-  dismissStaffStartReminder,
+  expectStaffBoardReady,
 } from "./local-navigation";
 
 loadLocalEnv();
@@ -117,7 +117,7 @@ test.describe.serial("現金交班與短溢收", () => {
       await warmupResponse.dispose();
     }
     await page.goto(`/staff/${stallSlug}`);
-    await dismissStaffStartReminder(page);
+    await expectStaffBoardReady(page);
     const openComposerButton = page.getByRole("button", { name: "店員點餐" });
     await waitForReactHydration(openComposerButton);
     await openComposerButton.click();

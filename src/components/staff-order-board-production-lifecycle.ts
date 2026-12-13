@@ -15,6 +15,7 @@ import {
   type StaffOrderProductionStatus,
   type StaffOrderStatusTransitionOptions,
 } from "@/components/staff-order-board-production";
+import { StaffOrderRequestError } from "@/components/staff-order-board-checkout";
 import type { StaffOrderDto } from "@/lib/orders";
 
 const NETWORK_ERROR_MESSAGE = "網路連線中斷，請稍後再試。";
@@ -34,7 +35,7 @@ type StaffOrderProductionLifecycleBindings = {
   getOrders: () => StaffOrderDto[];
   getUndoBatch: () => StaffOrderUndoBatch | null;
   setOrders: StateSetter<StaffOrderDto[]>;
-  setMessage: (message: string) => void;
+  setMessage: (message: string, code?: string) => void;
   setUpdatingOrderId: StateSetter<string | null>;
   setUpdatingItemId: StateSetter<string | null>;
   setUpdatingItemsOrderId: StateSetter<string | null>;
@@ -106,7 +107,7 @@ export function createStaffOrderProductionLifecycle(
       if (result.message) setMessage(result.message);
       return true;
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : NETWORK_ERROR_MESSAGE);
+      setMessage(error instanceof Error ? error.message : NETWORK_ERROR_MESSAGE, error instanceof StaffOrderRequestError ? error.code : undefined);
       return false;
     } finally {
       setUpdatingOrderId(null);
@@ -237,7 +238,7 @@ export function useStaffOrderProductionLifecycle({
   stallSlug: string;
   orders: StaffOrderDto[];
   setOrders: StateSetter<StaffOrderDto[]>;
-  setMessage: (message: string) => void;
+  setMessage: (message: string, code?: string) => void;
 }) {
   const [updatingOrderId, setUpdatingOrderId] = useState<string | null>(null);
   const [updatingItemId, setUpdatingItemId] = useState<string | null>(null);

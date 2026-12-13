@@ -281,19 +281,9 @@ export async function establishLocalTestSession(
   ]);
 }
 
-export async function dismissStaffStartReminder(page: Page) {
-  const backdrop = page.getByTestId("staff-start-reminder-backdrop");
-  try {
-    await backdrop.waitFor({ state: "visible", timeout: 10_000 });
-  } catch (error) {
-    if (error instanceof errors.TimeoutError) return;
-    throw error;
-  }
-  await backdrop
-    .getByRole("button", { name: "稍後處理", exact: true })
-    .last()
-    .click();
-  await backdrop.waitFor({ state: "detached", timeout: 5_000 });
+export async function expectStaffBoardReady(page: Page) {
+  await expect(page.getByTestId("staff-sticky-header").filter({ visible: true })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: /^(上班打卡|現金開班)$/u })).toHaveCount(0);
 }
 
 export async function waitForDefaultMerchantDashboard(

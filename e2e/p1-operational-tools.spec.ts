@@ -6,7 +6,7 @@ import { PrismaClient } from "@prisma/client";
 import { hash } from "bcryptjs";
 import {
   continueQrCheckout,
-  dismissStaffStartReminder,
+  expectStaffBoardReady,
   qrProductSelectionControl,
 } from "./local-navigation";
 
@@ -378,7 +378,7 @@ test.describe("P1 營運功能", () => {
     );
 
     await page.goto(`/staff/${primaryStallSlug}`);
-    await dismissStaffStartReminder(page);
+    await expectStaffBoardReady(page);
     const orderSearch = page
       .getByRole("main")
       .getByPlaceholder("搜尋桌號、訂單編號或顧客");
@@ -549,7 +549,7 @@ test.describe("P1 營運功能", () => {
       "香酥雞排",
     );
     await page.goto(`/staff/${primaryStallSlug}`);
-    await dismissStaffStartReminder(page);
+    await expectStaffBoardReady(page);
     const cancellationMain = page.getByRole("main");
     await cancellationMain
       .getByPlaceholder("搜尋桌號、訂單編號或顧客")

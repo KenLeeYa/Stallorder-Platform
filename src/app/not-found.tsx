@@ -17,7 +17,7 @@ export default async function NotFound() {
         href="/launch"
         className="mt-6 inline-flex min-h-11 items-center justify-center rounded-md bg-teal-700 px-5 font-semibold text-white hover:bg-teal-800"
       >
-        {getAppMessage(locale, "notFound.home")}
+        {getAppMessage(locale, "notFound.homeByRole")}
       </Link>
     </main>
   );
