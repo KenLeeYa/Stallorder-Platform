@@ -5,6 +5,33 @@ import type { Browser } from "@playwright/test";
 import { hash } from "bcryptjs";
 import { assertIsolatedStorageQa } from "./qa-primary-only-storage";
 
+export async function seedPreviewPrintTimingJobs(
+  db: PrismaClient,
+  { organizationId, stallId, printerId, ruleId, marker, orderIds }: {
+    organizationId: string; stallId: string; printerId: string; ruleId: string;
+    marker: string; orderIds: readonly [string, string, string];
+  },
+) {
+  const jobIds = [randomUUID(), randomUUID(), randomUUID()] as const;
+  const now = Date.now();
+  await db.$transaction(async (tx) => {
+    // WAITING_CONFIRMATION does not auto-queue a ticket; each case owns its one initial print job.
+    await tx.order.createMany({ data: orderIds.map((id, index) => ({
+      id, organizationId, stallId, orderNo: marker + "-" + index,
+      trackingTokenHash: randomBytes(32).toString("hex"), idempotencyKey: randomUUID(), isTest: true,
+      customerName: "Synthetic timing preview", subtotal: 0, total: 0, status: "WAITING_CONFIRMATION",
+      deviceHash: randomBytes(32).toString("hex"), confirmationExpiresAt: new Date(now + 60_000),
+    })) });
+    await tx.printJob.createMany({ data: orderIds.map((orderId, index) => ({
+      id: jobIds[index], organizationId, stallId, orderId, printerId, printRuleId: ruleId,
+      queuedAt: new Date(now - (2 - index) * 30_000), copies: index === 1 ? 2 : 1,
+      payload: { kind: "KITCHEN_58MM_STARPRNT", version: "kitchen-58mm-starprnt-v1",
+        mediaType: "application/vnd.star.starprnt", content: "PREVIEW", dataBase64: "G0BA" },
+    })) });
+  });
+  return jobIds;
+}
+
 export async function verifyPreviewWebPrntClaim(db: PrismaClient, browser: Browser, origin: string,
   headers: Record<string, string>, sourceSha: string, ref: string, orderId: string,
   suite: "claim-speed" | "timing-pilot" = "claim-speed") {
@@ -23,7 +50,7 @@ export async function verifyPreviewWebPrntClaim(db: PrismaClient, browser: Brows
   const passwordHash = await hash(password, 10);
   const stallId = "22222222-2222-4222-8222-222222222222";
   const profileId = randomUUID(), printerId = randomUUID(), ruleId = randomUUID();
-  const oldOrderId = randomUUID();
+  const timingOrderIds = [randomUUID(), randomUUID(), randomUUID()] as const;
   const stall = await db.stall.findUniqueOrThrow({ where: { id: stallId, organizationId }, select: { slug: true } });
   assert.equal(await db.order.count({ where: { id: orderId, organizationId, stallId, isTest: true } }), 1);
   const settings = await db.stallOrderingSettings.findUniqueOrThrow({ where: { stallId }, select: { printModuleEnabled: true } });
@@ -70,19 +97,10 @@ export async function verifyPreviewWebPrntClaim(db: PrismaClient, browser: Brows
     }, { endpoint, body, responseMode, nonce });
     if (suite === "timing-pilot") {
       stage = "timing-pilot-fixture";
-      const job = { organizationId, stallId, printerId, printRuleId: ruleId,
-        payload: { kind: "KITCHEN_58MM_STARPRNT", version: "kitchen-58mm-starprnt-v1",
-          mediaType: "application/vnd.star.starprnt", content: "PREVIEW", dataBase64: "G0BA" } };
-      await db.order.create({ data: { id: oldOrderId, organizationId, stallId, orderNo: marker,
-        trackingTokenHash: randomBytes(32).toString("hex"), idempotencyKey: randomUUID(), isTest: true,
-        customerName: "Synthetic timing preview", subtotal: 0, total: 0, status: "CONFIRMED",
-        deviceHash: randomBytes(32).toString("hex"), confirmationExpiresAt: new Date(Date.now() + 60_000) } });
-      const [off, older, newer] = [randomUUID(), randomUUID(), randomUUID()];
-      await db.printJob.createMany({ data: [
-        { ...job, id: off, orderId, queuedAt: new Date(Date.now() - 60_000) },
-        { ...job, id: older, orderId: oldOrderId, queuedAt: new Date(Date.now() - 30_000), copies: 2 },
-        { ...job, id: newer, orderId },
-      ] });
+      const [, oldOrderId, currentOrderId] = timingOrderIds;
+      const [off, older, newer] = await seedPreviewPrintTimingJobs(db, {
+        organizationId, stallId, printerId, ruleId, marker, orderIds: timingOrderIds,
+      });
       const nonce = randomUUID();
       const tag = (id: string) => createHmac("sha256", nonce).update(id).digest("hex");
       const claim = { operation: "CLAIM_NEXT", printerId };
@@ -100,7 +118,7 @@ export async function verifyPreviewWebPrntClaim(db: PrismaClient, browser: Brows
       assert.equal(enabled.result.entityId, older);
       assert.deepEqual(enabled.result.printPayload, disabled.result.printPayload);
       assert.equal(enabled.job, [tag(oldOrderId), 2, 1, 0].join(","));
-      assert.notEqual(enabled.job?.split(",")[0], tag(orderId));
+      assert.notEqual(enabled.job?.split(",")[0], tag(currentOrderId));
       assert.equal(enabled.version, sourceSha);
       for (const metric of ["total", "auth", "feature", "txn", "txn_body", "audit"]) {
         assert.match(enabled.serverTiming ?? "", new RegExp(`(?:^|, )print_${metric};dur=\\d+(?:\\.\\d+)?(?:,|$)`));
@@ -109,7 +127,7 @@ export async function verifyPreviewWebPrntClaim(db: PrismaClient, browser: Brows
       stage = "timing-pilot-current-failure";
       const current = await command(claim, "ticket", nonce);
       assert.equal(current.result.entityId, newer);
-      assert.equal(current.job, [tag(orderId), 1, 1, 0].join(","));
+      assert.equal(current.job, [tag(currentOrderId), 1, 1, 0].join(","));
       await command({ operation: "FAIL", jobId: newer, error: "Synthetic bridge timeout" }, "ack");
       const rows = await db.printJob.findMany({ where: { id: { in: [off, older, newer] }, organizationId, stallId, printerId },
         select: { id: true, status: true, attemptCount: true, copies: true } });
@@ -163,8 +181,10 @@ export async function verifyPreviewWebPrntClaim(db: PrismaClient, browser: Brows
     try { await context.close(); } finally {
       await db.$transaction(async tx => {
         await tx.printJob.deleteMany({ where: { printerId, printRuleId: ruleId,
-          orderId: { in: [orderId, oldOrderId] }, stallId, organizationId } });
-        await tx.order.deleteMany({ where: { id: oldOrderId, organizationId, stallId, isTest: true } });
+          orderId: { in: suite === "timing-pilot" ? [...timingOrderIds] : [orderId] }, stallId, organizationId } });
+        if (suite === "timing-pilot") {
+          await tx.order.deleteMany({ where: { id: { in: [...timingOrderIds] }, organizationId, stallId, isTest: true } });
+        }
         await tx.printRule.deleteMany({ where: { id: ruleId, printerId, stallId, organizationId } });
         await tx.printer.deleteMany({ where: { id: printerId, stallId, organizationId } });
         if (!settings.printModuleEnabled) await tx.stallOrderingSettings.update({ where: { stallId }, data: { printModuleEnabled: false } });
