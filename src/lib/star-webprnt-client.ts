@@ -1,3 +1,5 @@
+import type { BridgeTiming } from "@/lib/print-timing-pilot-client";
+
 const STAR_WEBPRNT_ENDPOINT = "http://localhost:8001/StarWebPRNT/SendMessage";
 const MAX_STAR_PRNT_BYTES = 64 * 1024;
 export const STAR_WEBPRNT_SDK_LOAD_TIMEOUT_MS = 8_000;
@@ -140,16 +142,21 @@ export function starWebPrntLaunchUrl(target: string) {
   return `webprnt://starmicronics.com/open?url=${encodeURIComponent(url.toString())}`;
 }
 
-export async function printWithStarWebPrnt(dataBase64: string, timeout = 30_000) {
-  return sendStarWebPrntRequest(buildStarWebPrntRequest(dataBase64), timeout);
+export async function printWithStarWebPrnt(dataBase64: string, timeout = 30_000, timing?: BridgeTiming) {
+  return sendStarWebPrntRequest(buildStarWebPrntRequest(dataBase64), timeout, timing);
 }
 
-export async function probeStarWebPrnt(timeout = 5_000) {
-  return sendStarWebPrntRequest('<text encoding="utf-8"></text>', timeout);
+export async function probeStarWebPrnt(timeout = 5_000, timing?: BridgeTiming) {
+  return sendStarWebPrntRequest('<text encoding="utf-8"></text>', timeout, timing);
 }
 
-export async function openStarCashDrawer(timeout = 10_000) {
-  return sendStarWebPrntRequest('<peripheral channel="1" on="200" off="200"></peripheral>', timeout);
+export async function openStarCashDrawer(timeout = 10_000, timing?: BridgeTiming) {
+  return sendStarWebPrntRequest('<peripheral channel="1" on="200" off="200"></peripheral>', timeout, timing);
+}
+
+function markBridgeTiming(timing: BridgeTiming | undefined, stage: Parameters<BridgeTiming>[0]) {
+  // An observer must not change timeout settlement, quarantine, or native sends.
+  try { timing?.(stage); } catch { /* diagnostic only */ }
 }
 
 // Star's iOS bridge has one callback slot per URL and no native timeout.
@@ -157,7 +164,7 @@ export async function openStarCashDrawer(timeout = 10_000) {
 // the actual callback arrives (or the page is reloaded). No ticket is replayed.
 const bridgeStates = new WeakMap<Window, { active: Promise<StarWebPrntResponse> | null; quarantined: boolean }>();
 
-async function sendStarWebPrntRequest(request: string, timeout: number) {
+async function sendStarWebPrntRequest(request: string, timeout: number, timing?: BridgeTiming) {
   if (typeof window === "undefined"
     || detectStarWebPrntEnvironment(window.navigator.userAgent) !== "STAR_WEBPRNT") {
     throw new StarWebPrntError("NOT_STAR_BROWSER");
@@ -172,6 +179,7 @@ async function sendStarWebPrntRequest(request: string, timeout: number) {
   }
   while (bridge.active) await bridge.active.catch(() => undefined);
   if (bridge.quarantined) throw new StarWebPrntError("BRIDGE_UNRESPONSIVE");
+  markBridgeTiming(timing, "bridge_slot");
   const state = bridge;
 
   const pending = new Promise<StarWebPrntResponse>((resolve, reject) => {
@@ -185,6 +193,7 @@ async function sendStarWebPrntRequest(request: string, timeout: number) {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      markBridgeTiming(timing, "native_callback");
       operation();
     };
 
@@ -218,6 +227,7 @@ async function sendStarWebPrntRequest(request: string, timeout: number) {
         finish(() => reject(new StarWebPrntError("TIMEOUT")));
       };
       sendStarted = true;
+      markBridgeTiming(timing, "native_send");
       trader.sendMessage({ request, timeout });
     } catch (error) {
       if (sendStarted) state.quarantined = true;

@@ -26,7 +26,7 @@ describe("StaffOrderBoard checkout lifecycle characterization", () => {
 
   it("selects single or same-table completion and closes only after success", () => {
     expect(source).toContain('const completed = await updateOrder(order.id, "COMPLETED", { checkout: checkoutRequest });');
-    expect(source).toContain("if (completed && checkoutUsesCash(checkoutRequest)) notifyCashPaymentCompleted();");
+    expect(source).toContain("if (completed && checkoutUsesCash(checkoutRequest)) notifyStaffCashPayment(stall.slug, trace);");
     expect(source).toContain("const completedIds = new Set(await checkoutStaffDiningTable({");
     expect(checkoutSource).toContain("if (state.orders.length === 1)");
     expect(checkoutSource).toContain("state.orders.some((order) => order.diningTableId !== diningTableId)");

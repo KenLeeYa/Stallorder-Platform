@@ -147,8 +147,8 @@ describe("Production workflow approval contract", () => {
     expect(readiness).not.toContain("format('{\"");
   });
 
-  it("keeps main and the CI retirement review branch free of Git auto-deploy", () => {
-    expect(vercel.git.deploymentEnabled).toEqual({ main: false });
+  it("keeps main and the print timing pilot branch free of Git auto-deploy", () => {
+    expect(vercel.git.deploymentEnabled).toEqual({ main: false, "codex/print-timing-pilot": false });
   });
 
   it("requires the exact existing isolated branch and stable database before Preview migrations", () => {

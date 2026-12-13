@@ -7,6 +7,7 @@ import { requirePagePermission } from "@/lib/authorization";
 import { prisma } from "@/lib/prisma";
 import { activeOrderStatuses, serializeStaffOrder, staffOrderSelect } from "@/lib/orders";
 import { hasPermission } from "@/lib/rbac";
+import { pilotScopeUntil } from "@/server/printing/print-timing-pilot";
 import { getStaffOrderPageConfiguration } from "@/lib/staff-order-catalog";
 import { createPerformanceTiming } from "@/lib/performance-timing";
 import { createRequestId } from "@/lib/security";
@@ -104,6 +105,8 @@ async function StaffOrderContent({ stall, principal, role, roles, timing }: Staf
         capacity={capacity}
         workModeDestinations={workModeDestinations}
         appVersion={(process.env.VERCEL_GIT_COMMIT_SHA ?? "web").slice(0, 40)}
+        printTimingUntil={pilotScopeUntil(stall.slug, roles.some((candidate) =>
+          candidate !== "KITCHEN" && hasPermission(candidate, "MANAGE_PRINT_QUEUE")))}
       />
       <StaffStartReminder
         stallSlug={stall.slug}

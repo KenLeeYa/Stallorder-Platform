@@ -182,6 +182,7 @@ export type StaffOrderBoardPresentationProps = {
   capacity: StaffOrderPosSnapshot["capacity"];
   workModeDestinations: WorkModeDestination[];
   appVersion: string;
+  printTimingUntil?: number;
   filteredOrders: StaffOrderDto[];
   futureOrders: StaffOrderDto[];
   futureOrdersExpanded: boolean;
@@ -274,7 +275,8 @@ export function StaffOrderBoardPresentation(props: StaffOrderBoardPresentationPr
         actions={actions}
         t={t}
       />
-      {props.modules.print && account.role !== "KITCHEN" ? <StaffAutoPrintAgent key={stall.slug} stallSlug={stall.slug} onStatusChange={setPrinterState} /> : null}
+      {props.modules.print && account.role !== "KITCHEN" ? <StaffAutoPrintAgent key={stall.slug} stallSlug={stall.slug} onStatusChange={setPrinterState}
+        printTimingUntil={props.printTimingUntil} appVersion={props.appVersion} /> : null}
       {props.modules.kds ? <StaffOrderBatchBars
         selectedItems={selectedItems}
         canUpdateSelection={props.canUpdateSelection}

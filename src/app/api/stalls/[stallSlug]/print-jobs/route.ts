@@ -21,6 +21,8 @@ import {
   reconcileStalePrintJobs,
 } from "@/lib/print-queue";
 import { prisma } from "@/lib/prisma";
+import { hasPermission } from "@/lib/rbac";
+import { claimPilot, pilotScopeUntil } from "@/server/printing/print-timing-pilot";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { hashClientIp } from "@/lib/security";
 import { entitlementErrorResponse } from "@/server/billing/entitlement-http";
@@ -93,6 +95,8 @@ export async function GET(request: Request, context: RouteContext) {
 
 export async function POST(request: Request, context: RouteContext) {
   const { stallSlug } = await context.params;
+  const pilotStart = request.headers.has("x-print-timing-nonce") && pilotScopeUntil(stallSlug, true)
+    ? performance.now() : undefined;
   const authorization = await authorizeApiRequest(request, stallSlug, "MANAGE_PRINT_QUEUE");
   if (!authorization.ok) return authorization.response;
   if (!validateCsrf(request, authorization.principal)) {
@@ -112,6 +116,12 @@ export async function POST(request: Request, context: RouteContext) {
   }
 
   const command = parsed.data;
+  const pilot = command.operation === "CLAIM_NEXT" || (command.operation === "CLAIM" && request.headers.get("x-print-response") === "ticket")
+    ? claimPilot(request, stallSlug,
+      authorization.roles.some((role) => role !== "KITCHEN" && hasPermission(role, "MANAGE_PRINT_QUEUE")),
+      pilotStart)
+    : undefined;
+  const finishPilotResponse = (response: NextResponse) => pilot?.finish(response) ?? response;
   const ticketOnly = command.operation === "CLAIM_NEXT" || (command.operation === "CLAIM" && request.headers.get("x-print-response") === "ticket");
   const organizationId = authorization.stall.organizationId;
   const stallId = authorization.stall.id;
@@ -143,11 +153,13 @@ export async function POST(request: Request, context: RouteContext) {
       return NextResponse.json({ recorded: true }, { headers: { "x-request-id": authorization.requestId } });
     }
     if (capabilityGatedOperations.has(command.operation)) {
+      const featureStart = pilot && performance.now();
       await entitlementService.assertFeatureEnabled(organizationId, "PRINTER_INTEGRATION");
       const settings = await prisma.stallOrderingSettings.findFirst({
         where: { organizationId, stallId },
         select: { printModuleEnabled: true },
       });
+      if (featureStart !== undefined) pilot?.since("feature", featureStart);
       if (!settings?.printModuleEnabled) {
         return NextResponse.json(
           { error: "列印模組目前未啟用。", code: "PRINT_MODULE_DISABLED" },
@@ -222,7 +234,7 @@ export async function POST(request: Request, context: RouteContext) {
     const transactionOptions = serializableOperations.has(command.operation)
       ? { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }
       : undefined;
-    const entityId = await prisma.$transaction(async (transaction) => {
+    const execute = async (transaction: Transaction) => {
       if (command.operation === "REGISTER_PRINTER") {
         const credential = command.connectionType === "CLOUDPRNT"
           ? createCloudPrntCredential()
@@ -537,6 +549,7 @@ export async function POST(request: Request, context: RouteContext) {
           },
         });
         if (changed.count !== 1) throw new PrintQueueConflictError();
+        pilot?.job(job);
         if (command.operation === "CLAIM_NEXT") {
           const stored = printTicketPayloadSchema.safeParse(job.payload);
           if (stored.success) printPayload = stored.data;
@@ -600,12 +613,24 @@ export async function POST(request: Request, context: RouteContext) {
         if (changed.count !== 1) throw new PrintQueueConflictError();
       }
       return job.id;
-    }, transactionOptions);
+    };
+    const transactionStart = pilot && performance.now();
+    const entityId = pilot
+      ? await prisma.$transaction(async (transaction) => {
+        const started = performance.now();
+        try {
+          return await execute(transaction);
+        } finally {
+          pilot.since("txn_body", started);
+        }
+      }, transactionOptions).finally(() => pilot.since("txn", transactionStart!))
+      : await prisma.$transaction(execute, transactionOptions);
 
     if (entityId === null) {
-      return NextResponse.json({ entityId: null }, { headers: { "cache-control": "no-store", "x-request-id": authorization.requestId } });
+      return finishPilotResponse(NextResponse.json({ entityId: null }, { headers: { "cache-control": "no-store", "x-request-id": authorization.requestId } }));
     }
     if (!printPayload && (command.operation === "CLAIM" || command.operation === "CLAIM_NEXT")) {
+      const payloadStart = pilot && performance.now();
       const claimedJob = await prisma.printJob.findFirst({
         where: {
           id: entityId,
@@ -635,10 +660,13 @@ export async function POST(request: Request, context: RouteContext) {
           },
         });
         throw error;
+      } finally {
+        if (payloadStart !== undefined) pilot?.since("payload", payloadStart);
       }
     }
 
     if (command.operation !== "HEARTBEAT") {
+      const auditStart = pilot && performance.now();
       await recordAuditEvent({
         organizationId,
         stallId,
@@ -650,10 +678,11 @@ export async function POST(request: Request, context: RouteContext) {
         requestId: authorization.requestId,
         ipHash: hashClientIp(request),
       });
+      if (auditStart !== undefined) pilot?.since("audit", auditStart);
     }
     const acknowledgementOnly = request.headers.get("x-print-response") === "ack"
       && (command.operation === "HEARTBEAT" || command.operation === "SUCCESS" || command.operation === "FAIL");
-    return NextResponse.json(
+    return finishPilotResponse(NextResponse.json(
       {
         ...(ticketOnly || acknowledgementOnly ? {} : { state: await getPrintQueueState(stallId, organizationId) }),
         entityId,
@@ -661,10 +690,10 @@ export async function POST(request: Request, context: RouteContext) {
         ...(cloudPrntSetup ? { cloudPrntSetup } : {}),
       },
       { headers: { "cache-control": "no-store", "x-request-id": authorization.requestId } },
-    );
+    ));
   } catch (error) {
     const entitlementResponse = entitlementErrorResponse(error, authorization.requestId);
-    if (entitlementResponse) return entitlementResponse;
+    if (entitlementResponse) return finishPilotResponse(entitlementResponse);
     const duplicate = error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
     const serializationConflict = error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034";
     const notFound = error instanceof PrintQueueNotFoundError;
@@ -690,7 +719,7 @@ export async function POST(request: Request, context: RouteContext) {
       : serializationConflict
         ? "列印設定同時被其他裝置更新，請重新整理後再試。"
         : "";
-    return NextResponse.json(
+    return finishPilotResponse(NextResponse.json(
       {
         error: duplicate
           ? "印表機或列印規則名稱已存在。"
@@ -701,7 +730,7 @@ export async function POST(request: Request, context: RouteContext) {
               : "目前無法更新列印工作。",
       },
       { status: duplicate || conflict ? 409 : notFound ? 404 : 500, headers: { "x-request-id": authorization.requestId } },
-    );
+    ));
   }
 }
 

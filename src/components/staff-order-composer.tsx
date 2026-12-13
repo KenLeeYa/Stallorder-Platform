@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { PaymentOptionKind, UserRole } from "@prisma/client";
 import { ArchiveRestore, ArrowLeft, ChevronDown, List, MessageSquareText, Minus, Package, Plus, Save, Send, ShoppingCart, Trash2, Truck, Utensils, X } from "lucide-react";
 import { FulfillmentTimePicker } from "@/components/fulfillment-time-picker";
-import { notifyStaffPrintQueueChanged } from "@/components/staff-auto-print-agent";
+import { notifyStaffCashPayment, notifyStaffPrintQueueChanged } from "@/components/staff-auto-print-agent";
+import { printTimingFor } from "@/lib/print-timing-pilot-client";
 import { useOperationsLocale } from "@/components/operations-locale";
 import { StaffDiscountSelector } from "@/components/staff-discount-selector";
 import { csrfHeaders } from "@/lib/csrf-client";
@@ -691,6 +692,8 @@ export function StaffOrderComposer({
   }
 
   async function submit() {
+    const pilot = paymentTiming === "PAY_NOW" && modules.print ? printTimingFor(stall.slug) : undefined;
+    const trace = pilot?.begin(usesCash ? "CASH" : "OTHER");
     if (selectedItems.length === 0) {
       showActionPrompt(Object.values(quantities).some((quantity) => quantity > 0)
         ? t("composer.addPendingItem")
@@ -805,12 +808,13 @@ export function StaffOrderComposer({
         await createOfflineFallback(new Error("ORDER_RESPONSE_MISSING"));
         return;
       }
+      if (trace) pilot?.success(trace, [payload.order.id]);
       idempotencyKeyRef.current = createWebUuid();
       consumeActiveDraft();
       onCreated(payload.order);
-      if (paymentTiming === "PAY_NOW" && modules.print) notifyStaffPrintQueueChanged(stall.slug);
+      if (paymentTiming === "PAY_NOW" && modules.print) notifyStaffPrintQueueChanged(stall.slug, trace);
       if (paymentTiming === "PAY_NOW" && usesCash) {
-        window.dispatchEvent(new Event("stallorder:cash-payment-completed"));
+        notifyStaffCashPayment(stall.slug, trace);
       }
     } catch (error) {
       setMessage(error instanceof Error
