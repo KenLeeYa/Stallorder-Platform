@@ -92,13 +92,13 @@ export function MobileSeniorActionMenu({
         {label}
       </button>
       {open && typeof document !== "undefined" ? createPortal(
-        <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/65 p-3">
+        <div className="safe-area-frame fixed inset-0 z-50 grid grid-rows-[minmax(0,1fr)] place-items-center overflow-y-auto bg-black/65 p-3">
           <section
             ref={dialogRef}
             role="dialog"
             aria-modal="true"
             aria-label={label}
-            className="m-auto flex h-[calc(100dvh-1.5rem)] max-h-[calc(100dvh-1.5rem)] w-full max-w-xl flex-col overflow-hidden rounded-2xl bg-white text-stone-950 shadow-2xl sm:max-w-[calc(100vw-1.5rem)]"
+            className="m-auto flex h-[calc(100dvh-1.5rem)] max-h-full w-full max-w-xl flex-col overflow-hidden rounded-2xl bg-white text-stone-950 shadow-2xl sm:max-w-[calc(100vw-1.5rem)]"
           >
             <header className="flex shrink-0 items-center justify-between gap-4 border-b border-stone-200 px-5 py-4">
               <div>

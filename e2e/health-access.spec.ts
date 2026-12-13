@@ -33,7 +33,7 @@ test("平台管理者從健康網址登入後回到中文看板並重新檢查",
     page.getByRole("link", { name: "重新檢查", exact: true }).click(),
   ]);
   expect(reload.status()).toBe(200);
-  await expect(page.getByText(/最後檢查：/)).toBeVisible();
+  await expect(page.getByText(/^最後檢查 · \d{4}\/\d{2}\/\d{2} \d{2}:\d{2}（台北時間）$/)).toBeVisible();
   // Browser fetch preserves the real Secure session on the CI loopback origin.
   const health = await page.evaluate(async () => {
     const response = await fetch("/api/health", { headers: { accept: "application/json" } });

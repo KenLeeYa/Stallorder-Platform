@@ -7,6 +7,12 @@ import {
   validateProductionApprovalReceipt,
   validateProductionOperationEvidence,
 } from "./lib/production-approval.mjs";
+import {
+  createGitHubJsonFetcher,
+  gitFetchMain,
+  gitIsAncestor,
+  verifyVerifiedMainCommit,
+} from "./lib/verified-main.mjs";
 
 const [command] = process.argv.slice(2);
 
@@ -89,13 +95,14 @@ async function createReceipt() {
   const outputPath = resolve(required("PRODUCTION_APPROVAL_RECEIPT_PATH"));
   const context = workflowContext();
   requireOwnerActor(context);
-  const { treeSha, stagingTreeSha } = gitTrees();
+  const treeSha = gitTreeSha();
+  const verifiedCiRunId = await verifiedMainCiRunId(context);
   const receipt = createProductionApprovalReceipt({
     repository: context.repository,
     planRunId: context.runId,
     commitSha: context.commitSha,
     treeSha,
-    stagingTreeSha,
+    verifiedCiRunId,
     operation: required("PRODUCTION_APPROVAL_OPERATION"),
     parameters: parameters(),
     requestedBy: context.actor,
@@ -125,7 +132,8 @@ async function verifyReceipt() {
     throw new Error("PLAN_RECEIPT_FILE_INVALID");
   }
   const receipt = JSON.parse(await readFile(receiptPath, "utf8"));
-  const { treeSha, stagingTreeSha } = gitTrees();
+  const treeSha = gitTreeSha();
+  const verifiedCiRunId = await verifiedMainCiRunId(context);
   const runMetadata = await githubRun(context.repository, planRunId);
   const result = validateProductionApprovalReceipt({
     receipt,
@@ -134,7 +142,7 @@ async function verifyReceipt() {
       planRunId,
       commitSha: context.commitSha,
       treeSha,
-      stagingTreeSha,
+      verifiedCiRunId,
       operation: required("PRODUCTION_APPROVAL_OPERATION"),
       parameters: parameters(),
       repositoryOwner: context.repositoryOwner,
@@ -168,11 +176,25 @@ function requireOwnerActor(context) {
   }
 }
 
-function gitTrees() {
-  return {
-    treeSha: git("rev-parse", "HEAD^{tree}"),
-    stagingTreeSha: git("rev-parse", "origin/staging^{tree}"),
-  };
+function gitTreeSha() {
+  return git("rev-parse", "HEAD^{tree}");
+}
+
+async function verifiedMainCiRunId(context) {
+  const verified = await verifyVerifiedMainCommit({
+    repository: context.repository,
+    commitSha: context.commitSha,
+    fetchJson: createGitHubJsonFetcher({
+      apiUrl: required("GITHUB_API_URL"),
+      token: required("GITHUB_TOKEN"),
+    }),
+    isAncestorOfMain: async (sha) => {
+      gitFetchMain();
+      return gitIsAncestor(sha, "origin/main");
+    },
+    isAncestorOfCommit: async (ancestor, descendant) => gitIsAncestor(ancestor, descendant),
+  });
+  return verified.verifiedCiRunId;
 }
 
 function git(...args) {

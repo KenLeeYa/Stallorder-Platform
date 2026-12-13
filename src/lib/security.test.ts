@@ -195,8 +195,23 @@ describe("安全工具", () => {
 });
 
 describe("本機 QA 登入限制", () => {
+  it.each([
+    ["正式網站與遠端資料庫", "https://app.qidaigo.com", "db.example", undefined],
+    ["正式網站與本機資料庫", "https://app.qidaigo.com", "127.0.0.1", undefined],
+    ["Vercel Production 與本機位址", "http://127.0.0.1:3010", "127.0.0.1", "production"],
+  ] as const)("%s 即使啟用 QA 旗標也保留登入限流", (_, appUrl, databaseHost, vercelEnv) => {
+    expect(isLocalQaLoginRateLimitDisabled({
+      VERCEL_ENV: vercelEnv,
+      LOCAL_QA_DISABLE_LOGIN_RATE_LIMIT: "true",
+      NEXT_PUBLIC_APP_URL: appUrl,
+      DATABASE_URL: `postgresql://${databaseHost}/qa`,
+    })).toBe(false);
+  });
+
   it("必須明確啟用且網站與資料庫皆為本機位址", () => {
     expect(isLocalQaLoginRateLimitDisabled({
+      NODE_ENV: "production",
+      VERCEL_ENV: "preview",
       LOCAL_QA_DISABLE_LOGIN_RATE_LIMIT: "true",
       NEXT_PUBLIC_APP_URL: "http://127.0.0.1:3010",
       DATABASE_URL: "postgresql://postgres:postgres@127.0.0.1:54322/postgres",
@@ -211,12 +226,6 @@ describe("本機 QA 登入限制", () => {
     expect(isLocalQaLoginRateLimitDisabled({
       LOCAL_QA_DISABLE_LOGIN_RATE_LIMIT: "false",
       NEXT_PUBLIC_APP_URL: "http://127.0.0.1:3010",
-      DATABASE_URL: "postgresql://postgres:postgres@127.0.0.1:54322/postgres",
-    })).toBe(false);
-
-    expect(isLocalQaLoginRateLimitDisabled({
-      LOCAL_QA_DISABLE_LOGIN_RATE_LIMIT: "true",
-      NEXT_PUBLIC_APP_URL: "https://stallorder.example",
       DATABASE_URL: "postgresql://postgres:postgres@127.0.0.1:54322/postgres",
     })).toBe(false);
 
