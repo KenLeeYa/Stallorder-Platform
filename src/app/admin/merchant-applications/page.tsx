@@ -1,3 +1,4 @@
+import { adminDisplayLocale } from "@/lib/app-locale";
 import { getOperationsAuthorityLabels, getOperationsReadLabels } from "@/server/operations-labels";
 import { notFound } from 'next/navigation';
 import { QueryClient, dehydrate, HydrationBoundary } from '@tanstack/react-query';
@@ -20,6 +21,6 @@ export default async function MerchantApplicationsAdminPage({ searchParams }: { 
   const scope = createOperationsScope(principal);
   const result = applicationReadResultSchema.parse({ version: 'v1', scope, ...await listPaginatedMerchantApplications(input) });
   const client = new QueryClient(); client.setQueryData(operationsKey(scope,'merchant-applications',input),result);
-  const { locale } = await getRequestAppLocale(); const m = createAdminTranslator(locale);
+  const { locale } = await getRequestAppLocale().then(adminDisplayLocale); const m = createAdminTranslator(locale);
   return <main className="mx-auto min-h-[calc(100vh-76px)] max-w-7xl px-4 py-7 md:px-8"><header><h1 className="text-3xl font-semibold">{m('Merchant application review')}</h1><p className="mt-2 text-sm text-stone-600">{m('All applications require manual approval. Submission does not create a merchant, and QR remains paused after approval.')}</p></header><OperationsQueryProvider scope={scope} labels={getOperationsAuthorityLabels(locale)}><HydrationBoundary state={dehydrate(client)}><AdminMerchantApplicationTable initialInput={input} readLabels={getOperationsReadLabels(locale)} /></HydrationBoundary></OperationsQueryProvider></main>;
 }

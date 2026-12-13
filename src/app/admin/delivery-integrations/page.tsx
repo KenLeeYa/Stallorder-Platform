@@ -1,3 +1,4 @@
+import { adminDisplayLocale } from "@/lib/app-locale";
 import Link from "next/link";
 import { ChevronRight, ShieldCheck, Truck } from "lucide-react";
 import { AdminDeliveryJobRetry } from "@/components/admin-delivery-integration-actions";
@@ -12,7 +13,7 @@ import { requireAdminModuleVisible } from "@/server/admin/admin-module-visibilit
 export default async function AdminDeliveryIntegrationsPage() {
   await requirePlatformAdminPage("/admin/delivery-integrations");
   await requireAdminModuleVisible("delivery");
-  const [{ locale }, data] = await Promise.all([getRequestAppLocale(), deliveryPlatformRepository.listPlatformAdminData()]);
+  const [{ locale }, data] = await Promise.all([getRequestAppLocale().then(adminDisplayLocale), deliveryPlatformRepository.listPlatformAdminData()]);
   const m = createAdminTranslator(locale);
 
   return (
