@@ -1,3 +1,4 @@
+import { adminDisplayLocale } from "@/lib/app-locale";
 import type { ReactNode } from "react";
 import { AdminCatalogNavigation } from "@/components/admin-catalog-navigation";
 import { getAdminPlanCatalog } from "@/lib/admin-billing-data";
@@ -13,7 +14,7 @@ const legacyPrefixes = ["ADDITIONAL_STALL_", "ORDER_PACKAGE_"];
 const enterpriseFeatures = new Set(["API_ACCESS", "WHITE_LABEL", "SSO", "CUSTOM_DOMAIN"]);
 
 export default async function AdminAddOnsPage() {
-  const [{ locale }, { addOns }] = await Promise.all([getRequestAppLocale(), getAdminPlanCatalog()]);
+  const [{ locale }, { addOns }] = await Promise.all([getRequestAppLocale().then(adminDisplayLocale), getAdminPlanCatalog()]);
   const m = createAdminTranslator(locale);
   const isLegacy = (item: AddOn) => legacyPrefixes.some((prefix) => item.code.startsWith(prefix));
   const legacy = addOns.filter(isLegacy);

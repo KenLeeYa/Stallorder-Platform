@@ -1,6 +1,10 @@
 import type { UserRole } from "@prisma/client";
 import { hasPermission } from "@/lib/rbac";
 
+export function closedCashShiftMessage(canManage: boolean) {
+  return canManage ? "尚未開班，現金收款前請先開班。" : "尚未開班，請主管開班。";
+}
+
 export type StaffStartStep = "ATTENDANCE" | "CASH_SHIFT" | null;
 
 export function staffStartReminderPolicy(role: UserRole) {

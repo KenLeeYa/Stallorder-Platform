@@ -65,6 +65,7 @@ const catalog = { products: [product, configurable], tables: [], fulfillmentSlot
 function StaffHeader() {
   const { t } = useOperationsLocale();
   return <StaffOrderBoardToolbar stall={stall} account={{ role: "STAFF", displayName: "店員" }} modules={{}}
+    cashShift={{ data: null, opened: noAction, refresh: async () => {} }}
     orderCatalog={catalog} workModeDestinations={[]} query="" viewMode="TICKETS" t={t} actions={{}} />;
 }
 const screens = {

@@ -1,3 +1,4 @@
+import { adminDisplayLocale } from "@/lib/app-locale";
 import { AdminCatalogNavigation } from "@/components/admin-catalog-navigation";
 import { getAdminPlanCatalog } from "@/lib/admin-billing-data";
 import { getRequestAppLocale } from "@/lib/app-locale-server";
@@ -13,7 +14,7 @@ const currentPlanCodes = ["TRIAL", "PAYG", "ENTERPRISE"] as const;
 const legacyPlanCodes = new Set(["LITE", "STANDARD", "PRO"]);
 
 export default async function AdminPlansPage() {
-  const [{ locale }, { plans, versions }] = await Promise.all([getRequestAppLocale(), getAdminPlanCatalog()]);
+  const [{ locale }, { plans, versions }] = await Promise.all([getRequestAppLocale().then(adminDisplayLocale), getAdminPlanCatalog()]);
   const m = createAdminTranslator(locale);
   const latestVersionByPlan = new Map<string, CatalogVersion>();
   for (const version of versions) {

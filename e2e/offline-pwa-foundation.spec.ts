@@ -7,7 +7,7 @@ import { createClient } from "@supabase/supabase-js";
 import { offlineSyncRequestSchema } from "../src/offline/offline-order-contract";
 import {
   addFirstStaffCatalogProduct,
-  dismissStaffStartReminder,
+  expectStaffBoardReady,
   gotoLocalPath,
 } from "./local-navigation";
 
@@ -104,7 +104,7 @@ test.describe("P4 離線 PWA 基礎", () => {
         await assetWarmupResponse.dispose();
       }
       await gotoLocalPath(staffPage, `/staff/${stallSlug}`);
-      await dismissStaffStartReminder(staffPage);
+      await expectStaffBoardReady(staffPage);
       const staffBoard = staffPage.locator("main:visible").last();
       const offlineDeviceButton = staffBoard.getByTitle("離線裝置", { exact: true });
       await waitForReactHandler(offlineDeviceButton, "onClick");

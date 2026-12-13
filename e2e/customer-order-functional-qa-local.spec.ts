@@ -1,7 +1,7 @@
 import { randomInt, randomUUID } from "node:crypto";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
-import { dismissStaffStartReminder, gotoLocalPath } from "./local-navigation";
+import { expectStaffBoardReady, gotoLocalPath } from "./local-navigation";
 
 const prisma = new PrismaClient();
 const stallId = "22222222-2222-4222-8222-222222222222";
@@ -123,7 +123,7 @@ test("staff tablet time dialog and customer phone complete three rounds without 
   const staffPage = await staffContext.newPage();
   try {
     await gotoLocalPath(staffPage, "/staff/aming-chicken");
-    await dismissStaffStartReminder(staffPage);
+    await expectStaffBoardReady(staffPage);
     for (let round = 0; round < 3; round++) {
       await staffPage.getByRole("button", { name: "重新整理", exact: true }).click();
       await staffPage.getByTestId("staff-order-list-pane").getByRole("button").filter({ hasText: orderNo }).click();

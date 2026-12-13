@@ -1,3 +1,4 @@
+import { adminDisplayLocale } from "@/lib/app-locale";
 import Link from "next/link";
 import { getAdminUsage } from "@/lib/admin-billing-data";
 import { getRequestAppLocale } from "@/lib/app-locale-server";
@@ -5,7 +6,7 @@ import { formatAppDate, formatAppDateTime, formatAppNumber } from "@/lib/locale-
 import { createAdminTranslator } from "@/lib/messages/admin";
 
 export default async function AdminUsagePage() {
-  const [{ locale }, summaries] = await Promise.all([getRequestAppLocale(), getAdminUsage()]);
+  const [{ locale }, summaries] = await Promise.all([getRequestAppLocale().then(adminDisplayLocale), getAdminUsage()]);
   const m = createAdminTranslator(locale);
 
   return (
