@@ -78,7 +78,7 @@ describe("MerchantWorkspaceHeader mobile layout", () => {
     expect(utilityToolbarClass).not.toContain("shrink-0");
     const workspaceHeaderClass = html.match(/data-testid="merchant-workspace-header"[^>]*class="([^"]+)"/)?.[1] ?? "";
     expect(workspaceHeaderClass).toContain("overflow-x-clip");
-    expect(html).toContain("sticky top-0");
+    expect(html).toContain("safe-area-sticky-top");
     expect(html).toContain("overflow-x-hidden");
     expect(html).toContain("overflow-x-auto");
     expect(html).toContain("[&amp;_button]:h-11");
