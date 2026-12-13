@@ -249,7 +249,7 @@ export function MerchantWorkspaceHeader({
           </div>
         </div>
       </header>
-      <div className="sticky top-0 z-30 min-w-0 overflow-x-hidden border-b border-stone-200 bg-white/95 px-4 py-1 backdrop-blur lg:hidden">
+      <div className="safe-area-sticky-top sticky z-30 min-w-0 overflow-x-hidden border-b border-stone-200 bg-white/95 px-4 py-1 backdrop-blur lg:hidden">
         <div className="mx-auto min-w-0 max-w-full">
           <MobileSeniorActionMenu label={m("商戶功能")}>
             {renderFunctionNavigation("flex w-full", "merchant-function-navigation-mobile")}

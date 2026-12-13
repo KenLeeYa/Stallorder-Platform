@@ -44,7 +44,7 @@ beforeAll(async () => {
         "@/components/stall-catalog-settings": "export const StallCatalogSettings=()=>null;",
         "next/link": "export default function Link({ href, children, ...props }) { return <a href={href} {...props}>{children}</a> }",
         "next/navigation": 'export const usePathname=()=>"/merchant/dashboard", useRouter=()=>({}), useSearchParams=()=>new URLSearchParams();',
-        "@/components/pwa-controls": "export const PwaControls=({afterAccessibility})=>afterAccessibility ?? null;",
+        "@/components/pwa-controls": "export const PwaControls=({afterAccessibility})=>afterAccessibility ?? null; export const PwaNetworkStatus=()=>null;",
         "@/components/work-mode-switcher": "export const WorkModeSwitcher=()=>null;",
         "@/components/operations-query-provider": "export const useOperationsAuthority=()=>({scope:{}}), useOptionalOperationsAuthority=()=>null;",
         "@tanstack/react-query": 'export const queryOptions=x=>x, hashKey=JSON.stringify; export const useQuery=()=>({data:{rows:[{id:"sample",applicationNumber:"QA-001",merchantName:"今日便當",status:"PENDING_REVIEW",businessType:"NIGHT_MARKET_STALL",riskLevel:"LOW"}],pagination:{page:1,total:1,totalPages:1}}});',
