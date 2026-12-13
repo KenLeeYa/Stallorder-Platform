@@ -20,6 +20,7 @@ const seams: Record<string, string> = {
   "next/dynamic": "export default () => () => null;",
   "@/components/lazy-staff-order-board": 'export {StaffOrderBoard as LazyStaffOrderBoard} from "@/components/staff-order-board";',
   "@/lib/security": 'export const createRequestId=()=>"fixture";',
+  "@/server/printing/print-timing-pilot": "export const pilotScopeUntil=()=>undefined;",
   "@/lib/server-clock": "export const getServerNowMs=Date.now;",
   "@/lib/performance-timing": "const measure=(_,fn)=>fn(); export const createPerformanceTiming=()=>({measure,measureDb:(fn)=>fn(),finish(){}});",
   "@/lib/authorization": `import {stall,role} from "${fixture}"; export const requirePagePermission=()=>({stall,role,roles:[role],principal:{user:{displayName:"測試人員"}}});`,
@@ -31,7 +32,7 @@ const seams: Record<string, string> = {
   // Exclude unrelated device services and subscriptions from the isolated board.
   "@/components/staff-order-board-live": "export const browserStaffOrderLiveEnvironment=()=>({}); export const startStaffOrderLiveLifecycle=()=>({stop(){}});",
   "@/components/staff-order-board-offline": "export const startStaffOrderOfflineIntake=()=>()=>{}; export const loadOfflineStaffOrders=async()=>[]; export const refreshStaffOrdersAfterOfflineSync=()=>{};",
-  "@/components/staff-auto-print-agent": "export const StaffAutoPrintAgent=()=>null; export const notifyStaffPrintQueueChanged=()=>{};",
+  "@/components/staff-auto-print-agent": "export const StaffAutoPrintAgent=()=>null; export const notifyStaffPrintQueueChanged=()=>{}; export const notifyStaffCashPayment=()=>{};",
   "@/components/pwa-controls": "export const PwaControls=()=>null;",
   "@/components/logout-button": "export const LogoutButton=()=>null;",
   "@/components/staff-order-composer": "export const StaffOrderComposer=()=>null;",
