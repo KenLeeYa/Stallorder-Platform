@@ -487,3 +487,7 @@ Local Chromium verification covers zh-TW and en, three connection states, five w
 ## 2026-12-02 ??Merchant application review notes
 
 Implemented locally. Each review action owns its draft. Approval, rejection, platform withdrawal and source blocking preview the submitted text and its consequences in a keyboard-accessible dialog. The admin component's Chromium tests cover draft isolation, cancellation, focus, failed submissions and PATCH payloads. The existing review API and applicant notifications are unchanged. Release remains pending.
+
+## 2026-12-03 — 行動安全區與預設邊框（A-4、X-3）
+
+狀態為本機工作樹修正。Tailwind 基礎邊框使用既有主題色票。根 viewport 啟用 cover，平台管理、商家、店員、廚房、PWA 與消費者點餐的貼邊控制項依安全區配置。以離線 Vitest／Chromium 對照原版與修正版，核對雙主題計算樣式、Next viewport 標籤及操作項的位置。完整案例在 `src/components/viewport-safe-area.browser.test.ts`。發布證據僅涵蓋本機建置與測試，部署狀態為未發布。

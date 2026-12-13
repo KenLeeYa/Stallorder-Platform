@@ -721,9 +721,9 @@ function SupplyActionCard({ testId, title, description, icon, onClick }: { testI
 
 function SupplyActionDialog({ title, description, busy, onClose, children }: { title: string; description: string; busy: boolean; onClose: () => void; children: React.ReactNode }) {
   return (
-    <div className="fixed inset-0 z-[80] overflow-y-auto bg-black/60" data-testid="supply-action-dialog">
+    <div className="fixed inset-0 z-[80] overflow-y-auto bg-black/60 safe-area-frame" data-testid="supply-action-dialog">
       <div className="flex min-h-full items-stretch justify-center sm:items-start sm:p-4">
-        <section role="dialog" aria-modal="true" aria-labelledby="supply-action-dialog-title" className="flex min-h-dvh w-full max-w-5xl flex-col bg-stone-50 shadow-2xl sm:min-h-0 sm:max-h-[calc(100vh-2rem)] sm:rounded-2xl">
+        <section role="dialog" aria-modal="true" aria-labelledby="supply-action-dialog-title" className="flex w-full max-w-5xl flex-col bg-stone-50 shadow-2xl sm:min-h-0 sm:max-h-[calc(100vh-2rem)] sm:rounded-2xl">
           <header className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-stone-200 bg-white p-4 sm:rounded-t-2xl sm:p-5">
             <div>
               <h2 id="supply-action-dialog-title" className="text-xl font-semibold text-stone-950">{title}</h2>

@@ -215,7 +215,7 @@ export function MerchantProducts({ stall, products, sourceStalls, sharedCatalogU
         </div>
       </aside>
 
-      <div className={`${catalogDialogOpen ? "fixed inset-0 z-50 flex items-stretch bg-black/50 p-3 sm:p-6" : "hidden"} min-h-0 md:static md:z-auto md:block md:h-full md:bg-transparent md:p-0`}>
+      <div className={`${catalogDialogOpen ? "max-md:safe-area-frame fixed inset-0 z-50 flex items-stretch bg-black/50 p-3 sm:p-6" : "hidden"} min-h-0 md:static md:z-auto md:block md:h-full md:bg-transparent md:p-0`}>
         <section
           ref={catalogPaneRef}
           role={catalogDialogOpen && compactCatalog ? "dialog" : undefined}
