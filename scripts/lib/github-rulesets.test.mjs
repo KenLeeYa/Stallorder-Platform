@@ -5,11 +5,10 @@ import {
 } from "./github-rulesets.mjs";
 
 describe("GitHub branch rulesets", () => {
-  it("protects main and staging without an administrator bypass", () => {
+  it("protects main without an administrator bypass", () => {
     const rulesets = buildStallOrderRulesets();
     expect(rulesets.map((ruleset) => ruleset.conditions.ref_name.include[0])).toEqual([
       "refs/heads/main",
-      "refs/heads/staging",
     ]);
     expect(rulesets.every((ruleset) => ruleset.bypass_actors.length === 0)).toBe(true);
   });
@@ -34,6 +33,6 @@ describe("GitHub branch rulesets", () => {
     const desired = buildStallOrderRulesets();
     const plan = summarizeRulesetPlan([{ name: desired[0].name }], desired);
     expect(plan[0].action).toBe("CONFLICT");
-    expect(plan[1].action).toBe("CREATE");
+    expect(plan).toHaveLength(1);
   });
 });

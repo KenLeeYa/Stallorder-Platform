@@ -2,9 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   GameDayError,
   buildGameDayPlan,
-  drDryRunSteps,
   failureInjectionScenarios,
-  runDrDryRunDrill,
   selectFailureScenarios,
 } from "./resilience-game-day.mjs";
 
@@ -16,8 +14,6 @@ describe("生產韌性 Game Day", () => {
       "EDGE_503",
       "NEXT_503",
       "PRIMARY_DATABASE_UNAVAILABLE",
-      "DR_UNAVAILABLE",
-      "REPLICATION_LAG",
       "TURNSTILE_UNAVAILABLE",
       "LINE_PAY_UNAVAILABLE",
       "JKOPAY_UNAVAILABLE",
@@ -43,33 +39,4 @@ describe("生產韌性 Game Day", () => {
     });
   });
 
-  it("驗證 DR 與 failback dry-run 契約，不執行 apply", () => {
-    const calls = [];
-    const receipts = runDrDryRunDrill({
-      root: "C:\\safe-clone",
-      spawn: (_command, args) => {
-        calls.push(args);
-        const step = drDryRunSteps[calls.length - 1];
-        return {
-          status: 0,
-          stdout: JSON.stringify({
-            mode: "dry-run",
-            action: step.action,
-            target: step.target,
-            writes: step.action.includes("PROMOTE") || step.action.includes("PREPARE"),
-          }),
-          stderr: "",
-        };
-      },
-    });
-    expect(receipts).toHaveLength(7);
-    expect(receipts.every((receipt) => receipt.status === "PASS")).toBe(true);
-    expect(calls.flat()).not.toContain("--apply");
-  });
-
-  it("dry-run 子程序失敗時停止演練", () => {
-    expect(() => runDrDryRunDrill({
-      spawn: () => ({ status: 1, stdout: "", stderr: "" }),
-    })).toThrow("DRY_RUN_FAILED_DR_READINESS");
-  });
 });

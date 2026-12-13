@@ -31,7 +31,7 @@ const SOURCE_SCOPES = ["prisma", "supabase", "src/server/resilience", "src/lib/d
   "src/app/api/assets/offline-menus/[...objectPath]/route.ts", "src/app/api/assets/product-images/[...objectPath]/route.ts",
   "src/app/api/merchant/organizations/[organizationId]/catalog/image/route.ts", "src/app/api/merchant/stalls/[stallId]/alert-sound/route.ts",
   "src/app/api/merchant/stalls/[stallId]/cover-image/route.ts", "src/app/api/stalls/[stallSlug]/alert-sound/route.ts",
-  "next.config.ts", "vercel.json", "src/server/database/read-router.ts", "src/app/auth/callback/route.ts", "src/server/auth/oauth/login-method-availability.ts"];
+  "next.config.ts", "src/server/database/read-router.ts", "src/app/auth/callback/route.ts", "src/server/auth/oauth/login-method-availability.ts"];
 
 const CURRENT_PRIMARY = Object.freeze({
   id: "dpl_GKZt16PQSufjBc15juR6b78VoHas",
@@ -169,6 +169,10 @@ async function main() {
     try {
       execFileSync("git", ["diff", "--quiet", RECOVERY.sha, env.GITHUB_SHA, "--", ...SOURCE_SCOPES.map(path => `:(literal)${path}`), ":(exclude,literal)src/server/resilience/health-authorization.ts"], { stdio: "pipe", timeout: 15000,
         env: { PATH: env.PATH, ...(env.SystemRoot ? { SystemRoot: env.SystemRoot } : {}) } });
+      // Same runtime config as the recovery artifact; only the 03A review branch disables Git deployment.
+      const vercelEntry = execFileSync("git", ["ls-tree", env.GITHUB_SHA, "--", "vercel.json"],
+        { encoding: "utf8", timeout: 15000, env: { PATH: env.PATH, ...(env.SystemRoot ? { SystemRoot: env.SystemRoot } : {}) } });
+      if (vercelEntry.trim() !== "100644 blob f97219c991d9cee03819699b9fefbc7ecbd7e105\tvercel.json") fail("RELEASE_RECOVERY_SOURCE_INCOMPATIBLE");
       // The approved health change only forwards the diagnostic rate-limit cleanup mode.
       const healthBlob = execFileSync("git", ["rev-parse", env.GITHUB_SHA + ":src/server/resilience/health-authorization.ts"],
         { encoding: "utf8", timeout: 15000, env: { PATH: env.PATH, ...(env.SystemRoot ? { SystemRoot: env.SystemRoot } : {}) } });

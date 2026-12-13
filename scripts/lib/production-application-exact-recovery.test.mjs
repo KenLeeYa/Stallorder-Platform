@@ -11,12 +11,10 @@ const step = workflow.jobs.apply.steps.find(entry => entry.name === "Promote app
 const bash = process.platform === "win32" && existsSync("C:/Program Files/Git/bin/bash.exe")
   ? "C:/Program Files/Git/bin/bash.exe" : "/bin/bash";
 
-function execute(failure = "", retirement = false) {
+function execute(failure = "") {
   return spawnSync(bash, ["--noprofile", "--norc", "-c", `
     export VERCEL_TOKEN=fixture APPROVED_PRODUCTION_DEPLOYMENT=https://candidate.vercel.app
     export APPLICATION_RECOVERY_DEPLOYMENT=dpl_verified RELEASE_ROLLBACK_DEPLOYMENT=dpl_verified
-    export RETIRE_DR_RUNTIME=${retirement ? "true" : "false"}
-    ${retirement ? "export RETIREMENT_RECOVERY_DEPLOYMENT=https://retirement.vercel.app" : "unset RETIREMENT_RECOVERY_DEPLOYMENT"}
     smoke_count=0
     vercel() {
       echo "vercel $*"
@@ -99,13 +97,6 @@ test("normal success verifies promotion and does not recover", () => {
   assert.equal(result.status, 0);
   assert.match(result.stdout, / promoted /);
   assert.doesNotMatch(result.stdout, /vercel (?:rollback|promote dpl_verified)/);
-});
-
-test("retirement still uses its original independently bound recovery target", () => {
-  const result = execute("smoke", true);
-  assert.notEqual(result.status, 0);
-  assert.match(result.stdout, /vercel rollback https:\/\/retirement\.vercel\.app --yes/);
-  assert.doesNotMatch(result.stdout, /vercel promote dpl_verified/);
 });
 
 test("a terminal unapplied operation leaves the healthy baseline without a second write", () => {

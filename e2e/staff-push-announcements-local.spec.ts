@@ -185,7 +185,7 @@ test("商家公告編輯預覽及手機平板視窗不超出畫面", async () =>
   const saved = await savedResponse;
   expect(saved.status()).toBe(200);
   revision = (await saved.json()).announcement.revision;
-  await expect(page.getByRole("status")).toContainText("公告已儲存");
+  await expect(page.getByTestId("menu-announcement-manager").getByRole("status")).toContainText("公告已儲存");
   await page.screenshot({ path: process.env.LOCAL_QA_EVIDENCE + "/merchant-announcement.png" });
   expect(pageErrors).toEqual([]);
 });

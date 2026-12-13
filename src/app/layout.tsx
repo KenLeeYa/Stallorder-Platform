@@ -1,6 +1,6 @@
 import { headers } from "next/headers";
 import { adminDisplayLocale } from "@/lib/app-locale";
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import Script from "next/script";
 import { RouteLocaleProvider } from "@/components/route-locale-provider";
@@ -23,6 +23,12 @@ const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
 });
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+};
 
 async function layoutLanguages() {
   const [request, headerStore] = await Promise.all([getRequestAppLocale(), headers()]);
