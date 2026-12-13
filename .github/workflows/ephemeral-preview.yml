@@ -56,6 +56,7 @@ jobs:
         working-directory: control
     env:
       APP_PREVIEW: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.base_ref == 'main' && (startsWith(github.head_ref, 'codex/') || startsWith(github.head_ref, 'ux/') || startsWith(github.head_ref, 'docs/') || startsWith(github.head_ref, 'ci/')) && github.event.pull_request.user.login == github.repository_owner && github.event.pull_request.draft == false }}
+      QA_PRINT_TIMING_PILOT: ${{ github.event_name == 'pull_request' && github.event.pull_request.number == 463 && github.head_ref == 'codex/print-timing-pilot' && github.event.pull_request.draft == false }}
       DO_NOT_TRACK: "1"
       SUPABASE_PARENT_PROJECT_REF: ${{ vars.SUPABASE_PARENT_PROJECT_REF }}
       PREVIEW_BRANCH_NAME: pr-389-oauth-delivery
@@ -522,6 +523,16 @@ jobs:
             proxy_origin_args=(--env "PUBLIC_ORDER_FUNCTION_ORIGIN=http://127.0.0.1:3000")
           fi
 
+          print_timing_args=()
+          if [ "$APP_PREVIEW" = true ] && [ "$QA_PRINT_TIMING_PILOT" = true ]; then
+            deadline="$(date -u -d '+90 minutes' +%Y-%m-%dT%H:%M:%SZ)"
+            print_timing_args=(
+              --env "PRINT_TIMING_PILOT=true"
+              --env "PRINT_TIMING_PILOT_STALL=aming-chicken"
+              --env "PRINT_TIMING_PILOT_UNTIL=$deadline"
+            )
+          fi
+
           line_env_args=()
           if [ "${{ steps.line-preview.outputs.enabled }}" = "true" ]; then
             line_env_args=(
@@ -596,7 +607,7 @@ jobs:
               --env "PRODUCTION_ENVIRONMENT_APPROVED=false" \
               --env "REPORT_DELIVERY_MODE=simulate" \
               --env "CATALOG_TRANSLATION_ENABLED=false" \
-              "${proxy_origin_args[@]}" "${line_env_args[@]}"
+              "${proxy_origin_args[@]}" "${line_env_args[@]}" "${print_timing_args[@]}"
           )"
           deployment_id="$(jq -r '.deployment.id // .id // empty' <<<"$deployment")"
           deployment_url="$(jq -r '.deployment.url // .url // empty' <<<"$deployment")"
@@ -644,6 +655,14 @@ jobs:
           build_env_names="$(
             jq -r '.build.env[] | split("=")[0]' <<<"$deployment_details"
           )"
+          if [ "$APP_PREVIEW" = true ] && [ "$QA_PRINT_TIMING_PILOT" = true ]; then
+            for name in PRINT_TIMING_PILOT PRINT_TIMING_PILOT_STALL PRINT_TIMING_PILOT_UNTIL; do
+              grep -Fxq "$name" <<<"$runtime_env_names" || {
+                echo "::error::The bound synthetic print timing Preview is missing its runtime-only flag."
+                exit 1
+              }
+            done
+          fi
           configured_translation_envs=0
           for name in \
             AI_TRANSLATION_PROVIDER \
@@ -754,6 +773,12 @@ jobs:
           VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
         run: node ../control/node_modules/tsx/dist/cli.mjs ../control/scripts/qa-preview-public-order.ts
 
+      - name: Run the bound print pilot browser bridge and CSV regressions
+        working-directory: product
+        if: env.APP_PREVIEW == 'true' && env.QA_PRINT_TIMING_PILOT == 'true'
+        timeout-minutes: 3
+        run: npx playwright test --config playwright.webprnt.config.ts --project chromium
+
       - name: Preserve public-order browser QA summaries in the run log
         if: always() && steps.vercel-auth.outputs.enabled == 'true'
         working-directory: product
@@ -761,7 +786,7 @@ jobs:
           node --input-type=module <<'NODE'
           import {existsSync,readFileSync} from 'node:fs';
           import {createHash} from 'node:crypto';
-          for(const path of ['artifacts/preview-public-order.json','artifacts/preview-database-principal.json']) {
+          for(const path of ['artifacts/preview-public-order.json','artifacts/preview-database-principal.json','artifacts/preview-print-timing.json']) {
             if(!existsSync(path))continue;
             const bytes=readFileSync(path);
             if(bytes.length>2*1024*1024)throw new Error('PREVIEW_QA_REPORT_TOO_LARGE');

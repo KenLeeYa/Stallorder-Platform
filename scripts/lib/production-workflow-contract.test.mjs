@@ -147,8 +147,16 @@ describe("Production workflow approval contract", () => {
     expect(readiness).not.toContain("format('{\"");
   });
 
-  it("keeps main and the CI retirement review branch free of Git auto-deploy", () => {
+  it("keeps main free of Git auto-deploy so production stays approval-gated", () => {
     expect(vercel.git.deploymentEnabled).toEqual({ main: false });
+  });
+
+  it("enables print timings only on the approved synthetic Preview target for PR 463", () => {
+    expect(ephemeralPreview).toContain("github.event.pull_request.number == 463 && github.head_ref == 'codex/print-timing-pilot' && github.event.pull_request.draft == false");
+    expect(ephemeralPreview).toContain('if [ "$APP_PREVIEW" = true ] && [ "$QA_PRINT_TIMING_PILOT" = true ]; then');
+    expect(ephemeralPreview).toContain('--env "PRINT_TIMING_PILOT_STALL=aming-chicken"');
+    expect(ephemeralPreview).not.toContain('--build-env "PRINT_TIMING_PILOT');
+    expect(ephemeralPreview).toContain("env.APP_PREVIEW == 'true' && env.QA_PRINT_TIMING_PILOT == 'true'");
   });
 
   it("requires the exact existing isolated branch and stable database before Preview migrations", () => {

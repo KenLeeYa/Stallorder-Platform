@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { UserRole } from "@prisma/client";
-import { notifyStaffPrintQueueChanged } from "@/components/staff-auto-print-agent";
+import { notifyStaffCashPayment, notifyStaffPrintQueueChanged } from "@/components/staff-auto-print-agent";
+import { printTimingFor } from "@/lib/print-timing-pilot-client";
 import { useOperationsLocale } from "@/components/operations-locale";
 import { useStaffCashShift } from "@/components/staff-start-reminder";
 import { StaffOrderRequestError, type StaffOrderCheckoutRequest } from "@/components/staff-order-board-checkout";
@@ -121,6 +122,7 @@ export type StaffOrderBoardControllerInput = {
   capacity: StaffOrderPosSnapshot["capacity"];
   workModeDestinations: WorkModeDestination[];
   appVersion: string;
+  printTimingUntil?: number;
 };
 
 export function useStaffOrderBoardController({
@@ -135,6 +137,7 @@ export function useStaffOrderBoardController({
   capacity: initialCapacity,
   workModeDestinations,
   appVersion,
+  printTimingUntil,
 }: StaffOrderBoardControllerInput): StaffOrderBoardPresentationProps {
   const { locale, t } = useOperationsLocale();
   const knownOrderIdsRef = useRef(new Set(initialOrders.map((order) => order.id)));
@@ -611,9 +614,12 @@ export function useStaffOrderBoardController({
     order: OrderWithItems,
     checkoutRequest: StaffOrderCheckoutRequest,
   ) {
+    const pilot = modules.print && order.source === "STAFF_POS" ? printTimingFor(stall.slug) : undefined;
+    const trace = pilot?.begin(checkoutUsesCash(checkoutRequest) ? "CASH" : "OTHER");
     const completed = await updateOrder(order.id, "COMPLETED", { checkout: checkoutRequest });
-    if (completed && checkoutUsesCash(checkoutRequest)) notifyCashPaymentCompleted();
-    if (completed && modules.print && order.source !== "OFFLINE_POS") notifyStaffPrintQueueChanged(stall.slug);
+    if (completed && trace) pilot?.success(trace, [order.id]);
+    if (completed && checkoutUsesCash(checkoutRequest)) notifyStaffCashPayment(stall.slug, trace);
+    if (completed && modules.print && order.source !== "OFFLINE_POS") notifyStaffPrintQueueChanged(stall.slug, trace);
     return completed;
   }
 
@@ -626,6 +632,9 @@ export function useStaffOrderBoardController({
     checkoutOrders: OrderWithItems[];
     checkout: StaffOrderCheckoutRequest;
   }) {
+    const pilot = modules.print && checkoutOrders.every((order) => order.source === "STAFF_POS")
+      ? printTimingFor(stall.slug) : undefined;
+    const trace = pilot?.begin(checkoutUsesCash(checkoutRequest) ? "CASH" : "OTHER");
     setUpdatingOrderId(checkoutOrders[0].id);
     setMessage("");
     try {
@@ -637,8 +646,9 @@ export function useStaffOrderBoardController({
       }));
       setOrders((current) => current.filter((order) => !completedIds.has(order.id)));
       setMessage(t("staff.message.mergeDone", { count: completedIds.size }));
-      if (completedIds.size > 0 && modules.print) notifyStaffPrintQueueChanged(stall.slug);
-      if (completedIds.size > 0 && checkoutUsesCash(checkoutRequest)) notifyCashPaymentCompleted();
+      if (completedIds.size > 0 && trace) pilot?.success(trace, [...completedIds]);
+      if (completedIds.size > 0 && modules.print) notifyStaffPrintQueueChanged(stall.slug, trace);
+      if (completedIds.size > 0 && checkoutUsesCash(checkoutRequest)) notifyStaffCashPayment(stall.slug, trace);
       return true;
     } catch (error) {
       setMessage(error instanceof Error ? error.message : t("staff.error.network"), error instanceof StaffOrderRequestError ? error.code : undefined);
@@ -653,10 +663,6 @@ export function useStaffOrderBoardController({
     return paymentOptions.some((option) => (
       option.id === checkoutRequest.paymentOptionId && option.kind === "CASH"
     ));
-  }
-
-  function notifyCashPaymentCompleted() {
-    window.dispatchEvent(new Event("stallorder:cash-payment-completed"));
   }
 
   async function completePaidOrders(paidOrders: OrderWithItems[]) {
@@ -909,6 +915,7 @@ export function useStaffOrderBoardController({
     capacity,
     workModeDestinations,
     appVersion,
+    printTimingUntil,
     filteredOrders: operationalOrders,
     futureOrders,
     futureOrdersExpanded,

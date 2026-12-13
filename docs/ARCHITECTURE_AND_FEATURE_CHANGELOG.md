@@ -1,3 +1,10 @@
+## 2026-12-13 - Candidate: opt-in Star WebPRNT print timing pilot
+
+- Default-off, exact-stall and role-scoped timed window plus local device opt-in. Measures POS checkout, the Star bridge and existing print claim/ACK path; an on-device CSV links random checkout and print-attempt references, without adding a database migration, growing the audit log, or changing retry/print decisions.
+- Affected: staff POS and print agent, Star native bridge and print-jobs route. See [pilot runbook](PRINT_TIMING_PILOT.md) for privacy and timing definitions.
+- Verification: route and browser fixtures assert no diagnostics when disabled, unchanged operation results, oldest-ticket mismatch, configured copies, page wake, and native timeout with no automatic replay. No production or merchant activation in this PR. A provider-hosted Preview requires a separate cost/approval check.
+
+
 ## 2026-12-12 — Proposed: Preview branch allowlist and docs-only Preview skip (ADR-009 D1 + D2)
 
 - Status: proposed in PR #462 (head before this ledger commit 7b2380466c4b769f9c6b2bc12f0c0d5fd37f266f); not merged; Preview validate approval and merge pending owner action.

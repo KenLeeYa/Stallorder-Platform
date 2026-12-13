@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createHmac } from "node:crypto";
 
 const organizationId = "11111111-1111-4111-8111-111111111111";
 const stallId = "22222222-2222-4222-8222-222222222222";
@@ -475,6 +476,50 @@ describe("print queue capability enforcement", () => {
     expect(await response.json()).toEqual({ entityId: jobId, printPayload: payload });
     expect(mocks.claimedPrintJobFindFirst).not.toHaveBeenCalled();
     expect(mocks.getState).not.toHaveBeenCalled();
+  });
+
+  describe("opt-in claim timing", () => {
+    const nonce = "2de857ff-363b-4a0d-9578-d11e1479ff02";
+    beforeEach(() => {
+      vi.stubEnv("PRINT_TIMING_PILOT", "true");
+      vi.stubEnv("PRINT_TIMING_PILOT_STALL", "demo");
+      vi.stubEnv("PRINT_TIMING_PILOT_UNTIL", new Date(Date.now() + 60_000).toISOString());
+      vi.stubEnv("VERCEL_GIT_COMMIT_SHA", "1234567");
+      mocks.printJobFindFirst.mockResolvedValue({
+        id: jobId, orderId, status: "PENDING", maxAttempts: 3, attemptCount: 0, printerId, copies: 2, reprintOfId: null,
+      });
+    });
+    afterEach(() => vi.unstubAllEnvs());
+
+    it("preserves the response and query count; timings are opt-in, opaque and tenant scoped", async () => {
+      const command = { operation: "CLAIM_NEXT", printerId };
+      const metrics = { "x-print-timing-nonce": nonce };
+      const noOptIn = await postCommand(command);
+      const enabled = await postCommand(command, metrics);
+      expect(noOptIn.headers.has("x-print-timing-job")).toBe(false);
+      expect(noOptIn.headers.has("server-timing")).toBe(false);
+      expect(await enabled.json()).toEqual(await noOptIn.json());
+      expect(enabled.headers.get("x-print-timing-job")).toBe(
+        createHmac("sha256", nonce).update(orderId).digest("hex") + ",2,1,0",
+      );
+      expect(enabled.headers.get("x-print-timing-version")).toBe("1234567");
+      expect(enabled.headers.get("server-timing")).toMatch(/print_txn_body;dur=/);
+      expect(enabled.headers.get("server-timing")).toMatch(/print_txn;dur=/);
+      expect(mocks.transaction).toHaveBeenCalledTimes(2);
+      expect(mocks.claimedPrintJobFindFirst).toHaveBeenCalledTimes(2);
+      vi.stubEnv("PRINT_TIMING_PILOT_STALL", "wrong-stall");
+      const denied = await postCommand(command, metrics);
+      expect(denied.status).toBe(200);
+      expect(denied.headers.has("server-timing")).toBe(false);
+    });
+
+    it("does not return diagnostics when CSRF denies the request", async () => {
+      mocks.validateCsrf.mockReturnValue(false);
+      const result = await postCommand({ operation: "CLAIM_NEXT", printerId }, { "x-print-timing-nonce": nonce });
+      expect(result.status).toBe(403);
+      expect(result.headers.has("server-timing")).toBe(false);
+      expect(mocks.transaction).not.toHaveBeenCalled();
+    });
   });
 
   it("returns an empty automatic claim without sending or recording a job", async () => {
