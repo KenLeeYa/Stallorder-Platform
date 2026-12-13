@@ -11,6 +11,7 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => ({ get: () => "organization-1" }),
 }));
 vi.mock("@/components/pwa-controls", () => ({
+  PwaNetworkStatus: () => <span role="status" />,
   PwaControls: ({ afterAccessibility }: { afterAccessibility?: ReactNode }) => (
     <div data-testid="mock-pwa-controls">
       <span data-testid="mock-senior-mode" />
@@ -64,6 +65,7 @@ describe("MerchantWorkspaceHeader mobile layout", () => {
       </MessageTestProvider>,
     );
 
+    expect(html).toContain('title="店主"');
     expect(html).not.toContain('id="merchant-mobile-options"');
     expect(html).toContain('data-testid="merchant-utility-toolbar"');
     expect(html).toContain('data-testid="merchant-function-navigation-mobile"');

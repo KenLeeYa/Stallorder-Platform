@@ -15,13 +15,13 @@
 
 ## 角色
 
-- 事故指揮：決定等級、止血、DR 與恢復。
+- 事故指揮：決定等級、止血、Primary 備份與恢復。
 - 應用負責人：Vercel、Edge、QR、Staff、KDS 與 feature flag。
-- 資料負責人：Primary／DR、replication、backup、RLS 與 reconciliation。
+- 資料負責人：Primary 資料庫、backup、RLS 與 reconciliation。
 - 營運負責人：攤位通知、櫃台流程、離線裝置、現金與列印。
 - 溝通負責人：內外部狀態更新；不揭露 topology、credential 或顧客資料。
 
-同一人可兼任多角，但 DR promotion／failback 的 requester 與 approver 不可由
+同一人可兼任多角，但正式資料庫復原的 requester 與 approver 不可由
 同一個 Profile 代替。
 
 ## 前 15 分鐘
@@ -41,7 +41,7 @@
 | Supabase Edge 5xx | 確認 Circuit B；不要移除 Turnstile／rate limit |
 | Vercel Circuit B 5xx | 關閉 `DUAL_ORDER_INTAKE_ENABLED`，維持 Circuit A |
 | Realtime／SSE 失效 | 確認 5 秒 polling 與資料庫權威查詢 |
-| Primary 無法安全寫入 | fence／QR 降級；評估 DR，不自動提升 |
+| Primary 無法安全寫入 | fence／QR 降級；確認 Primary 備份與可回復點，依核准程序復原 |
 | Turnstile 不可用 | 公開送單 fail closed，改櫃台點餐 |
 | 單一付款供應商失效 | 只提供其他 `AVAILABLE` 供應商與現金／人工 |
 | 兩個線上付款皆失效 | 保留訂單建立，使用現金／人工並後續對帳 |

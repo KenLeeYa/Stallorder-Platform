@@ -1,4 +1,4 @@
-const PROTECTED_BRANCHES = ["main", "staging"];
+const PROTECTED_BRANCHES = ["main"];
 const REQUIRED_CHECKS = ["verify", "validate", "Vercel"];
 
 export function buildStallOrderRulesets() {
