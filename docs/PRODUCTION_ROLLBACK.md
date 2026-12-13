@@ -85,7 +85,7 @@ Primary fence。依 [PRODUCTION_FAILBACK_RUNBOOK.md](PRODUCTION_FAILBACK_RUNBOOK
 
 ## 2026-11-23 應用程式發布回復證據
 
-應用程式 Plan 使用目前 Primary 的固定 redeploy 部署作為回復候選。透過 GitHub API 驗證原受保護發布執行，並對儲存庫保留的原封存位元組比對 SHA-256。再讀回 Vercel 的部署來源、正式路由設定中繼資料及 Primary 執行狀態。資料庫、Edge 與路由合約仍比較固定來源，僅允許已驗收的健康診斷 rate-limit 清理變更。回復候選或設定發生變動時，驗證須重新建立證據。ADR-007 另固定 `vercel.json` 的 Git blob 及檔案模式；與已驗證版本的唯一差異為停用 03A 審查分支的 Git 自動部署，所有正式路由及 Cron 維持一致。
+應用程式 Plan 使用目前 Primary 的固定 redeploy 部署作為回復候選。透過 GitHub API 驗證原受保護發布執行，並對儲存庫保留的原封存位元組比對 SHA-256。再讀回 Vercel 的部署來源、正式路由設定中繼資料及 Primary 執行狀態。資料庫、Edge 與路由合約仍比較固定來源，僅允許已驗收的 `src/server/resilience/health-authorization.ts` 健康診斷 rate-limit 清理變更，以及 `prisma/seed.ts` 的 Vercel Production 示範資料種子執行防護。回復候選或設定發生變動時，驗證須重新建立證據。ADR-007 另固定 `vercel.json` 的 Git blob 及檔案模式，與回復產物逐位元組相同，且僅停用 `main` 的 Git 自動部署。
 
 ## 2026-11-23 Production promotion readback
 

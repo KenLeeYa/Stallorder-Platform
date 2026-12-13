@@ -1,3 +1,9 @@
+## 2026-12-14 - Candidate: correct Production application recovery source pins
+
+- Affected surfaces: the application recovery Plan source gate and rollback runbook. Pin `vercel.json` to the qualified artifact and allow only the pinned health-authorization cleanup and Vercel Production demo-seed guard within the protected source paths.
+- Verification: the local Git source comparison passed with both pinned exceptions. All 72 recovery Plan tests and 22 production workflow contract tests passed, including rejection of seed blob drift.
+- Release evidence: run 49132745850 failed on the prior source gate. The candidate has local evidence only. Production Plan, Apply and deployment were not run.
+
 ## 2026-12-13 - Candidate: opt-in Star WebPRNT print timing pilot
 
 - Default-off, exact-stall and role-scoped timed window plus local device opt-in. Measures POS checkout, the Star bridge and existing print claim/ACK path; an on-device CSV links random checkout and print-attempt references, without adding a database migration, growing the audit log, or changing retry/print decisions.

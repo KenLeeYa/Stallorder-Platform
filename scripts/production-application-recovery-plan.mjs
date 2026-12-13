@@ -167,16 +167,20 @@ async function main() {
     verifyRecoveryProvenance({ run, bytes: Buffer.from(originReceiptBase64, "base64") });
     // The app-only recovery must have exactly the same database/schema/Edge/resilience contracts.
     try {
-      execFileSync("git", ["diff", "--quiet", RECOVERY.sha, env.GITHUB_SHA, "--", ...SOURCE_SCOPES.map(path => `:(literal)${path}`), ":(exclude,literal)src/server/resilience/health-authorization.ts"], { stdio: "pipe", timeout: 15000,
+      execFileSync("git", ["diff", "--quiet", RECOVERY.sha, env.GITHUB_SHA, "--", ...SOURCE_SCOPES.map(path => `:(literal)${path}`), ":(exclude,literal)src/server/resilience/health-authorization.ts", ":(exclude,literal)prisma/seed.ts"], { stdio: "pipe", timeout: 15000,
         env: { PATH: env.PATH, ...(env.SystemRoot ? { SystemRoot: env.SystemRoot } : {}) } });
-      // Same runtime config as the recovery artifact; only the 03A review branch disables Git deployment.
+      // Byte-identical to the recovery artifact, with Git deployment disabled only for main.
       const vercelEntry = execFileSync("git", ["ls-tree", env.GITHUB_SHA, "--", "vercel.json"],
         { encoding: "utf8", timeout: 15000, env: { PATH: env.PATH, ...(env.SystemRoot ? { SystemRoot: env.SystemRoot } : {}) } });
-      if (vercelEntry.trim() !== "100644 blob f97219c991d9cee03819699b9fefbc7ecbd7e105\tvercel.json") fail("RELEASE_RECOVERY_SOURCE_INCOMPATIBLE");
+      if (vercelEntry.trim() !== "100644 blob 2b71cb646415daaf0d8f3962c0e7cefd1723936d\tvercel.json") fail("RELEASE_RECOVERY_SOURCE_INCOMPATIBLE");
       // The approved health change only forwards the diagnostic rate-limit cleanup mode.
       const healthBlob = execFileSync("git", ["rev-parse", env.GITHUB_SHA + ":src/server/resilience/health-authorization.ts"],
         { encoding: "utf8", timeout: 15000, env: { PATH: env.PATH, ...(env.SystemRoot ? { SystemRoot: env.SystemRoot } : {}) } });
       if (healthBlob.trim() !== "b510fb96578db6d79919decd38d8714008a0adc8") fail("RELEASE_RECOVERY_SOURCE_INCOMPATIBLE");
+      // The only seed change since the recovery artifact is the Vercel Production demo-seed guard.
+      const seedBlob = execFileSync("git", ["rev-parse", env.GITHUB_SHA + ":prisma/seed.ts"],
+        { encoding: "utf8", timeout: 15000, env: { PATH: env.PATH, ...(env.SystemRoot ? { SystemRoot: env.SystemRoot } : {}) } });
+      if (seedBlob.trim() !== "3b994a2ce25e7c2ca8fba05f968e912a4209cb3a") fail("RELEASE_RECOVERY_SOURCE_INCOMPATIBLE");
     } catch { fail("RELEASE_RECOVERY_SOURCE_INCOMPATIBLE"); }
     const api = p => read(`https://api.vercel.com${p}`, vercelToken);
     const config = await readConfiguration(api);
