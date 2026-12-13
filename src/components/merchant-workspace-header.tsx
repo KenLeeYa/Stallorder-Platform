@@ -21,7 +21,7 @@ import {
 import { LogoutButton } from "@/components/logout-button";
 import { MerchantGuideDialog } from "@/components/merchant-guide-dialog";
 import { MobileSeniorActionMenu } from "@/components/mobile-senior-action-menu";
-import { PwaControls } from "@/components/pwa-controls";
+import { PwaControls, PwaNetworkStatus } from "@/components/pwa-controls";
 import { WorkModeSwitcher } from "@/components/work-mode-switcher";
 import { WorkspaceSwitcher } from "@/components/workspace-switcher";
 import { hasPermission } from "@/lib/rbac";
@@ -190,7 +190,7 @@ export function MerchantWorkspaceHeader({
 
   return (
     <>
-      <header data-testid="merchant-workspace-header" className="z-30 overflow-x-clip border-b border-stone-200 bg-white/95 backdrop-blur md:sticky md:top-0">
+      <header data-testid="merchant-workspace-header" className="relative z-40 overflow-x-clip border-b border-stone-200 bg-white/95 backdrop-blur md:sticky md:top-0">
         <div className="mx-auto flex max-w-7xl items-center gap-1 px-2 py-2 sm:gap-2 sm:px-4 md:px-8 md:py-3">
           <Link
             href={workspace ? `/merchant/dashboard?organizationId=${workspace.id}` : "/merchant/dashboard"}
@@ -201,45 +201,50 @@ export function MerchantWorkspaceHeader({
             <span className="hidden truncate min-[420px]:inline">{m("攤點通")}</span>
           </Link>
 
-          {renderFunctionNavigation("hidden min-w-0 flex-1 justify-end lg:flex", "merchant-function-navigation-desktop")}
+          {renderFunctionNavigation("hidden min-w-0 flex-1 justify-end-safe lg:flex", "merchant-function-navigation-desktop")}
 
-          <div data-testid="merchant-utility-toolbar" data-persist-horizontal-scroll="merchant-utility-toolbar" className="ml-auto flex min-w-0 flex-1 items-center gap-1 overflow-x-auto lg:flex-none [&_button]:h-11 [&_button]:w-11 [&_label]:h-11 [&_label]:min-h-11 [&_label]:w-11 [&_span[title]]:h-11 [&_span[title]]:w-11 [&_span[title]]:justify-center [&_span[title]]:px-0 [&_svg]:h-5 [&_svg]:w-5">
-            {workspace ? (
-              <WorkModeSwitcher
-                destinations={workModeDestinations}
-                currentMode="MERCHANT"
-                organizationId={workspace.id}
-              />
-            ) : null}
-            {organizationDestinations.length > 1 ? (
-              <WorkspaceSwitcher
-                kind="ORGANIZATION"
-                destinations={organizationDestinations}
-                currentValue={workspace?.id ?? ""}
-                label={m("選擇商家")}
-              />
-            ) : null}
-            {singleActiveStall ? (
-              <Link
-                data-testid="merchant-single-stall-link"
-                href={`/merchant/${encodeURIComponent(singleActiveStall.slug)}`}
-                aria-label={`${m("選擇攤位")}：${singleActiveStall.name}`}
-                title={`${m("選擇攤位")}：${singleActiveStall.name}`}
-                className="inline-grid h-11 w-11 shrink-0 place-items-center rounded-md border border-stone-300 bg-white text-stone-700 transition-colors hover:border-teal-600 hover:bg-teal-50 hover:text-teal-800"
-              >
-                <Store className="h-5 w-5" />
-              </Link>
-            ) : activeStalls.length > 1 && workspace ? (
-              <WorkspaceSwitcher
-                kind="STALL"
-                destinations={stallDestinations}
-                currentValue={selectedScope}
-                organizationId={workspace.id}
-                label={m("選擇攤位")}
-              />
-            ) : null}
-            <PwaControls afterAccessibility={merchantGuide} />
-            <span className="hidden max-w-36 truncate text-sm text-stone-600 lg:inline">{displayName}</span>
+          <div data-testid="merchant-utility-toolbar" className="ml-auto flex min-w-0 flex-1 items-center gap-1 lg:flex-initial [&_button]:h-11 [&_button]:min-w-11 [&_button]:w-11 [&_label]:h-11 [&_label]:min-w-11 [&_label]:w-11 [&_select]:min-h-11 [&_select]:min-w-11 [&_svg]:h-5 [&_svg]:w-5">
+            <div data-persist-horizontal-scroll="merchant-utility-toolbar" className="relative flex min-w-0 items-center gap-1 overflow-x-auto">
+              {workspace ? (
+                <WorkModeSwitcher
+                  destinations={workModeDestinations}
+                  currentMode="MERCHANT"
+                  organizationId={workspace.id}
+                />
+              ) : null}
+              {organizationDestinations.length > 1 ? (
+                <WorkspaceSwitcher
+                  kind="ORGANIZATION"
+                  destinations={organizationDestinations}
+                  currentValue={workspace?.id ?? ""}
+                  label={m("選擇商家")}
+                />
+              ) : null}
+              {singleActiveStall ? (
+                <Link
+                  data-testid="merchant-single-stall-link"
+                  href={`/merchant/${encodeURIComponent(singleActiveStall.slug)}`}
+                  aria-label={`${m("選擇攤位")}：${singleActiveStall.name}`}
+                  title={`${m("選擇攤位")}：${singleActiveStall.name}`}
+                  className="inline-grid h-11 w-11 shrink-0 place-items-center rounded-md border border-stone-300 bg-white text-stone-700 transition-colors hover:border-teal-600 hover:bg-teal-50 hover:text-teal-800"
+                >
+                  <Store className="h-5 w-5" />
+                </Link>
+              ) : activeStalls.length > 1 && workspace ? (
+                <WorkspaceSwitcher
+                  kind="STALL"
+                  destinations={stallDestinations}
+                  currentValue={selectedScope}
+                  organizationId={workspace.id}
+                  label={m("選擇攤位")}
+                />
+              ) : null}
+              <PwaControls afterAccessibility={merchantGuide} showNetworkStatus={false} />
+            </div>
+            <PwaNetworkStatus merchantHeader />
+            <div title={displayName} className="hidden min-w-0 max-w-36 text-sm text-stone-600 lg:block">
+              <span className="block truncate">{displayName}</span>
+            </div>
             <LogoutButton />
           </div>
         </div>
