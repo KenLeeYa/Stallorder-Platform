@@ -1830,7 +1830,7 @@ function Editor({ title, onClose, dialogRef, errorMessage, wide = false, fullScr
   }, [activeDialogRef]);
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center overflow-hidden overscroll-contain bg-black/45 p-4">
+    <div className="safe-area-frame fixed inset-0 z-50 grid grid-rows-[minmax(0,1fr)] place-items-center overflow-hidden overscroll-contain bg-black/45 p-4">
       <section
         ref={activeDialogRef}
         data-testid={testId}
@@ -1838,7 +1838,7 @@ function Editor({ title, onClose, dialogRef, errorMessage, wide = false, fullScr
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`my-auto flex w-full flex-col overflow-hidden bg-white shadow-xl ${fullScreen ? "h-[calc(100dvh-1rem)] max-h-[calc(100dvh-1rem)] max-w-6xl rounded-xl sm:h-[min(92dvh,900px)] sm:max-h-[min(92dvh,900px)]" : `max-h-[calc(100dvh-2rem)] rounded-lg ${wide ? "max-w-2xl" : "max-w-md"}`}`}
+        className={`my-auto flex w-full flex-col overflow-hidden bg-white shadow-xl ${fullScreen ? "h-[calc(100dvh-1rem)] max-h-full max-w-6xl rounded-xl sm:h-[min(92dvh,900px)] sm:max-h-[min(92dvh,900px)]" : `max-h-full rounded-lg ${wide ? "max-w-2xl" : "max-w-md"}`}`}
       >
         <div data-testid="catalog-editor-header" className="sticky top-0 z-10 flex shrink-0 items-center justify-between gap-3 border-b border-stone-200 bg-white px-5 py-4">
           <h2 className="text-lg font-semibold">{title}</h2>

@@ -456,7 +456,7 @@ test.describe("多攤位商戶關鍵流程", () => {
     );
     await saveProduct.click();
     expect((await saveProductResponse).status()).toBe(200);
-    await expect(page.getByRole("status")).toContainText(
+    await expect(page.locator("#settings-feedback-message")).toContainText(
       `「${sharedProductName}」設定已儲存`,
     );
     await expect

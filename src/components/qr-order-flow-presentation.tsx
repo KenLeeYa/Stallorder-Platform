@@ -487,7 +487,7 @@ export function QrOrderFlowPresentation({
           title={copy.backToTop}
           aria-label={copy.backToTop}
           onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-          className={`${totalQuantity > 0 ? "bottom-20" : "bottom-4"} fixed right-4 z-20 grid h-11 w-11 place-items-center rounded-full border border-stone-300 bg-white/95 text-stone-800 shadow-lg backdrop-blur hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 md:bottom-5 md:right-96 lg:right-[calc(50vw-8rem)]`}
+          className={`${totalQuantity > 0 ? "bottom-[calc(5rem+env(safe-area-inset-bottom))]" : "bottom-[calc(1rem+env(safe-area-inset-bottom))]"} fixed right-[calc(1rem+env(safe-area-inset-right))] z-20 grid h-11 w-11 place-items-center rounded-full border border-stone-300 bg-white/95 text-stone-800 shadow-lg backdrop-blur hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 md:bottom-[calc(1.25rem+env(safe-area-inset-bottom))] md:right-96 lg:right-[calc(50vw-8rem)]`}
         >
           <ArrowUp className="h-4 w-4" />
         </button>

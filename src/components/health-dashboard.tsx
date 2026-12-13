@@ -1,9 +1,13 @@
+import type { AppLocale } from "@/lib/app-locale";
+import { formatAdminDate } from "@/lib/admin-format";
+import { adminText } from "@/lib/messages/admin-wording";
+import { healthMessage } from "@/lib/messages/admin-health";
 import { Activity, ArrowRight, CheckCircle2, CircleHelp, RefreshCw, ShieldCheck, TriangleAlert } from "lucide-react";
 import type { DrOperatorReadiness } from "@/server/resilience/dr-operator-readiness";
 import type { DependencyHealth, HealthStatus } from "@/server/resilience/health-service";
 
 type Snapshot = { status: HealthStatus; checkedAt: string; dependencies: DependencyHealth[] };
-type Props = { kind: "primary"; snapshot: Snapshot | null } | { kind: "dr"; readiness: DrOperatorReadiness | null };
+type Props = { kind: "primary"; locale?: AppLocale; snapshot: Snapshot | null } | { kind: "dr"; readiness: DrOperatorReadiness | null };
 type Check = { name: string; detail: string; status: "pass" | "warn" | "fail" | "unknown" | "paused"; value?: string };
 
 const dependencies: Record<string, [string, string]> = {
@@ -47,7 +51,7 @@ const checkLabels = {
   writerFence: ["寫入防護", "資料庫已啟用防護，阻擋不符合角色或切換版本的寫入。"],
 } as const;
 
-function dependencyCheck(item: DependencyHealth): Check {
+function dependencyCheck(item: DependencyHealth, locale: AppLocale): Check {
   const [name, detail] = dependencies[item.key] ?? ["其他服務", "尚無項目說明。"];
   return {
     name,
@@ -55,18 +59,20 @@ function dependencyCheck(item: DependencyHealth): Check {
     status: item.status === "HEALTHY" ? "pass" : item.status === "UNAVAILABLE" ? "fail"
       : item.status === "UNKNOWN" ? "unknown" : item.status === "MAINTENANCE" ? "paused" : "warn",
     value: item.latencyMs === null ? undefined : item.key === "replication"
-      ? `同步延遲 ${(item.latencyMs / 1000).toFixed(1)} 秒` : `回應 ${Math.round(item.latencyMs)} 毫秒`,
+      ? healthMessage(locale, "同步延遲 {value} 秒", { value: (item.latencyMs / 1000).toFixed(1) }) : healthMessage(locale, "回應 {value} 毫秒", { value: Math.round(item.latencyMs) }),
   };
 }
 
 export function HealthDashboard(props: Props) {
   const dr = props.kind === "dr";
+  const locale = dr ? "zh-TW" : props.locale ?? "zh-TW";
+  const t = (key: string) => healthMessage(locale, key);
   const data = dr ? props.readiness : props.snapshot;
   const checks: Check[] = dr
     ? Object.entries(checkLabels).map(([key, [name, detail]]) => ({
       name, detail, status: props.readiness ? (props.readiness.checks[key as keyof typeof checkLabels] ? "pass" : "fail") : "unknown",
     }))
-    : props.snapshot?.dependencies.map(dependencyCheck) ?? [];
+    : props.snapshot?.dependencies.map(item => dependencyCheck(item, locale)) ?? [];
   const counts = {
     pass: checks.filter((item) => item.status === "pass").length,
     attention: checks.filter((item) => item.status === "warn" || item.status === "fail").length,
@@ -75,9 +81,9 @@ export function HealthDashboard(props: Props) {
   };
   const headline = !data ? "目前無法完成檢查" : counts.attention > 0 ? "有項目需要處理"
     : counts.unknown > 0 ? "已檢查項目正常，部分尚待驗證" : dr ? "備援環境已就緒" : "已檢查項目正常";
-  const checkedAt = data ? new Intl.DateTimeFormat("zh-TW", {
+  const checkedAt = !data ? t("尚無有效結果") : !dr ? formatAdminDate(data.checkedAt, "time") : new Intl.DateTimeFormat("zh-TW", {
     dateStyle: "medium", timeStyle: "medium", timeZone: "Asia/Taipei",
-  }).format(new Date(data.checkedAt)) : "尚無有效結果";
+  }).format(new Date(data.checkedAt));
   const tones = {
     pass: { label: "正常", icon: CheckCircle2, className: "bg-teal-50 text-teal-800 border-teal-200" },
     warn: { label: "需留意", icon: TriangleAlert, className: "bg-amber-50 text-amber-900 border-amber-200" },
@@ -87,41 +93,41 @@ export function HealthDashboard(props: Props) {
   };
 
   return (
-    <main lang="zh-Hant-TW" className="mx-auto max-w-6xl space-y-6 px-4 py-8 text-stone-950 md:px-8">
+    <main lang={locale === "zh-TW" ? "zh-Hant-TW" : "en"} className="mx-auto max-w-6xl space-y-6 px-4 py-8 text-stone-950 md:px-8">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
-          <p className="mb-2 flex items-center gap-2 text-sm font-semibold text-teal-700"><ShieldCheck className="h-4 w-4" aria-hidden />僅限{dr ? "指定 Cloudflare 維運管理者" : "平台管理者"}</p>
-          <h1 className="text-2xl font-bold sm:text-3xl">{dr ? "DR 備援健康看板" : "正式站健康看板"}</h1>
-          <p className="mt-2 text-sm text-stone-600">最後檢查：{checkedAt}（台北時間）</p>
+          <p className="mb-2 flex items-center gap-2 text-sm font-semibold text-teal-700"><ShieldCheck className="h-4 w-4" aria-hidden />{dr ? "僅限指定 Cloudflare 維運管理者" : t("僅限平台管理者")}</p>
+          <h1 className="text-2xl font-bold sm:text-3xl">{dr ? "DR 備援健康看板" : t("正式站健康看板")}</h1>
+          <p className="mt-2 text-sm text-stone-600">{t("最後檢查")} · {checkedAt}（{adminText(locale, "taipei")}）</p>
         </div>
         <a href={dr ? "/operator/health" : "/admin/health"} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-stone-300 bg-white px-4 font-semibold hover:bg-stone-100 focus-visible:outline-2 focus-visible:outline-teal-600">
-          <RefreshCw className="h-4 w-4" aria-hidden />重新檢查
+          <RefreshCw className="h-4 w-4" aria-hidden />{t("重新檢查")}
         </a>
       </header>
-      <section aria-label="檢查摘要" className="rounded-2xl border border-stone-200 bg-white p-5 sm:p-6">
-        <h2 className="flex items-start gap-3 text-xl font-semibold"><Activity aria-hidden className="mt-0.5 h-6 w-6 shrink-0 text-teal-700" />{headline}</h2>
+      <section aria-label={t("檢查摘要")} className="rounded-2xl border border-stone-200 bg-white p-5 sm:p-6">
+        <h2 className="flex items-start gap-3 text-xl font-semibold"><Activity aria-hidden className="mt-0.5 h-6 w-6 shrink-0 text-teal-700" />{t(headline)}</h2>
         <p className="mt-3 leading-relaxed text-stone-600">{dr
           ? "此看板僅檢查備援待命條件；不會切換正式流量，也不會開啟備援寫入。"
-          : "此看板呈現已接入的檢查結果；「待驗證」不代表正常，仍需進行對應功能實測。"}</p>
-        {!data && <p role="alert" className="mt-3 text-red-700">檢查服務暫時無法取得結果。請重新檢查；持續失敗時請查看維運紀錄。</p>}
+          : t("此看板呈現已接入的檢查結果；「待驗證」不代表正常，仍需進行對應功能實測。")}</p>
+        {!data && <p role="alert" className="mt-3 text-red-700">{t("檢查服務暫時無法取得結果。請重新檢查；持續失敗時請查看維運紀錄。")}</p>}
         <dl className="mt-5 grid grid-cols-3 gap-2 border-t border-stone-200 pt-4">
           {[["正常", counts.pass], ["需處理", counts.attention], ["待驗證", counts.unknown]].map(([label, count]) => (
-            <div key={label} className="min-w-0"><dt className="text-sm text-stone-600">{label}</dt><dd className="mt-1 text-2xl font-bold">{count}</dd></div>
+            <div key={label} className="min-w-0"><dt className="text-sm text-stone-600">{t(String(label))}</dt><dd className="mt-1 text-2xl font-bold">{count}</dd></div>
           ))}
         </dl>
-        {counts.paused > 0 && <p className="mt-3 text-sm text-stone-600">另有 {counts.paused} 項停用或維護中。</p>}
+        {counts.paused > 0 && <p className="mt-3 text-sm text-stone-600">{healthMessage(locale, "另有 {count} 項停用或維護中。", { count: counts.paused })}</p>}
       </section>
-      <section aria-label="各項服務檢查" className="grid gap-4 md:grid-cols-2">
+      <section aria-label={t("各項服務檢查")} className="grid gap-4 md:grid-cols-2">
         {checks.map((item) => {
           const tone = tones[item.status];
           const Icon = tone.icon;
           return (
             <article key={item.name} className="min-w-0 rounded-xl border border-stone-200 bg-white p-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 className="text-lg font-semibold">{item.name}</h2>
-                <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm font-semibold ${tone.className}`}><Icon aria-hidden className="h-4 w-4" />{tone.label}</span>
+                <h2 className="text-lg font-semibold">{t(item.name)}</h2>
+                <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm font-semibold ${tone.className}`}><Icon aria-hidden className="h-4 w-4" />{t(tone.label)}</span>
               </div>
-              <p className="mt-3 leading-relaxed text-stone-600">{item.detail}</p>
+              <p className="mt-3 leading-relaxed text-stone-600">{t(item.detail)}</p>
               {item.value && <p className="mt-3 text-sm font-medium text-stone-700">{item.value}</p>}
             </article>
           );
@@ -145,9 +151,9 @@ export function HealthDashboard(props: Props) {
       </details>}
       <footer className="flex flex-wrap gap-3 text-sm text-stone-600">
         <a className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-teal-700 underline" href={dr ? "https://app.qidaigo.com/admin/health" : "https://dr.qidaigo.com/operator/health"}>
-          前往{dr ? "正式站" : "DR 備援"}健康看板<ArrowRight aria-hidden className="h-4 w-4" />
+          {dr ? "前往正式站健康看板" : t("前往 DR 備援健康看板")}<ArrowRight aria-hidden className="h-4 w-4" />
         </a>
-        <p className="self-center">唯讀檢視 · 不顯示密鑰或顧客資料</p>
+        <p className="self-center">{t("唯讀檢視 · 不顯示密鑰或顧客資料")}</p>
       </footer>
     </main>
   );

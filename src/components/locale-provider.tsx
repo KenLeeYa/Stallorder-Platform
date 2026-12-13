@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import {
+  adminDisplayLocale,
   APP_LOCALE_COOKIE,
   APP_LOCALE_COOKIE_MAX_AGE_SECONDS,
   isAppLocale,
@@ -28,16 +29,20 @@ type LocaleContextValue = {
 const LocaleContext = createContext<LocaleContextValue | null>(null);
 const INITIAL_LOCALE_NEGOTIATION_KEY = "stallorder.locale.initialized";
 
-export function LocaleProvider({
-  initialLocale,
-  hasLocaleCookie,
-  children,
-}: {
+export type LocaleProviderProps = {
   initialLocale: AppLocale;
   hasLocaleCookie: boolean;
   children: ReactNode;
-}) {
-  const [locale, setCurrentLocale] = useState(initialLocale);
+};
+
+export function LocaleProvider({
+  admin = false,
+  initialLocale,
+  hasLocaleCookie,
+  children,
+}: LocaleProviderProps & { admin?: boolean }) {
+  const [selectedLocale, setCurrentLocale] = useState(initialLocale);
+  const locale = admin ? adminDisplayLocale({ locale: selectedLocale, hasLocaleCookie }).locale : selectedLocale;
   const initialNegotiationStarted = useRef(false);
 
   const setLocale = useCallback((nextLocale: AppLocale) => {
@@ -49,6 +54,7 @@ export function LocaleProvider({
   }, []);
 
   useEffect(() => {
+    if (admin) return;
     const languages = navigator.languages.length > 0
       ? navigator.languages
       : [navigator.language];
@@ -64,7 +70,9 @@ export function LocaleProvider({
     if (shouldReloadForInitialLocale(initialLocale, negotiatedLocale)) {
       window.location.reload();
     }
-  }, [hasLocaleCookie, initialLocale]);
+  }, [admin, hasLocaleCookie, initialLocale]);
+
+  useEffect(() => { document.documentElement.lang = locale; }, [locale]);
 
   const t = useCallback(
     (key: AppMessageKey, values?: Record<string, string | number>) => (

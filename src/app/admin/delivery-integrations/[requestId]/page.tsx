@@ -1,3 +1,4 @@
+import { adminDisplayLocale } from "@/lib/app-locale";
 import { notFound } from "next/navigation";
 import { ClipboardCheck } from "lucide-react";
 import { ContextualBackButton } from "@/components/contextual-back-button";
@@ -14,7 +15,7 @@ type PageProps = { params: Promise<{ requestId: string }> };
 export default async function AdminDeliveryRequestPage({ params }: PageProps) {
   await requirePlatformAdminPage("/admin/delivery-integrations");
   await requireAdminModuleVisible("delivery");
-  const [{ requestId }, { locale }] = await Promise.all([params, getRequestAppLocale()]);
+  const [{ requestId }, { locale }] = await Promise.all([params, getRequestAppLocale().then(adminDisplayLocale)]);
   const request = await prisma.deliveryPlatformConnectionRequest.findUnique({
     where: { id: requestId },
     select: { id: true, provider: true, merchantContactName: true, merchantContactEmail: true, merchantContactPhone: true, externalVendorCode: true, externalChainCode: true, currentProvider: true, requestedCapabilitiesJson: true, status: true, merchantNote: true, adminNote: true, submittedAt: true, reviewedAt: true, organizationId: true, stallId: true },

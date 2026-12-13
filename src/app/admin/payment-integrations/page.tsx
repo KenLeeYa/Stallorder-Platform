@@ -1,3 +1,4 @@
+import { adminDisplayLocale } from "@/lib/app-locale";
 import { ShieldCheck, WalletCards } from "lucide-react";
 import { requirePlatformAdminPage } from "@/lib/authorization";
 import { getRequestAppLocale } from "@/lib/app-locale-server";
@@ -40,7 +41,7 @@ export default async function AdminPaymentIntegrationsPage() {
   await requirePlatformAdminPage("/admin/payment-integrations");
   await requireAdminModuleVisible("payments");
   const [{ locale }, connections, totalTransactions, failedTransactions, stalledWebhooks, reconciliationRequired, flags] = await Promise.all([
-    getRequestAppLocale(),
+    getRequestAppLocale().then(adminDisplayLocale),
     prisma.paymentProviderConnection.findMany({
       orderBy: [{ environment: "asc" }, { provider: "asc" }, { updatedAt: "desc" }],
       include: {
