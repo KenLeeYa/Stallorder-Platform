@@ -1,3 +1,9 @@
+## 2026-12-14 - Candidate: Batch 3 item9 S1 privacy governance from PR #366
+
+- Scope includes unused governance and request contracts, pure contact retention timing, privacy messages, unit test cases, and draft [privacy notice](security-compliance/PRIVACY_NOTICE_DRAFT.md) and [retention design](security-compliance/RETENTION_AND_DELETION.md). The application does not activate governance. The deletion design defaults to dry-run. Schema, migrations, services, API routes and UI are deferred.
+- Local verification covers import resolution against the source tree and lockfile, TypeScript syntax, and six dependency-free Node assertions for retention timing and locale fallback. Vitest, typecheck and lint await a dependency-equipped checkout.
+- Release evidence is limited to local preparation. No migration, hosted verification or deployment was run.
+
 ## 2026-12-14 - Candidate: refresh the Production recovery Plan pin for the 2055676 promotion
 
 - Affected surfaces: recovery Plan pin, regression fixture, and Production operating docs. Bind the gate to the settled 2055676 promotion under Plan 49236824074.
