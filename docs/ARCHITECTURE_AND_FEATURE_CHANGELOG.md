@@ -1,3 +1,9 @@
+## 2026-12-14 - Documented: ADR-009 supplement for Batch 3 item7 (#450 and #451)
+
+- Affected surfaces: [ADR-009](adr/ADR-009-single-path-production-deploy.md) records the #450 shadow source receipt and #451 Plan receipt v2 proposal for future reference. This is a docs-only change with no application, release workflow, or CI behavior changes.
+- Verification: documentation checks only, including source comparison, whitespace, conflict markers, and relative links.
+- Release evidence: local documentation commit only.
+
 ## 2026-12-14 - Candidate: refresh the Production application recovery Plan Primary pin
 
 - Affected surfaces: recovery Plan pin, regression fixture, and Production operating docs. Bind the gate to the settled #455 promotion under Plan 48639119223.
