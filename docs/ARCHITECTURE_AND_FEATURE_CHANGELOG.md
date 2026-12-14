@@ -1,3 +1,11 @@
+## 2026-12-15 - Candidate: Batch 3 item9 S3 notifications/reports from PR #366
+
+- Scope includes the unused inbox return-path helper, report delivery validation contracts, and their unit tests. Both modules have no application consumers in this candidate.
+- Deferred: wiring, inbox and report services, API and cron routes, pages and UI, E2E coverage, artifacts, optimization and QA/backfill scripts, and changes to existing main files. Mobile (S5), LINE platform notifications (S4), and all other slices are excluded. `docs/NOTIFICATION_INBOX.md` is deferred because it describes services, routes, and tables absent from main.
+- All migrations are deferred, including `20260927020000_line_platform_notifications.sql`, `20261001120000_personal_notification_inbox.sql`, `20261001160000_report_delivery_execution.sql`, `20261001163000_report_delivery_attempt_zero.sql`, `20261001164500_report_delivery_claim_conflict.sql`, `20261001171500_report_delivery_claim_code.sql`, and `20261001211500_legacy_notification_execution.sql`. A Production database check remains pending before any migration work.
+- Local verification covers source and lockfile import resolution, TypeScript syntax, and seven dependency-free Node assertions for scope returns and URL encoding. Vitest, full typecheck, lint, and report schema execution await a dependency-equipped checkout or CI.
+- Release evidence is limited to local preparation. No migration, hosted verification, or deployment was run.
+
 ## 2026-12-14 - Candidate: Batch 3 item9 S1 privacy governance from PR #366
 
 - Scope includes unused governance and request contracts, pure contact retention timing, privacy messages, unit test cases, and draft [privacy notice](security-compliance/PRIVACY_NOTICE_DRAFT.md) and [retention design](security-compliance/RETENTION_AND_DELETION.md). The application does not activate governance. The deletion design defaults to dry-run. Schema, migrations, services, API routes and UI are deferred.
