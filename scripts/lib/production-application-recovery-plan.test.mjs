@@ -177,7 +177,7 @@ test("configuration inheritance binds actual versions and explicit optional abse
   assert.ok(paths.every(path => !/\/env\//.test(path)));
 });
 
-for (const drift of ["none", "config", "epoch", "alias", "source", "source-files", "vercel-config", "build-settings"]) {
+for (const drift of ["none", "config", "epoch", "alias", "source", "source-files", "vercel-config", "seed-blob", "build-settings"]) {
   test(`actual recovery Plan/parameters/verify CLI handles ${drift} using only stubbed external reads`, () => {
     const root = resolve(import.meta.dirname, "../../test-results"); mkdirSync(root, { recursive: true });
     const directory = mkdtempSync(resolve(root, "recovery-plan-cli-"));
@@ -189,10 +189,15 @@ for (const drift of ["none", "config", "epoch", "alias", "source", "source-files
       import { syncBuiltinESMExports } from "node:module";
       childProcess.execFileSync = (file, args, options) => {
         if (file === "git" && JSON.stringify(args) === JSON.stringify(["ls-tree", ${JSON.stringify(sourceSha)}, "--", "vercel.json"])) {
-          return ${JSON.stringify(failure)} === "vercel-config" ? "100644 blob wrong" : "100644 blob f97219c991d9cee03819699b9fefbc7ecbd7e105\tvercel.json";
+          return ${JSON.stringify(failure)} === "vercel-config" ? "100644 blob wrong" : "100644 blob 2b71cb646415daaf0d8f3962c0e7cefd1723936d\tvercel.json";
         }
-        if (args[0] === "rev-parse") return "b510fb96578db6d79919decd38d8714008a0adc8";
-        if (file !== "git" || JSON.stringify(args) !== JSON.stringify(["diff", "--quiet", ${JSON.stringify(RECOVERY.sha)}, ${JSON.stringify(sourceSha)}, "--", ...${JSON.stringify(SOURCE_SCOPES.map(path => `:(literal)${path}`))}, ":(exclude,literal)src/server/resilience/health-authorization.ts"])) throw new Error("wrong source gate");
+        if (file === "git" && args[0] === "rev-parse") {
+          if (args[1] === ${JSON.stringify(sourceSha)} + ":src/server/resilience/health-authorization.ts") return "b510fb96578db6d79919decd38d8714008a0adc8";
+          if (args[1] === ${JSON.stringify(sourceSha)} + ":prisma/seed.ts") {
+            return ${JSON.stringify(failure)} === "seed-blob" ? "wrong" : "3b994a2ce25e7c2ca8fba05f968e912a4209cb3a";
+          }
+        }
+        if (file !== "git" || JSON.stringify(args) !== JSON.stringify(["diff", "--quiet", ${JSON.stringify(RECOVERY.sha)}, ${JSON.stringify(sourceSha)}, "--", ...${JSON.stringify(SOURCE_SCOPES.map(path => `:(literal)${path}`))}, ":(exclude,literal)src/server/resilience/health-authorization.ts", ":(exclude,literal)prisma/seed.ts"])) throw new Error("wrong source gate");
         if (Object.keys(options.env).some(key => !["PATH", "SystemRoot"].includes(key))) throw new Error("credential forwarded to Git");
         if (${JSON.stringify(failure)} === "source-files") throw new Error("source closure differs");
         return Buffer.alloc(0);
@@ -242,6 +247,7 @@ for (const drift of ["none", "config", "epoch", "alias", "source", "source-files
       const parameters = run("parameters"); assert.equal(parameters.status, 0, parameters.stderr);
       const result = run("verify", drift);
       assert.equal(result.status, drift === "none" ? 0 : 1, result.stderr);
+      if (drift === "seed-blob") assert.match(result.stderr, /RELEASE_RECOVERY_SOURCE_INCOMPATIBLE/);
       const output = readFileSync(envPath, "utf8") + result.stdout + result.stderr;
       assert.ok(output.includes(JSON.stringify(recoveryPlanParameters(snapshot))));
       assert.ok(!/fixture-(?:github|vercel)-secret|must-not-export/.test(output));
