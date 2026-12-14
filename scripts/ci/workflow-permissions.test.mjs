@@ -29,6 +29,7 @@ const pullRequestsReadAllowList = [
   "production-readiness.yml",
   "status-page-deploy.yml",
   "production-public-order-secret-recovery.yml",
+  "weekly-report.yml",
 ];
 
 function topLevelPermissions(text) {
