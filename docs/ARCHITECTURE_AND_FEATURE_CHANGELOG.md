@@ -1,3 +1,9 @@
+## 2026-12-14 - Candidate: refresh the Production application recovery Plan Primary pin
+
+- Affected surfaces: recovery Plan pin, regression fixture, and Production operating docs. Bind the gate to the settled #455 promotion under Plan 48639119223.
+- Verification: Vitest passed all 72 recovery Plan tests and 22 production workflow contract tests. The local assertion accepted the #455 receipt and rejected the previous pin with `RELEASE_PRIMARY_CHANGED`.
+- Release evidence: run 49199570234 failed against the previous pin. MJ verified the current target and serving revision. Production Plan and Apply for this candidate remain pending.
+
 ## 2026-12-14 - Candidate: correct Production application recovery source pins
 
 - Affected surfaces: the application recovery Plan source gate and rollback runbook. Pin `vercel.json` to the qualified artifact and allow only the pinned health-authorization cleanup and Vercel Production demo-seed guard within the protected source paths.
