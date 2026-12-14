@@ -1,3 +1,9 @@
+## 2026-12-14 - Candidate: refresh the Production recovery Plan pin for the 2055676 promotion
+
+- Affected surfaces: recovery Plan pin, regression fixture, and Production operating docs. Bind the gate to the settled 2055676 promotion under Plan 49236824074.
+- Verification: both scripts passed Node syntax checks. Local assertions accepted the 2055676 receipt and rejected the #455 receipt and mismatched inputs.
+- Release evidence: the pin lagged the 2055676 promotion, which MJ verified through Vercel and the serving version endpoint. Production Plan and Apply for this candidate remain pending and require separate KY authorization.
+
 ## 2026-12-14 - Documented: ADR-009 supplement for Batch 3 item7 (#450 and #451)
 
 - Affected surfaces: [ADR-009](adr/ADR-009-single-path-production-deploy.md) records the #450 shadow source receipt and #451 Plan receipt v2 proposal for future reference. This is a docs-only change with no application, release workflow, or CI behavior changes.
