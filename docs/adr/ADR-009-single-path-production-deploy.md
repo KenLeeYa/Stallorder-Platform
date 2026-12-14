@@ -119,3 +119,53 @@ W. Vercel Rolling Release 取代人工 Apply：目前專案未設定（rollingRe
 7. wait timer：隨定稿採預設 15 分鐘（已答，待 KY 確認）。
 
 全部 7 項皆已有答案（1–4 為 KY 明確回覆，5–7 為隨 12/10 10:56 定稿採 ADR 內文預設，KY 若有不同請告知）。
+
+## 2026-12-14 補遺（Batch 3 item7／D4：#450 與 #451 的歷史提案）
+
+本節保存歷史提案，供日後評估強化措施。現行正式發布仍依本 ADR 的單一路徑，合併 main 後產生 Plan，由 KY 核准後執行 Apply。
+依本批次 D4 決定，#450 的 shadow workflow 不納入，以免增加常駐 CI 成本。本補遺合併後再關閉 #450、#451，保留兩個來源分支供追溯。
+
+### #450：資訊性 PR 來源收據與 shadow 判定
+
+來源為 `codex/task20b-shadow`（`e34e13cffb01d8b79d420472615e4a7e0c0c145c`）。
+
+- 收據欄位為 `schema`（`1`）、`purpose`（`pr-acceptance-shadow`）、`repositoryId`、`pr`、`authorId`、`senderId`、
+  `base`、`head`、`merge`、`tree`、`runId`、`attempt`、`issuedAt`、`decision`、`sourceCheck`、`acceptance`。
+- 事件 repo、PR base repo 與 head repo 必須符合同一 repo 的數字 ID、全名與非 fork 條件，事件 repo owner ID 也須相符，否則判為 `external-source`。
+  PR 必須開啟、編號與事件一致且 base 為 `main`，否則判為 `wrong-target`。
+  作者與事件發起者各自按 GitHub 數字 ID 和帳戶類型核對，只接受 owner（`User`）或 Dependabot（`Bot`），否則判為 `unknown-identity`。
+- Checkout 須符合 `GITHUB_SHA`。核對最新 `refs/heads/main`、`refs/pull/<PR>/head`、`refs/pull/<PR>/merge` 與收據綁定值，
+  測試 merge 的 parents 順序須為 `[base, head]`，並從 checkout 讀取 `tree`。SHA 格式、正整數 `runId`／`attempt` 或綁定不符時判為 `binding-mismatch`。
+  `parents` 與即時 refs 是驗證輸入。通過為 `eligible`，`sourceCheck` 為 `success`，其餘為 `rejected`。
+- `verifyReceipt` 使用獨立取得的當下事件、refs、merge 資訊及 run／attempt 重建並完整比對收據。只接受 `eligible`，拒絕未來的 `issuedAt`，滿 24 小時失效。
+- Workflow 僅授予 `contents: read`，checkout 不保留憑證，無 environment、自訂 secret 或雲端管理 API。收據僅以 `pr-shadow-${{ github.run_id }}-${{ github.run_attempt }}` artifact 交付，保留一天。
+  Hosted job 以 `if: false` 停用，收據一律為 `acceptance: not_run`，`skipped` 不得視為驗收成功。
+- 候選 tree 可以修改該 workflow。綠燈只表示分類與上傳完成，產物永遠不能當作雲端資源、合併或正式發布的授權證據。
+  正式閘門須由受保護的控制版本查驗最新 PR、後續提交及自動化身分，完成必要驗收並核對實際合併 tree。
+
+### #451：Application X 的 Plan receipt v2 與獨立 Apply 發起
+
+來源為 `codex/task20b-plan`（`2f84182ed5a243509c3607a0e8b0afbffb3b9aaf`）。兩份 YAML 是刻意在收據關卡失敗的提案骨架。
+
+1. 受保護 `main` 的 push 觸發 Plan。提案的 `production-plan-readonly` 無 reviewer，只給讀取權限。Plan 驗證 main、合併 tree、完整 PR 驗收、正式基線及相容的 Primary-only 回復 artifact，禁止部署或寫入 alias、DB、Edge。
+2. 獨立 GitHub App 驗簽 `workflow_run.completed`，按 delivery ID 去重，再向 GitHub 查驗來源 repo、workflow ID/path、`main`、`push`、SHA、run／attempt、已結束且 `success`。
+   由限定的 App installation 對受保護 `main` 發起 Apply，傳入 `plan_run_id` 與 `plan_attempt`。
+3. `admission` 在無 production environment 與正式憑證時查驗 actor ID、triggering actor ID、App bot／installation、repo/ref/event、獨立 dispatch 證據與合格 Plan。
+   拒絕未知、人工重跑或無法證明的發起者。上游整個 Plan run 必須完成且 `success`，`needs` 或輸入字串不能作為原始成功證據。
+4. 通過 admission 後，由 KY 在 `production` environment 核准。提案限定受保護 `main`、禁止自審及管理員略過。若實際 deployment 由 KY 發起，須停止查證。
+   核准後讀回 deployment/run/attempt 的實際發起者、審核者數字 ID、核准時間與 Plan。等待期間 main、正式基線或回復目標有變即作廢並重跑 Plan。
+
+- 獨立 v2 與 operation 綁定 repo ID、Plan 與 Apply 的 workflow ID/path 和事件、Plan run／attempt、commit、main tree、
+  完整 PR acceptance artifact ID/digest、application-only 參數 digest、正式基線及精確回復 artifact。GitHub artifact ID、archive digest 與內部 receipt digest 須逐一重算或與可信 metadata 比對。
+- 收據上限為 24 小時。拒絕未來日期、過期、錯 attempt、重跑／替換 artifact，`v1` 不得升格為 `v2`。
+  PR 驗收必須來自受信任 issuer，涵蓋更新後的最新 base，且測試 merge tree 等於實際 main tree。拒絕 shadow、skipped、非受信任 issuer 或不同 tree。
+  提案保留既有 operation 的 owner/main/dispatch 政策與舊 v1 使用者的 `stagingTreeSha` 約束，直到各自遷移。
+- 共用 `production-application-release` writer group。取得單一寫入者後重查 live main 與基線，在首次 provider write 前，
+  以 repo/operation/Plan run/attempt/artifact digest 為鍵，原子登記一次消耗並綁 Apply run／attempt。已占用、已使用、結果未知或寫入逾時時，讀回原操作至終態，不得啟動第二次發布。
+  短效 artifact 與 concurrency 無法防止依序重放。可原子寫入且可稽核的收據存放處須由 KY 另行核准。
+- 回復來源讀取端與成功 evidence 須支援新 Apply 路徑和實際 actor，並保留對舊歷史來源的嚴格驗證。
+  Plan 預先綁定已驗證的回復部署、原始成功 Apply 與原始檔案 digest，精確比對專案、部署、alias、backend、版本與 promotion epoch。
+  發布維持 `databaseChanges=false`、`edgeFunctionChanges=false`、`retire_dr_runtime=false`。候選先無正式 alias、通過 smoke 後才 promote，並讀回實際主機、登入及 QR 點餐結果。
+  只在原條件允許時執行一次已綁定的回復，讀回並記錄結果。
+
+啟用任何一項須由 KY 逐項另行授權，包括 environment、reviewer、App／installation、憑證及 ruleset 變更。啟用前須完成隔離驗收、v2 正反案例與相容回復演練。每次正式 Apply 仍須 KY 個別核准。
