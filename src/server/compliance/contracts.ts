@@ -40,4 +40,4 @@ export function incidentNotificationDue(input: {
     ? new Date(input.awarenessAt.getTime() + 72 * 3600000) : null;
 }
 
-export function complianceEnabled(environment = process.env) { return environment.COMPLIANCE_ENABLED === "true"; }
+export function complianceEnabled(environment: { COMPLIANCE_ENABLED?: string; [key: string]: string | undefined } = process.env) { return environment.COMPLIANCE_ENABLED === "true"; }
