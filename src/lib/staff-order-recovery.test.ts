@@ -12,6 +12,12 @@ describe("POS recovery identity", () => {
     expect(readStaffOrderRecovery(store, "org", "other-stall")).toBeNull();
     expect(JSON.parse(store.getItem(staffOrderRecoveryKey("org", "stall"))!)).toEqual(marker);
   });
+  it("claims a marker regardless of property insertion order", () => {
+    const store = storage();
+    const reordered: StaffOrderRecovery = { organizationId: "org", draftId: "draft", cash: false, paymentTiming: "PAY_LATER", idempotencyKey: "key", actorProfileId: "actor", stallId: "stall", version: 1 };
+    expect(claimStaffOrderRecovery(store, reordered)).toEqual(marker);
+    expect(readStaffOrderRecovery(store, "org", "stall")).toEqual(marker);
+  });
   it("only clears the exact resolved original identity", () => {
     const store = storage(); claimStaffOrderRecovery(store, marker);
     expect(() => clearStaffOrderRecovery(store, { ...marker, actorProfileId: "other" })).toThrow();

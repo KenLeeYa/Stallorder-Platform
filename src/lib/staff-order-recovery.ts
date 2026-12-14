@@ -31,7 +31,9 @@ export function claimStaffOrderRecovery(storage: RecoveryStorage, marker: StaffO
   if (existing) return existing;
   storage.setItem(staffOrderRecoveryKey(marker.organizationId, marker.stallId), JSON.stringify(marker));
   const saved = readStaffOrderRecovery(storage, marker.organizationId, marker.stallId);
-  if (!saved || JSON.stringify(saved) !== JSON.stringify(marker)) throw new Error("RECOVERY_STORAGE_UNAVAILABLE");
+  if (!saved || saved.version !== marker.version || saved.organizationId !== marker.organizationId || saved.stallId !== marker.stallId
+    || saved.actorProfileId !== marker.actorProfileId || saved.idempotencyKey !== marker.idempotencyKey
+    || saved.paymentTiming !== marker.paymentTiming || saved.cash !== marker.cash || saved.draftId !== marker.draftId) throw new Error("RECOVERY_STORAGE_UNAVAILABLE");
   return saved;
 }
 export function clearStaffOrderRecovery(storage: RecoveryStorage, marker: StaffOrderRecovery) {
