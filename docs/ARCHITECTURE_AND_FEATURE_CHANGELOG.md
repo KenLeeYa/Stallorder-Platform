@@ -1,3 +1,9 @@
+## 2026-12-15 - Candidate: exclude CLAUDE.md from docs-only Preview skip (Batch 3 item10)
+
+- Affected surfaces: `scripts/ci/preview-docs-only.mjs` now treats `CLAUDE.md` (any directory, case-insensitive basename) like `SKILL.md` and `AGENTS.md`, so agent-instruction changes never skip Preview `validate`; tests in `scripts/ci/preview-docs-only.test.mjs` cover root, nested and lowercase `CLAUDE.md` plus mixed docs+`CLAUDE.md` cases. The exclusion list is synced in `docs/GITHUB_PREVIEW_ENVIRONMENT.md`, `docs/PRODUCTION_ENVIRONMENT_VARIABLES.md` and the stallorder-product-qa skill note. This completes the D2 exclusion list (`SKILL.md`/`AGENTS.md`/`CLAUDE.md`/`.agents/**`/`.github/**`, fail-closed) already implemented on main; superseded PR #459 is closed in favour of this change.
+- Verification: local Node assertions for the classifier; hosted CI and Preview approval remain pending for this candidate.
+- Release evidence: local candidate only. No deployment was run.
+
 ## 2026-12-15 - Candidate: Batch 3 item9 S3 notifications/reports from PR #366
 
 - Scope includes the unused inbox return-path helper, report delivery validation contracts, and their unit tests. Both modules have no application consumers in this candidate.

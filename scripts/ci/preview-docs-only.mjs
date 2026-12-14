@@ -8,7 +8,7 @@ export function isDocsPath(path) {
   if (segments.some((segment) => segment === ".github" || segment === ".agents")) return false;
   const basename = segments[segments.length - 1] ?? "";
   const lowerBasename = basename.toLowerCase();
-  if (lowerBasename === "skill.md" || lowerBasename === "agents.md") return false;
+  if (lowerBasename === "skill.md" || lowerBasename === "agents.md" || lowerBasename === "claude.md") return false;
   return (
     normalized.endsWith(".md")
     || normalized.endsWith(".mdx")

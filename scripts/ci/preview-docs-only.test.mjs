@@ -41,6 +41,9 @@ describe("isDocsPath", () => {
     "skill.md",
     "AGENTS.md",
     "x/AGENTS.md",
+    "CLAUDE.md",
+    "x/CLAUDE.md",
+    "claude.md",
     ".agents/skills/s/SKILL.md",
     ".agents/skills/s/references/qa-matrix.md",
     ".github/workflows/ci.yml",
@@ -61,6 +64,7 @@ describe("classifyDocsOnly", () => {
     expect(classifyDocsOnly([])).toBe(false);
     expect(classifyDocsOnly(["README.md", "src/app/page.tsx"])).toBe(false);
     expect(classifyDocsOnly(["README.md", "AGENTS.md"])).toBe(false);
+    expect(classifyDocsOnly(["README.md", "CLAUDE.md"])).toBe(false);
     expect(classifyDocsOnly(["README.md", ".github/workflows/ci.yml"])).toBe(false);
     expect(classifyDocsOnly("README.md")).toBe(false);
     expect(classifyDocsOnly(undefined)).toBe(false);
@@ -89,6 +93,7 @@ describe("previewSkip", () => {
   it.each([
     ["docs plus SKILL.md", ["README.md", "SKILL.md"]],
     ["docs plus AGENTS.md", ["README.md", "AGENTS.md"]],
+    ["docs plus CLAUDE.md", ["README.md", "CLAUDE.md"]],
     ["docs plus .agents path", ["README.md", ".agents/skills/s/references/qa-matrix.md"]],
     ["docs plus .github path", ["README.md", ".github/workflows/ci.yml"]],
     ["mixed docs and code", ["README.md", "src/app/page.tsx"]],
