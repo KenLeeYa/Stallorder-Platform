@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 import {
-  dismissStaffStartReminder,
+  expectStaffBoardReady,
   loginLocalTestAccount,
   qrProductSelectionControl,
 } from "./local-navigation";
@@ -285,7 +285,7 @@ test.describe("外帶 QR 先收款、人工核對後完成訂單", () => {
       const staffPage = await staffContext.newPage();
       await login(staffPage);
       await staffPage.goto("/staff/aming-chicken");
-      await dismissStaffStartReminder(staffPage);
+      await expectStaffBoardReady(staffPage);
       const staffOrder = staffPage
         .getByRole("article")
         .filter({ hasText: orderNo });

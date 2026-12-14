@@ -3,7 +3,6 @@ name: Production Readiness
 on:
   push:
     branches:
-      - staging
       - main
   workflow_dispatch:
     inputs:
@@ -28,11 +27,10 @@ on:
         required: false
         type: string
         default: ""
-      dr_schema_run_id:
-        description: Successful DR schema Apply run required before a manual Production Plan or Apply
-        required: false
+      preview_run_id:
+        description: Successful Ephemeral Preview Validation run required before a manual Production Plan or Apply
+        required: true
         type: string
-        default: ""
       confirmation:
         description: Type APPLY_PRODUCTION_RELEASE when applying
         required: false
@@ -40,18 +38,18 @@ on:
         default: ""
 
 permissions:
-  actions: read
   contents: read
-  statuses: read
 
 concurrency:
-  group: environment-readiness-${{ github.event_name == 'workflow_dispatch' && inputs.environment || (github.ref_name == 'main' && 'production' || 'staging') }}
+  group: environment-readiness-${{ github.event_name == 'workflow_dispatch' && inputs.environment || 'production' }}
   cancel-in-progress: false
 
 jobs:
   verify-local:
     runs-on: ubuntu-24.04
     timeout-minutes: 35
+    permissions:
+      contents: read
     env:
       DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
       DIRECT_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
@@ -96,6 +94,10 @@ jobs:
     timeout-minutes: 25
     environment:
       name: production
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
     env:
       TARGET_ENVIRONMENT: production
       APP_BASE_URL: ${{ vars.APP_BASE_URL }}
@@ -113,26 +115,23 @@ jobs:
       - uses: supabase/setup-cli@v1
         with:
           version: 2.109.1
-      - name: Require verified Staging tree for Production
+      - name: Require verified main CI for Production
         if: env.TARGET_ENVIRONMENT == 'production'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
           test "$GITHUB_REF" = "refs/heads/main" || {
             echo "::error::Production updates must run from main."
             exit 1
           }
-          git fetch --no-tags origin staging
-          main_tree="$(git rev-parse 'HEAD^{tree}')"
-          staging_tree="$(git rev-parse 'origin/staging^{tree}')"
-          test "$main_tree" = "$staging_tree" || {
-            echo "::error::Production tree does not match the verified staging tree. Merge and verify staging before production."
-            exit 1
-          }
+          node scripts/lib/verified-main.mjs
       - name: Validate manual Production apply invocation
         if: inputs.apply_migrations
         env:
           INPUT_CONFIRMATION: ${{ inputs.confirmation }}
           INPUT_PLAN_RUN_ID: ${{ inputs.plan_run_id }}
-          INPUT_DR_SCHEMA_RUN_ID: ${{ inputs.dr_schema_run_id }}
+          INPUT_PREVIEW_RUN_ID: ${{ inputs.preview_run_id }}
           INPUT_INCLUDE_ALL_MIGRATIONS: ${{ inputs.include_all_migrations }}
         shell: bash
         run: |
@@ -149,22 +148,22 @@ jobs:
             echo "::error::Apply requires the successful Production Plan run ID."
             exit 1
           }
-          [[ "$INPUT_DR_SCHEMA_RUN_ID" =~ ^[1-9][0-9]{0,19}$ ]] || {
-            echo "::error::Production Apply requires the successful DR schema Apply run ID."
+          [[ "$INPUT_PREVIEW_RUN_ID" =~ ^[1-9][0-9]{0,19}$ ]] || {
+            echo "::error::Production Apply requires the successful Ephemeral Preview Validation run ID."
             exit 1
           }
           test "$INPUT_INCLUDE_ALL_MIGRATIONS" = "false" || {
-            echo "::error::DR-first Production Apply does not allow out-of-order migrations."
+            echo "::error::Production Apply does not allow out-of-order migrations."
             exit 1
           }
       - name: Validate protected environment configuration
         run: |
           test -n "${SUPABASE_PROJECT_REF:-}" || { echo "::error::Missing SUPABASE_PROJECT_REF"; exit 1; }
           test -n "${APP_BASE_URL:-}" || { echo "::error::Missing APP_BASE_URL"; exit 1; }
-      - name: Validate DR schema predecessor for a manual Production Plan
+      - name: Validate Preview predecessor for a manual Production Plan
         if: github.event_name == 'workflow_dispatch' && !inputs.apply_migrations
         env:
-          INPUT_DR_SCHEMA_RUN_ID: ${{ inputs.dr_schema_run_id }}
+          INPUT_PREVIEW_RUN_ID: ${{ inputs.preview_run_id }}
           INPUT_INCLUDE_ALL_MIGRATIONS: ${{ inputs.include_all_migrations }}
         shell: bash
         run: |
@@ -173,14 +172,27 @@ jobs:
             echo "::error::Only the repository owner may create a Production Plan."
             exit 1
           }
-          [[ "$INPUT_DR_SCHEMA_RUN_ID" =~ ^[1-9][0-9]{0,19}$ ]] || {
-            echo "::error::Manual Production Plan requires the successful DR schema Apply run ID."
+          [[ "$INPUT_PREVIEW_RUN_ID" =~ ^[1-9][0-9]{0,19}$ ]] || {
+            echo "::error::Manual Production Plan requires the successful Ephemeral Preview Validation run ID."
             exit 1
           }
           test "$INPUT_INCLUDE_ALL_MIGRATIONS" = "false" || {
-            echo "::error::DR-first Production Plan does not allow out-of-order migrations."
+            echo "::error::Production Plan does not allow out-of-order migrations."
             exit 1
           }
+      - name: Download successful Preview rehearsal
+        uses: actions/download-artifact@v4
+        with:
+          name: preview-migrations-${{ inputs.preview_run_id }}
+          path: predecessor-preview
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.preview_run_id }}
+      - name: Verify Preview rehearsal before Production database access
+        id: rehearsal
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PREVIEW_RUN_ID: ${{ inputs.preview_run_id }}
+        run: node scripts/ci/verify-preview-rehearsal.mjs
       - name: Download approved Production plan
         if: inputs.apply_migrations
         uses: actions/download-artifact@v4
@@ -194,32 +206,23 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           PRODUCTION_APPROVAL_OPERATION: production-migrations
-          PRODUCTION_APPROVAL_PARAMETERS_JSON: '{"drSchemaRunId":"${{ inputs.dr_schema_run_id }}","includeAllMigrations":false}'
+          PRODUCTION_APPROVAL_PARAMETERS_JSON: ${{ steps.rehearsal.outputs.parameters }}
           PRODUCTION_APPROVAL_PLAN_RUN_ID: ${{ inputs.plan_run_id }}
           PRODUCTION_APPROVAL_RECEIPT_PATH: approved-plan/production-approval.json
         run: node scripts/production-approval.mjs verify
-      - name: Download successful DR schema Apply evidence
-        if: github.event_name == 'workflow_dispatch'
-        uses: actions/download-artifact@v4
-        with:
-          name: production-dr-schema-apply-${{ inputs.dr_schema_run_id }}
-          path: predecessor-dr-schema
-          github-token: ${{ github.token }}
-          run-id: ${{ inputs.dr_schema_run_id }}
-      - name: Verify DR schema completed before the Production Plan or Apply
-        if: github.event_name == 'workflow_dispatch'
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          PRODUCTION_APPROVAL_OPERATION: production-dr-schema
-          PRODUCTION_EVIDENCE_PATH: predecessor-dr-schema/production-dr-schema-evidence.json
-          PRODUCTION_EVIDENCE_RUN_ID: ${{ inputs.dr_schema_run_id }}
-        run: node scripts/production-approval.mjs verify-evidence
       - name: Export temporary database access
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-        run: node scripts/export-dr-database-urls.mjs --primary-only
-      - name: Compare migration history
-        run: supabase migration list --db-url "$SUPABASE_CI_DATABASE_URL"
+        run: node scripts/export-primary-database-url.mjs
+      - name: Compare migration history and validate pending SQL
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          supabase migration list --db-url "$SUPABASE_CI_DATABASE_URL" > "$RUNNER_TEMP/migration-list"
+          node scripts/assert-additive-migration-plan.mjs --migration-list "$RUNNER_TEMP/migration-list" > artifacts/additive-plan.json
+      - name: Require the same pending migrations reviewed in Plan
+        if: inputs.apply_migrations
+        run: cmp approved-plan/additive-plan.json artifacts/additive-plan.json
       - name: Audit global stall codes before planning or applying schema
         run: |
           supabase db query --db-url "$SUPABASE_CI_DATABASE_URL" \
@@ -232,12 +235,15 @@ jobs:
         if: inputs.include_all_migrations
         run: supabase db push --db-url "$SUPABASE_CI_DATABASE_URL" --dry-run --include-all
       - name: Lint remote database before apply
-        run: supabase db lint --db-url "$SUPABASE_CI_DATABASE_URL" --level warning --fail-on warning
+        run: |
+          supabase db lint --db-url "$SUPABASE_CI_DATABASE_URL" --level warning --fail-on warning
+          supabase db lint --db-url "$SUPABASE_CI_DATABASE_URL" --schema public,app_private,internal --level warning --fail-on warning
       - name: Create immutable Production plan receipt
         if: github.event_name == 'push' || !inputs.apply_migrations
         env:
+          GITHUB_TOKEN: ${{ github.token }}
           PRODUCTION_APPROVAL_OPERATION: production-migrations
-          PRODUCTION_APPROVAL_PARAMETERS_JSON: '{"drSchemaRunId":"${{ inputs.dr_schema_run_id }}","includeAllMigrations":false}'
+          PRODUCTION_APPROVAL_PARAMETERS_JSON: ${{ steps.rehearsal.outputs.parameters }}
           PRODUCTION_APPROVAL_RECEIPT_PATH: artifacts/production-approval.json
         run: node scripts/production-approval.mjs create
       - name: Upload Production release plan
@@ -245,7 +251,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: production-release-plan-${{ github.run_id }}
-          path: artifacts/production-approval.json
+          path: |
+            artifacts/production-approval.json
+            artifacts/additive-plan.json
           if-no-files-found: error
           retention-days: 1
       - name: Validate protected Production configuration
@@ -325,7 +333,9 @@ jobs:
         run: supabase migration list --db-url "$SUPABASE_CI_DATABASE_URL"
       - name: Lint remote database after apply
         if: inputs.apply_migrations
-        run: supabase db lint --db-url "$SUPABASE_CI_DATABASE_URL" --level warning --fail-on warning
+        run: |
+          supabase db lint --db-url "$SUPABASE_CI_DATABASE_URL" --level warning --fail-on warning
+          supabase db lint --db-url "$SUPABASE_CI_DATABASE_URL" --schema public,app_private,internal --level warning --fail-on warning
       - name: Re-audit global stall codes after apply
         if: inputs.apply_migrations
         run: |

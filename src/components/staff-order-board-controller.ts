@@ -2,9 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { UserRole } from "@prisma/client";
-import { notifyStaffPrintQueueChanged } from "@/components/staff-auto-print-agent";
+import { notifyStaffCashPayment, notifyStaffPrintQueueChanged } from "@/components/staff-auto-print-agent";
+import { printTimingFor } from "@/lib/print-timing-pilot-client";
 import { useOperationsLocale } from "@/components/operations-locale";
-import type { StaffOrderCheckoutRequest } from "@/components/staff-order-board-checkout";
+import { useStaffCashShift } from "@/components/staff-start-reminder";
+import { StaffOrderRequestError, type StaffOrderCheckoutRequest } from "@/components/staff-order-board-checkout";
 import {
   useStaffOrderCheckout,
 } from "@/components/staff-order-board-checkout-lifecycle";
@@ -120,6 +122,7 @@ export type StaffOrderBoardControllerInput = {
   capacity: StaffOrderPosSnapshot["capacity"];
   workModeDestinations: WorkModeDestination[];
   appVersion: string;
+  printTimingUntil?: number;
 };
 
 export function useStaffOrderBoardController({
@@ -134,6 +137,7 @@ export function useStaffOrderBoardController({
   capacity: initialCapacity,
   workModeDestinations,
   appVersion,
+  printTimingUntil,
 }: StaffOrderBoardControllerInput): StaffOrderBoardPresentationProps {
   const { locale, t } = useOperationsLocale();
   const knownOrderIdsRef = useRef(new Set(initialOrders.map((order) => order.id)));
@@ -152,7 +156,9 @@ export function useStaffOrderBoardController({
   const [pickupLookupMessage, setPickupLookupMessage] = useState("");
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [liveConnection, setLiveConnection] = useState<StaffOrderLiveConnectionState>("connecting");
-  const [message, setMessage] = useState("");
+  const [{ message, messageCode }, setNotice] = useState<{ message: string; messageCode?: string }>({ message: "" });
+  const setMessage = useCallback((text: string, code?: string) => setNotice({ message: text, messageCode: code }), []);
+  const cashShift = useStaffCashShift(stall.slug, hasPermission(account.role, "VIEW_CASH_SHIFT"));
   const [query, setQuery] = useState("");
   const [now, setNow] = useState(initialNow);
   const [alertsEnabled, setAlertsEnabled] = useState(false);
@@ -225,6 +231,9 @@ export function useStaffOrderBoardController({
   });
   const reconcileTimeProposal = timeProposal.reconcile;
   const checkout = useStaffOrderCheckout({
+    cashShiftClosed: cashShift.data?.state.openShift === null,
+    canManageCashShift: cashShift.data?.permissions.canManage ?? hasPermission(account.role, "MANAGE_CASH_SHIFT"),
+    messageCode,
     modules,
     paymentOptions,
     discountOptions,
@@ -289,7 +298,7 @@ export function useStaffOrderBoardController({
       : modifiedOrderCount > 0
         ? t("staff.modifiedOrders", { count: modifiedOrderCount })
         : t("staff.newOrders", { count: newOrderCount }));
-  }, [playConfiguredAlert, t]);
+  }, [playConfiguredAlert, setMessage, t]);
 
   const loadOrderSnapshot = useCallback((signal?: AbortSignal) => loadStaffOrderSnapshot({
     stallId: stall.id,
@@ -331,7 +340,7 @@ export function useStaffOrderBoardController({
         }
       }
     },
-    [],
+    [setMessage],
   );
 
   useEffect(() => startStaffOrderOfflineIntake({
@@ -605,9 +614,12 @@ export function useStaffOrderBoardController({
     order: OrderWithItems,
     checkoutRequest: StaffOrderCheckoutRequest,
   ) {
+    const pilot = modules.print && order.source === "STAFF_POS" ? printTimingFor(stall.slug) : undefined;
+    const trace = pilot?.begin(checkoutUsesCash(checkoutRequest) ? "CASH" : "OTHER");
     const completed = await updateOrder(order.id, "COMPLETED", { checkout: checkoutRequest });
-    if (completed && checkoutUsesCash(checkoutRequest)) notifyCashPaymentCompleted();
-    if (completed && modules.print && order.source !== "OFFLINE_POS") notifyStaffPrintQueueChanged(stall.slug);
+    if (completed && trace) pilot?.success(trace, [order.id]);
+    if (completed && checkoutUsesCash(checkoutRequest)) notifyStaffCashPayment(stall.slug, trace);
+    if (completed && modules.print && order.source !== "OFFLINE_POS") notifyStaffPrintQueueChanged(stall.slug, trace);
     return completed;
   }
 
@@ -620,6 +632,9 @@ export function useStaffOrderBoardController({
     checkoutOrders: OrderWithItems[];
     checkout: StaffOrderCheckoutRequest;
   }) {
+    const pilot = modules.print && checkoutOrders.every((order) => order.source === "STAFF_POS")
+      ? printTimingFor(stall.slug) : undefined;
+    const trace = pilot?.begin(checkoutUsesCash(checkoutRequest) ? "CASH" : "OTHER");
     setUpdatingOrderId(checkoutOrders[0].id);
     setMessage("");
     try {
@@ -631,11 +646,12 @@ export function useStaffOrderBoardController({
       }));
       setOrders((current) => current.filter((order) => !completedIds.has(order.id)));
       setMessage(t("staff.message.mergeDone", { count: completedIds.size }));
-      if (completedIds.size > 0 && modules.print) notifyStaffPrintQueueChanged(stall.slug);
-      if (completedIds.size > 0 && checkoutUsesCash(checkoutRequest)) notifyCashPaymentCompleted();
+      if (completedIds.size > 0 && trace) pilot?.success(trace, [...completedIds]);
+      if (completedIds.size > 0 && modules.print) notifyStaffPrintQueueChanged(stall.slug, trace);
+      if (completedIds.size > 0 && checkoutUsesCash(checkoutRequest)) notifyStaffCashPayment(stall.slug, trace);
       return true;
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : t("staff.error.network"));
+      setMessage(error instanceof Error ? error.message : t("staff.error.network"), error instanceof StaffOrderRequestError ? error.code : undefined);
       return false;
     } finally {
       setUpdatingOrderId(null);
@@ -647,10 +663,6 @@ export function useStaffOrderBoardController({
     return paymentOptions.some((option) => (
       option.id === checkoutRequest.paymentOptionId && option.kind === "CASH"
     ));
-  }
-
-  function notifyCashPaymentCompleted() {
-    window.dispatchEvent(new Event("stallorder:cash-payment-completed"));
   }
 
   async function completePaidOrders(paidOrders: OrderWithItems[]) {
@@ -818,7 +830,7 @@ export function useStaffOrderBoardController({
       controller.stop();
       if (liveControllerRef.current === controller) liveControllerRef.current = null;
     };
-  }, [applyOrderSnapshot, loadOrderSnapshot, stall.id, stall.slug, t]);
+  }, [applyOrderSnapshot, loadOrderSnapshot, setMessage, stall.id, stall.slug, t]);
 
   const filteredOrders = useMemo(
     () => filterStaffOrders(orders, query, locale),
@@ -857,7 +869,7 @@ export function useStaffOrderBoardController({
     newlyDue.forEach((orderId) => remindedPreorderIdsRef.current.add(orderId));
     if (newlyDue.length === 0) return;
     setMessage(t("staff.preorder.reminder", { count: newlyDue.length }));
-  }, [reminderOrderIds, t]);
+  }, [reminderOrderIds, setMessage, t]);
   const futureUnpaidTotal = futureOrders.reduce((sum, order) => (
     sum + (order.paymentStatus === "UNPAID" ? order.total : 0)
   ), 0);
@@ -893,6 +905,7 @@ export function useStaffOrderBoardController({
   );
 
   return {
+    cashShift,
     stall,
     account,
     modules,
@@ -902,6 +915,7 @@ export function useStaffOrderBoardController({
     capacity,
     workModeDestinations,
     appVersion,
+    printTimingUntil,
     filteredOrders: operationalOrders,
     futureOrders,
     futureOrdersExpanded,

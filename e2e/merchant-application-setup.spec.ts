@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 import { hash } from "bcryptjs";
-import { dismissStaffStartReminder, gotoLocalPath } from "./local-navigation";
+import { expectStaffBoardReady, gotoLocalPath } from "./local-navigation";
 
 loadLocalEnv();
 assertLocalDatabase();
@@ -74,8 +74,10 @@ test.describe("商家申請、核准、測試訂單與開放接單", () => {
     await gotoLocalPath(page, `/admin/merchant-applications/${applicationId}`);
     await expect(page.getByRole("heading", { name: "申請流程測試商家" })).toBeVisible();
     await page.getByText("要求補件或核准", { exact: true }).click();
-    page.once("dialog", (dialog) => dialog.accept());
-    await page.getByRole("button", { name: "核准並建立 Trial" }).click();
+    await page.getByRole("button", { name: "核准並建立 Trial", exact: true }).click();
+    const approvalDialog = page.getByRole("dialog", { name: "核准並建立 Trial", exact: true });
+    await expect(approvalDialog).toBeVisible();
+    await approvalDialog.getByRole("button", { name: "核准並建立 Trial", exact: true }).click();
 
     await expect.poll(async () => (await prisma.merchantApplication.findUnique({ where: { id: applicationId } }))?.status).toBe("APPROVED");
     const approved = await prisma.merchantApplication.findUniqueOrThrow({
@@ -187,7 +189,7 @@ test.describe("商家申請、核准、測試訂單與開放接單", () => {
     })).toBe(0);
 
     await gotoLocalPath(page, `/staff/${requestedSlug}`);
-    await dismissStaffStartReminder(page);
+    await expectStaffBoardReady(page);
     const orderSelector = page
       .getByTestId("staff-order-list-pane")
       .getByRole("button")

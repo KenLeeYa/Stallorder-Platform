@@ -130,7 +130,17 @@ for (const [name, command] of Object.entries(packageJson.scripts ?? {})) {
   );
 }
 requireCondition(
-  read("prisma/seed.ts").includes('ALLOW_DEMO_SEED !== "true"'),
+  /export function isLocalQaLoginRateLimitDisabled\([^)]*\)\s*\{\s*if\s*\(environment\.VERCEL_ENV === "production"\)\s*return false;/.test(read("src/lib/security.ts")),
+  "Vercel Production must short-circuit the local QA login rate-limit exception.",
+);
+const seedSource = read("prisma/seed.ts");
+const seedGuards = seedSource.split("const databaseUrl = process.env.DATABASE_URL;")[0];
+requireCondition(
+  /if\s*\(process\.env\.VERCEL_ENV === "production"\)\s*\{\s*throw new Error\(/.test(seedGuards),
+  "prisma/seed.ts must reject Vercel Production before reading the database URL.",
+);
+requireCondition(
+  seedSource.includes('ALLOW_DEMO_SEED !== "true"'),
   "prisma/seed.ts must retain its ALLOW_DEMO_SEED guard.",
 );
 requireCondition(

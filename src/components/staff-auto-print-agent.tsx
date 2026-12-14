@@ -1,10 +1,14 @@
 "use client";
 
 import Script from "next/script";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Printer, TriangleAlert } from "lucide-react";
 import { useOperationsLocale } from "@/components/operations-locale";
 import { csrfHeaders } from "@/lib/csrf-client";
+import {
+  bindPrintTimingPilot, createPrintTimingPilot, printTimingFor, printTimingSpan,
+  type BridgeTiming, type CheckoutTrace,
+} from "@/lib/print-timing-pilot-client";
 import { reportStarWebPrntFailure } from "@/lib/star-webprnt-diagnostics";
 import type {
   PrinterView,
@@ -24,16 +28,24 @@ import {
 
 const printQueueChangedEvent = "stallorder:print-queue-changed";
 
-export function notifyStaffPrintQueueChanged(stallSlug: string) {
+export function notifyStaffPrintQueueChanged(stallSlug: string, trace?: CheckoutTrace) {
+  if (trace) printTimingFor(stallSlug)?.notify(trace);
   window.dispatchEvent(new CustomEvent(printQueueChangedEvent, { detail: stallSlug }));
+}
+
+const cashEvent = "stallorder:cash-payment-completed";
+export function notifyStaffCashPayment(stallSlug: string, trace?: CheckoutTrace) {
+  window.dispatchEvent(trace ? new CustomEvent(cashEvent, { detail: { stallSlug, trace } }) : new Event(cashEvent));
 }
 
 type AgentStatus = "CHECKING" | "READY" | "CONNECTED_NO_RULE" | "UNSUPPORTED" | "NOT_CONFIGURED" | "ERROR";
 export type StaffAutoPrintState = { stallSlug: string; status: AgentStatus; detail: string };
 
-export function StaffAutoPrintAgent({ stallSlug, onStatusChange }: {
+export function StaffAutoPrintAgent({ stallSlug, onStatusChange, printTimingUntil, appVersion = "web" }: {
   stallSlug: string;
   onStatusChange?: (state: StaffAutoPrintState) => void;
+  printTimingUntil?: number;
+  appVersion?: string;
 }) {
   const { t } = useOperationsLocale();
   const [environment, setEnvironment] = useState<ReturnType<typeof detectStarWebPrntEnvironment> | null>(null);
@@ -42,6 +54,9 @@ export function StaffAutoPrintAgent({ stallSlug, onStatusChange }: {
   const [detail, setDetail] = useState("");
   const busyRef = useRef(false);
   const activePrinterRef = useRef<PrinterView | null>(null);
+  const pilot = useMemo(() => printTimingUntil ? createPrintTimingPilot(stallSlug, printTimingUntil, appVersion) : undefined,
+    [stallSlug, printTimingUntil, appVersion]);
+  useEffect(() => pilot ? bindPrintTimingPilot(pilot) : undefined, [pilot]);
 
   useEffect(() => {
     onStatusChange?.({ stallSlug, status, detail });
@@ -85,6 +100,7 @@ export function StaffAutoPrintAgent({ stallSlug, onStatusChange }: {
     async function runAgent() {
       if (busyRef.current || disposed || document.hidden) return;
       busyRef.current = true;
+      const attempt = pilot?.attempt(refreshRequested);
       const checkoutPrinter = refreshRequested ? activePrinterRef.current : null;
       refreshRequested = false;
       let claimedJobId: string | null = null;
@@ -94,7 +110,8 @@ export function StaffAutoPrintAgent({ stallSlug, onStatusChange }: {
         snapshotRequest = controller;
         let refreshed;
         try {
-          refreshed = await postPrintCommand(stallSlug, { operation: "REFRESH" }, controller.signal);
+          refreshed = await observe("refresh", (details) =>
+            postPrintCommand(stallSlug, { operation: "REFRESH" }, controller.signal, details));
         } catch (error) {
           if (controller.signal.aborted) return null;
           throw error;
@@ -111,8 +128,11 @@ export function StaffAutoPrintAgent({ stallSlug, onStatusChange }: {
           return null;
         }
 
-        await probeStarWebPrnt();
-        if (disposed || document.visibilityState === "hidden") return null;
+        await observe("probe", (_, bridge) => probeStarWebPrnt(undefined, bridge));
+        if (disposed || document.visibilityState === "hidden") {
+          pilot?.record(attempt, "agent_hidden", { outcome: "cancelled" });
+          return null;
+        }
         activePrinterRef.current = printer;
         window.localStorage.setItem(`stallorder_printer_${stallSlug}`, printer.id);
         const automatic = hasAutomaticPrintRule(refreshed.state, printer.id);
@@ -132,33 +152,53 @@ export function StaffAutoPrintAgent({ stallSlug, onStatusChange }: {
         setStatus("READY");
         setDetail(t("print.device.detected", { printer: printer.name }));
         if (!job) return null;
-        const claimed = await postPrintCommand<Pick<PrintQueueCommandResponse, "printPayload">>(stallSlug, {
-          operation: "CLAIM",
-          jobId: job.id,
-          printerId: printer.id,
-        });
+        if (attempt) attempt.path = "CLAIM";
+        const claimed = await observe("claim", (details) =>
+          postPrintCommand<Pick<PrintQueueCommandResponse, "printPayload">>(stallSlug, {
+            operation: "CLAIM", jobId: job.id, printerId: printer.id,
+          }, undefined, details));
         return { entityId: job.id, printPayload: claimed.printPayload };
+      }
+
+      function observe<T>(stage: Parameters<typeof printTimingSpan>[2],
+        fn: (diagnostics?: PrintCommandTiming, bridge?: BridgeTiming) => Promise<T>) {
+        const span = printTimingSpan(pilot, attempt, stage);
+        if (!span) return fn();
+        const diagnostics = stage === "claim" && attempt && pilot ? {
+          nonce: pilot.nonce,
+          response: (response: Response, noJob: boolean) => pilot.match(attempt, response, noJob),
+        } : undefined;
+        return timed(span, () => fn(diagnostics, span.bridgeTiming));
       }
 
       try {
         let claimed;
         if (checkoutPrinter) {
           selectedPrinter = checkoutPrinter;
-          await probeStarWebPrnt();
-          if (disposed || document.hidden) return;
-          claimed = await postPrintCommand<{ entityId: string | null; printPayload?: PrintQueueCommandResponse["printPayload"] }>(
-            stallSlug, { operation: "CLAIM_NEXT", printerId: checkoutPrinter.id },
-          );
+          if (attempt) attempt.path = "CLAIM_NEXT";
+          await observe("probe", (_, bridge) => probeStarWebPrnt(undefined, bridge));
+          if (disposed || document.hidden) {
+            pilot?.record(attempt, "agent_hidden", { outcome: "cancelled" });
+            return;
+          }
+          claimed = await observe("claim", (details) =>
+            postPrintCommand<{ entityId: string | null; printPayload?: PrintQueueCommandResponse["printPayload"] }>(
+              stallSlug, { operation: "CLAIM_NEXT", printerId: checkoutPrinter.id }, undefined, details,
+            ));
         } else {
           claimed = await claimFromQueue();
         }
-        if (!claimed?.entityId) return;
+        if (!claimed?.entityId) {
+          pilot?.record(attempt, "agent_end", { outcome: "none" });
+          return;
+        }
         claimedJobId = claimed.entityId;
         if (!claimed.printPayload) throw new Error(t("print.bluetooth.payloadMissing"));
-        await printWithStarWebPrnt(claimed.printPayload.dataBase64);
+        const payload = claimed.printPayload;
+        await observe("send", (_, bridge) => printWithStarWebPrnt(payload.dataBase64, undefined, bridge));
         claimedJobId = null;
         try {
-          await postPrintCommand(stallSlug, { operation: "SUCCESS", jobId: claimed.entityId });
+          await observe("ack_success", () => postPrintCommand(stallSlug, { operation: "SUCCESS", jobId: claimed.entityId }));
         } catch {
           setStatus("ERROR");
           setDetail(t("print.bluetooth.statusUnknown"));
@@ -170,11 +210,9 @@ export function StaffAutoPrintAgent({ stallSlug, onStatusChange }: {
         if (selectedPrinter) reportStarWebPrntFailure(stallSlug, selectedPrinter.id, claimedJobId ? "PRINT" : "PROBE", error);
         if (claimedJobId) {
           try {
-            await postPrintCommand(stallSlug, {
-              operation: "FAIL",
-              jobId: claimedJobId,
-              error: printAgentError(t, error),
-            });
+            await observe("ack_fail", () => postPrintCommand(stallSlug, {
+              operation: "FAIL", jobId: claimedJobId, error: printAgentError(t, error),
+            }));
           } catch {
             // The server lease will mark an unknown result if recording also fails.
           }
@@ -194,30 +232,42 @@ export function StaffAutoPrintAgent({ stallSlug, onStatusChange }: {
       void runAgent();
     }
 
+    function onVisibility() {
+      if (!document.hidden) pilot?.woke("visibility_return");
+      void runAgent();
+    }
+    function onPageShow() {
+      pilot?.woke("pageshow");
+      void runAgent();
+    }
     void runAgent();
     const timer = window.setInterval(() => void runAgent(), 5_000);
-    document.addEventListener("visibilitychange", runAgent);
-    window.addEventListener("pageshow", runAgent);
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("pageshow", onPageShow);
     window.addEventListener(printQueueChangedEvent, handleQueueChanged);
     return () => {
       disposed = true;
       snapshotRequest?.abort();
       window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", runAgent);
-      window.removeEventListener("pageshow", runAgent);
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("pageshow", onPageShow);
       window.removeEventListener(printQueueChangedEvent, handleQueueChanged);
     };
-  }, [environment, scriptReady, stallSlug, t]);
+  }, [environment, scriptReady, stallSlug, t, pilot]);
 
   useEffect(() => {
-    async function handleCashPayment() {
+    async function handleCashPayment(event: Event) {
+      const timingEvent = (event as CustomEvent<{ stallSlug: string; trace: CheckoutTrace }>).detail;
+      const trace = timingEvent?.stallSlug === stallSlug ? timingEvent?.trace : undefined;
       let printer = activePrinterRef.current;
       if (!printer && environment === "STAR_WEBPRNT" && scriptReady) {
         try {
           const refreshed = await postPrintCommand(stallSlug, { operation: "REFRESH" });
           printer = selectAutomaticPrinter(refreshed.state, stallSlug);
           if (printer) {
-            await probeStarWebPrnt();
+            const span = printTimingSpan(pilot, trace, "drawer_probe");
+            if (span) await timed(span, () => probeStarWebPrnt(undefined, span.bridgeTiming));
+            else await probeStarWebPrnt();
             activePrinterRef.current = printer;
           }
         } catch (error) {
@@ -226,9 +276,14 @@ export function StaffAutoPrintAgent({ stallSlug, onStatusChange }: {
           return;
         }
       }
-      if (!printer?.openCashDrawerOnCashPayment) return;
+      if (!printer?.openCashDrawerOnCashPayment) {
+        pilot?.record(trace, "drawer_not_applicable", { outcome: "not_applicable" });
+        return;
+      }
       try {
-        await openStarCashDrawer();
+        const span = printTimingSpan(pilot, trace, "drawer");
+        if (span) await timed(span, () => openStarCashDrawer(undefined, span.bridgeTiming));
+        else await openStarCashDrawer();
         setDetail(t("print.drawer.opened"));
       } catch (error) {
         activePrinterRef.current = null;
@@ -237,11 +292,12 @@ export function StaffAutoPrintAgent({ stallSlug, onStatusChange }: {
         setDetail(printAgentError(t, error));
       }
     }
-    window.addEventListener("stallorder:cash-payment-completed", handleCashPayment);
-    return () => window.removeEventListener("stallorder:cash-payment-completed", handleCashPayment);
-  }, [environment, scriptReady, stallSlug, t]);
+    window.addEventListener(cashEvent, handleCashPayment);
+    return () => window.removeEventListener(cashEvent, handleCashPayment);
+  }, [environment, scriptReady, stallSlug, t, pilot]);
 
   return <>
+    {pilot && environment === "STAR_WEBPRNT" ? <PrintTimingPilotControls pilot={pilot} /> : null}
     {environment === "STAR_WEBPRNT" ? <Script
       src="/vendor/star-webprnt/StarWebPrintTrader-1.2.0.js"
       strategy="afterInteractive"
@@ -273,6 +329,44 @@ export function StaffAutoPrintAgent({ stallSlug, onStatusChange }: {
   </>;
 }
 
+function PrintTimingPilotControls({ pilot }: { pilot: ReturnType<typeof createPrintTimingPilot> }) {
+  const [state, setState] = useState({ active: false, lastRef: "", hasRows: false, eligible: true });
+  const [unavailable, setUnavailable] = useState(false);
+  const refresh = () => setState({ active: pilot.isActive(), lastRef: pilot.lastRef(), hasRows: pilot.hasRows(), eligible: pilot.isEligible() });
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setState({ active: pilot.isActive(), lastRef: pilot.lastRef(), hasRows: pilot.hasRows(), eligible: pilot.isEligible() });
+    }, 1_000);
+    return () => window.clearInterval(timer);
+  }, [pilot]);
+  function download() {
+    const csv = pilot.csv();
+    if (!csv) return;
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "Print_Timing_Pilot.csv";
+    document.body.append(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
+  }
+  if (!state.eligible) return null;
+  return <section aria-label="Print timing pilot" className="flex flex-wrap items-center gap-2 border-y px-2 py-1 text-xs print:hidden">
+    <button type="button" className="rounded border px-2 py-1"
+      onClick={() => {
+        if (pilot.isActive()) pilot.stop();
+        else setUnavailable(!pilot.start());
+        refresh();
+      }}>
+      {state.active ? "停止列印計時" : "開始列印計時"}
+    </button>
+    {state.hasRows && <button type="button" className="rounded border px-2 py-1" onClick={download}>匯出列印計時 CSV</button>}
+    {unavailable && <span role="status">此瀏覽器無法開始匿名計時。</span>}
+    {state.lastRef && <output aria-label="最近配對短碼">{state.lastRef}</output>}
+  </section>;
+}
+
 function selectAutomaticPrinter(state: PrintQueueState, stallSlug: string) {
   const candidates = state.printers.filter((printer) => (
     printer.isEnabled
@@ -291,9 +385,13 @@ export function hasAutomaticPrintRule(state: Pick<PrintQueueState, "rules">, pri
   ));
 }
 
-async function postPrintCommand<T = PrintQueueCommandResponse>(stallSlug: string, command: Record<string, unknown>, signal?: AbortSignal) {
+type PrintCommandTiming = { nonce: string; response: (response: Response, noJob: boolean) => void };
+async function postPrintCommand<T = PrintQueueCommandResponse>(
+  stallSlug: string, command: Record<string, unknown>, signal?: AbortSignal, timing?: PrintCommandTiming,
+) {
   const headers: Record<string, string> = csrfHeaders();
   if (command.operation === "CLAIM") headers["x-print-response"] = "ticket";
+  if (timing?.nonce) headers["x-print-timing-nonce"] = timing.nonce;
   if (["HEARTBEAT", "SUCCESS", "FAIL"].includes(String(command.operation))) headers["x-print-response"] = "ack";
   const response = await fetch(`/api/stalls/${stallSlug}/print-jobs`, {
     method: "POST",
@@ -301,9 +399,23 @@ async function postPrintCommand<T = PrintQueueCommandResponse>(stallSlug: string
     headers,
     body: JSON.stringify(command),
   });
-  const payload = await response.json() as T & { error?: string };
+  const payload = await response.json() as T & { error?: string; entityId?: string | null };
+  // Ignore any diagnostic processing error; the ticket is independent of the pilot.
+  try { timing?.response(response, payload.entityId === null); } catch { /* diagnostic only */ }
   if (!response.ok) throw new Error(payload.error ?? "PRINT_AGENT_REQUEST_FAILED");
   return payload;
+}
+
+function timed<T>(span: NonNullable<ReturnType<typeof printTimingSpan>>, fn: () => Promise<T>) {
+  return fn().then(
+    (value) => { span.finish("ok"); return value; },
+    (error: unknown) => {
+      span.finish(error instanceof StarWebPrntError && error.code === "TIMEOUT" ? "timeout"
+        : error instanceof StarWebPrntError && error.code === "BRIDGE_UNRESPONSIVE" ? "unresponsive"
+          : error instanceof Error && error.name === "AbortError" ? "cancelled" : "error");
+      throw error;
+    },
+  );
 }
 
 function printAgentError(t: ReturnType<typeof useOperationsLocale>["t"], error: unknown) {

@@ -2,6 +2,8 @@ import { test, expect, type Page } from "@playwright/test";
 import { build } from "esbuild";
 import { createServer, type Server } from "node:http";
 import { readFileSync } from "node:fs";
+import { createHmac } from "node:crypto";
+import Papa from "papaparse";
 
 // The native bridge fixture needs Star detection even under the default CI config.
 test.use({ userAgent: "webPRNTSupportMessageHandler iPad", serviceWorkers: "block" });
@@ -19,12 +21,21 @@ test.beforeAll(async () => {
       import { createRoot } from "react-dom/client";
       import { MessageTestProvider } from "./src/test/message-test-provider";
       import { PrintQueueBoard } from "./src/components/print-queue-board";
-      import { StaffAutoPrintAgent } from "./src/components/staff-auto-print-agent";
+      import { StaffAutoPrintAgent, notifyStaffCashPayment, notifyStaffPrintQueueChanged } from "./src/components/staff-auto-print-agent";
+      import { printTimingFor } from "./src/lib/print-timing-pilot-client";
+      window.qaCheckout = (order, payment) => {
+        const pilot = printTimingFor("qa");
+        const trace = pilot?.begin(payment);
+        pilot?.success(trace, [order]);
+        if (payment === "CASH") notifyStaffCashPayment("qa", trace);
+        notifyStaffPrintQueueChanged("qa", trace);
+      };
       const agent = location.pathname === '/agent';
       const state = ${JSON.stringify(state)};
       if (location.search === '?manual') state.printers[0].autoDetectEnabled = false;
       createRoot(document.getElementById('root')).render(<MessageTestProvider initialLocale="zh-TW">
-        {agent ? <StaffAutoPrintAgent stallSlug="qa" /> : <PrintQueueBoard stall={{slug:'qa',name:'QA',currency:'TWD'}} initialState={state} />}
+        {agent ? <StaffAutoPrintAgent stallSlug="qa"
+          printTimingUntil={location.search === '?pilot' ? Date.now() + 600_000 : undefined} appVersion="1234567" /> : <PrintQueueBoard stall={{slug:'qa',name:'QA',currency:'TWD'}} initialState={state} />}
       </MessageTestProvider>);` },
     bundle: true, write: false, format: "iife", jsx: "automatic", define: { "process.env.NODE_ENV": '"production"' },
     plugins: [{ name: "framework-boundaries", setup(builder) {
@@ -58,12 +69,12 @@ async function setup(page: Page, initialMode = "READY", path = "/board", beforeR
     qa.qaNativeSends = [];
     qa.webkit = { messageHandlers: { sendMessageHandler: { postMessage: (raw: string) => {
       qa.qaNativeSends.push(raw);
-      if (qa.qaMode === "SILENT") return;
+      if (qa.qaMode === "SILENT" || (qa.qaMode === "SILENT_TICKET" && raw.includes("G0BA"))) return;
       const message = JSON.parse(raw);
-      const code = qa.qaMode === "BUSY" ? "2001" : qa.qaMode === "READY" ? "0" : "1100";
+      const code = qa.qaMode === "BUSY" ? "2001" : ["READY", "SILENT_TICKET"].includes(qa.qaMode) ? "0" : "1100";
       const status = qa.qaMode === "PAPER_END" ? "0000000000080000" : qa.qaMode === "COVER_OPEN" ? "0000200000000000" : qa.qaMode === "OFFLINE" ? "0000080000000000" : "0000000000000000";
       queueMicrotask(() => qa._onFinish({ url: message.url, htmlCode: 200,
-        response: `&lt;success&gt;${qa.qaMode === "READY"}&lt;/success&gt;&lt;code&gt;${code}&lt;/code&gt;&lt;status&gt;${status}&lt;/status&gt;` }));
+        response: `&lt;success&gt;${["READY", "SILENT_TICKET"].includes(qa.qaMode)}&lt;/success&gt;&lt;code&gt;${code}&lt;/code&gt;&lt;status&gt;${status}&lt;/status&gt;` }));
     } } } };
   }, initialMode);
   await page.route("**/api/stalls/qa/print-jobs", async route => {
@@ -74,7 +85,8 @@ async function setup(page: Page, initialMode = "READY", path = "/board", beforeR
     const current = path.endsWith("?manual") ? { ...state, printers: [{ ...printer, autoDetectEnabled: false }] } : state;
     await route.fulfill({ json: { state: current, ...(command.operation === "TEST_PRINTER" ? { printPayload: { content: "QA", dataBase64: "G0BA" } } : {}) } });
   });
-  await page.goto(origin + path);
+  // The controlled tests deliberately hold the first print-queue fetch.
+  await page.goto(origin + path, { waitUntil: "domcontentloaded" });
   return { commands, errors };
 }
 async function resume(page: Page, mode: string) {
@@ -222,4 +234,113 @@ test("a warm checkout bypasses an outstanding status refresh", async ({ page }) 
   } finally {
     releaseSnapshot();
   }
+});
+
+async function checkout(page: Page, id: string, payment = "OTHER") {
+  await page.evaluate(({ id, payment }) => {
+    (window as unknown as { qaCheckout: (id: string, payment: string) => void }).qaCheckout(id, payment);
+  }, { id, payment });
+}
+
+async function getPilotCsv(page: Page) {
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "匯出列印計時 CSV" }).click(),
+  ]);
+  expect(download.suggestedFilename()).toBe("Print_Timing_Pilot.csv");
+  const path = await download.path();
+  if (!path) throw new Error("QA_CSV_NOT_DOWNLOADED");
+  const raw = readFileSync(path, "utf8");
+  return { raw, rows: Papa.parse<Record<string, string>>(raw, { header: true, skipEmptyLines: true }).data };
+}
+
+for (const usePilot of [false, true]) test(`timing ${usePilot ? "enabled" : "off"} preserves one native send and one success per claimed job`, async ({ page }) => {
+  const { commands, errors } = await setup(page, "READY", usePilot ? "/agent?pilot" : "/agent");
+  await expect.poll(() => commands.some(command => command.operation === "HEARTBEAT")).toBe(true);
+  const claims: string[] = [];
+  const successes: string[] = [];
+  const ticketOrder = ["synthetic-older-private-id", "synthetic-current-private-id"];
+  await page.route("**/api/stalls/qa/print-jobs", async route => {
+    const { operation, jobId } = route.request().postDataJSON();
+    if (operation === "CLAIM_NEXT" && claims.length < 2) {
+      const nonce = route.request().headers()["x-print-timing-nonce"] ?? "";
+      const n = claims.push(nonce);
+      const headers: Record<string, string> = nonce ? {
+        "x-print-timing-job": [createHmac("sha256", nonce).update(ticketOrder[n - 1]).digest("hex"), n === 1 ? 2 : 1, 1, 0].join(","),
+        "x-print-timing-version": "7654321",
+        "server-timing": "print_total;dur=42.5, print_txn;dur=14, print_txn_body;dur=9",
+      } : {};
+      await route.fulfill({ headers, json: { entityId: "ticket-" + n, printPayload: { dataBase64: "G0BA" } } });
+    } else {
+      if (operation === "SUCCESS") successes.push(jobId);
+      await route.fulfill({ json: operation === "CLAIM_NEXT" ? { entityId: null } : { state } });
+    }
+  });
+  if (usePilot) {
+    await expect(page.getByRole("button", { name: "匯出列印計時 CSV" })).toHaveCount(0);
+    await page.getByRole("button", { name: "開始列印計時" }).click();
+  } else {
+    await expect(page.getByRole("button", { name: "開始列印計時" })).toHaveCount(0);
+  }
+  await checkout(page, "synthetic-checkout-that-does-not-own-oldest");
+  await expect.poll(() => successes.length).toBe(1);
+  await checkout(page, ticketOrder[1]);
+  await expect.poll(() => successes.length).toBe(2);
+  expect(successes).toEqual(["ticket-1", "ticket-2"]);
+  expect(await page.evaluate(() => (window as unknown as { qaNativeSends: string[] }).qaNativeSends
+    .filter(message => message.includes("G0BA")).length)).toBe(2);
+  if (usePilot) {
+    expect(claims.every(nonce => /^[0-9a-f-]{36}$/.test(nonce))).toBe(true);
+    await expect(page.getByLabel("最近配對短碼")).not.toBeEmpty();
+    await page.getByRole("button", { name: "停止列印計時" }).click();
+    const { raw, rows } = await getPilotCsv(page);
+    expect(raw).not.toContain(ticketOrder[1]);
+    expect(raw).not.toContain(ticketOrder[0]);
+    expect(raw).not.toContain(claims[0]);
+    expect(raw).not.toContain("G0BA");
+    expect(rows.find(row => row.claim_match === "older_or_other")).toMatchObject({
+      checkout_ref: "", expected_copies: "2", api_revision: "7654321", server_txn_ms: "14.0",
+    });
+    expect(rows.find(row => row.claim_match === "matched")).toMatchObject({
+      expected_copies: "1", page_revision: "1234567", api_revision: "7654321",
+    });
+    expect(rows.filter(row => row.stage === "send" && row.outcome === "ok")).toHaveLength(2);
+    expect(rows.filter(row => row.stage === "ack_success" && row.outcome === "ok")).toHaveLength(2);
+  } else {
+    expect(claims).toEqual(["", ""]);
+  }
+  expect(errors).toEqual([]);
+});
+
+test("pageshow wake and native ticket timeout produce a failed ACK without an automatic replay", async ({ page }) => {
+  const { commands, errors } = await setup(page, "SILENT_TICKET", "/agent?pilot");
+  await expect.poll(() => commands.some(command => command.operation === "HEARTBEAT")).toBe(true);
+  await page.getByRole("button", { name: "開始列印計時" }).click();
+  const operations: string[] = [];
+  const order = { id: "qa-wake-job", status: "PENDING", printRule: { autoPrint: true }, printer };
+  await page.route("**/api/stalls/qa/print-jobs", async route => {
+    const { operation } = route.request().postDataJSON();
+    operations.push(operation);
+    if (operation === "CLAIM") {
+      const nonce = route.request().headers()["x-print-timing-nonce"];
+      expect(nonce).toBeTruthy();
+      await route.fulfill({ headers: { "x-print-timing-job": "-,1,1,0" }, json: { entityId: order.id, printPayload: { dataBase64: "G0BA" } } });
+    } else {
+      await route.fulfill({ json: { state: { ...state, jobs: [order], rules: [{ printerId: printer.id, autoPrint: true, isEnabled: true }] } } });
+    }
+  });
+  await page.evaluate(() => window.dispatchEvent(new Event("pageshow")));
+  const sentTickets = () => page.evaluate(() => (window as unknown as { qaNativeSends: string[] }).qaNativeSends
+    .filter(message => message.includes("G0BA")).length);
+  await expect.poll(sentTickets).toBe(1);
+  await page.clock.fastForward(30_100);
+  await expect.poll(() => operations.filter(op => op === "FAIL").length).toBe(1);
+  await page.clock.fastForward(6_000);
+  expect(await sentTickets()).toBe(1);
+  expect(operations.filter(op => ["CLAIM", "SUCCESS", "FAIL", "RETRY"].includes(op))).toEqual(["CLAIM", "FAIL"]);
+  await page.getByRole("button", { name: "停止列印計時" }).click();
+  const { rows } = await getPilotCsv(page);
+  expect(rows.find(row => row.stage === "send")).toMatchObject({ wake: "pageshow", claim_path: "CLAIM", outcome: "timeout" });
+  expect(rows.find(row => row.stage === "ack_fail")).toMatchObject({ outcome: "ok" });
+  expect(errors).toEqual([]);
 });

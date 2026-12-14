@@ -105,3 +105,7 @@ A successful online checkout on the same staff device requests a WebPRNT queue r
 The automatic WebPRNT agent probes the selected printer before claiming a pending ticket. Its ticket-only claim updates the printer heartbeat in the same transaction as the claim and returns the immutable print payload. Idle agents still send a heartbeat. Print Center commands retain their full queue response.
 
 On a paid checkout signal the connected automatic WebPRNT agent probes its device and directly claims the oldest eligible pending ticket for that printer. The serializable claim checks the current rule, tenant, stall, printer and attempt budget. It returns the existing immutable payload when available. Polls and first connection still discover the printer normally.
+
+## Optional Star WebPRNT print timing
+
+See [the timing pilot runbook](PRINT_TIMING_PILOT.md). The pilot is off by default and does not change printing, acknowledgement, or recovery.

@@ -1,5 +1,5 @@
 import type { CancellationReason, OrderItemStatus } from "@prisma/client";
-import type { StaffOrderCheckoutRequest } from "@/components/staff-order-board-checkout";
+import { StaffOrderRequestError, type StaffOrderCheckoutRequest } from "@/components/staff-order-board-checkout";
 import { csrfHeaders } from "@/lib/csrf-client";
 import { staffStatusOptions, type StaffOrderDto } from "@/lib/orders";
 import type { OfflineOrder, OfflineOrderState } from "@/offline/offline-order-contract";
@@ -94,10 +94,11 @@ export async function transitionStaffOrderStatus(input: ProductionTransport & {
   const payload = await response.json() as {
     order?: StaffOrderDto;
     error?: string;
+    code?: string;
     completionPendingPrint?: boolean;
     completionPendingFulfillment?: boolean;
   };
-  if (!response.ok) throw new Error(payload.error ?? "目前無法更新訂單。");
+  if (!response.ok) throw new StaffOrderRequestError(payload.error ?? "目前無法更新訂單。", payload.code);
   if (input.status === "COMPLETED" && payload.completionPendingFulfillment) {
     if (!payload.order) throw new Error("目前無法更新訂單。");
     return {

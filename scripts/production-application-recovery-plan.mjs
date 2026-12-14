@@ -31,13 +31,13 @@ const SOURCE_SCOPES = ["prisma", "supabase", "src/server/resilience", "src/lib/d
   "src/app/api/assets/offline-menus/[...objectPath]/route.ts", "src/app/api/assets/product-images/[...objectPath]/route.ts",
   "src/app/api/merchant/organizations/[organizationId]/catalog/image/route.ts", "src/app/api/merchant/stalls/[stallId]/alert-sound/route.ts",
   "src/app/api/merchant/stalls/[stallId]/cover-image/route.ts", "src/app/api/stalls/[stallSlug]/alert-sound/route.ts",
-  "next.config.ts", "vercel.json", "src/server/database/read-router.ts", "src/app/auth/callback/route.ts", "src/server/auth/oauth/login-method-availability.ts"];
+  "next.config.ts", "src/server/database/read-router.ts", "src/app/auth/callback/route.ts", "src/server/auth/oauth/login-method-availability.ts"];
 
 const CURRENT_PRIMARY = Object.freeze({
-  id: "dpl_GKZt16PQSufjBc15juR6b78VoHas",
-  sha: "7a0c7867e3e076558b1f23e162f047a0f04a7792",
-  planRun: "46130124605",
-  requestedAt: 1795859611692,
+  id: "dpl_Q3ranmMfNe9uKiFUm5o6zeRQ1SmT",
+  sha: "94d1002991ee78b4164b79f1e07ea3459f6c5b8b",
+  planRun: "48639119223",
+  requestedAt: 1796936819136,
 });
 
 export function assertPlanPrimary(owner, deployment) {
@@ -167,12 +167,20 @@ async function main() {
     verifyRecoveryProvenance({ run, bytes: Buffer.from(originReceiptBase64, "base64") });
     // The app-only recovery must have exactly the same database/schema/Edge/resilience contracts.
     try {
-      execFileSync("git", ["diff", "--quiet", RECOVERY.sha, env.GITHUB_SHA, "--", ...SOURCE_SCOPES.map(path => `:(literal)${path}`), ":(exclude,literal)src/server/resilience/health-authorization.ts"], { stdio: "pipe", timeout: 15000,
+      execFileSync("git", ["diff", "--quiet", RECOVERY.sha, env.GITHUB_SHA, "--", ...SOURCE_SCOPES.map(path => `:(literal)${path}`), ":(exclude,literal)src/server/resilience/health-authorization.ts", ":(exclude,literal)prisma/seed.ts"], { stdio: "pipe", timeout: 15000,
         env: { PATH: env.PATH, ...(env.SystemRoot ? { SystemRoot: env.SystemRoot } : {}) } });
+      // Byte-identical to the recovery artifact, with Git deployment disabled only for main.
+      const vercelEntry = execFileSync("git", ["ls-tree", env.GITHUB_SHA, "--", "vercel.json"],
+        { encoding: "utf8", timeout: 15000, env: { PATH: env.PATH, ...(env.SystemRoot ? { SystemRoot: env.SystemRoot } : {}) } });
+      if (vercelEntry.trim() !== "100644 blob 2b71cb646415daaf0d8f3962c0e7cefd1723936d\tvercel.json") fail("RELEASE_RECOVERY_SOURCE_INCOMPATIBLE");
       // The approved health change only forwards the diagnostic rate-limit cleanup mode.
       const healthBlob = execFileSync("git", ["rev-parse", env.GITHUB_SHA + ":src/server/resilience/health-authorization.ts"],
         { encoding: "utf8", timeout: 15000, env: { PATH: env.PATH, ...(env.SystemRoot ? { SystemRoot: env.SystemRoot } : {}) } });
       if (healthBlob.trim() !== "b510fb96578db6d79919decd38d8714008a0adc8") fail("RELEASE_RECOVERY_SOURCE_INCOMPATIBLE");
+      // The only seed change since the recovery artifact is the Vercel Production demo-seed guard.
+      const seedBlob = execFileSync("git", ["rev-parse", env.GITHUB_SHA + ":prisma/seed.ts"],
+        { encoding: "utf8", timeout: 15000, env: { PATH: env.PATH, ...(env.SystemRoot ? { SystemRoot: env.SystemRoot } : {}) } });
+      if (seedBlob.trim() !== "3b994a2ce25e7c2ca8fba05f968e912a4209cb3a") fail("RELEASE_RECOVERY_SOURCE_INCOMPATIBLE");
     } catch { fail("RELEASE_RECOVERY_SOURCE_INCOMPATIBLE"); }
     const api = p => read(`https://api.vercel.com${p}`, vercelToken);
     const config = await readConfiguration(api);

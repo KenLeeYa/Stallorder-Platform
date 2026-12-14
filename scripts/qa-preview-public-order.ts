@@ -127,6 +127,12 @@ async function main() {
     await expect(page).toHaveURL(/\/order\/sto_/);
     await expect(page.getByTestId("public-order-tracker-header")).toBeVisible();
     assert.equal(errors.length, 0, "PREVIEW_QR_BROWSER_ERROR");
+    if (process.env.QA_PRINT_TIMING_PILOT === "true") {
+      phase = "hosted-print-timing-pilot";
+      const { verifyPreviewWebPrntClaim } = await import("./qa-preview-webprnt-claim");
+      const report = await verifyPreviewWebPrntClaim(prisma, browser, base.origin, headers, sourceSha, ref, orderId, "timing-pilot");
+      await writeFile("artifacts/preview-print-timing.json", JSON.stringify(report, null, 2));
+    }
     if (process.env.QA_WEBPRNT_CLAIM_NEXT === "true") {
       phase = "webprnt-claim-latency";
       const { verifyPreviewWebPrntClaim } = await import("./qa-preview-webprnt-claim");

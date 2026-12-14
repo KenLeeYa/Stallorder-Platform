@@ -81,6 +81,7 @@ const zhTWMessages = {
   "login.application.apply": "使用已驗證帳號申請開通",
   "login.application.unavailable": "申請開通暫時無法使用",
   "login.application.description": "申請開通需具備已驗證的聯絡電子郵件；已受邀成為店員或廚房人員請直接登入。",
+  "notFound.homeByRole": "回到我的工作頁",
 } as const;
 
 export type AppMessageKey = keyof typeof zhTWMessages;
@@ -166,6 +167,7 @@ const appMessageCatalog = createMessageCatalog(zhTWMessages, {
     "login.application.apply": "Apply with a verified account",
     "login.application.unavailable": "Applications are temporarily unavailable",
     "login.application.description": "Applications require a verified contact email. Invited staff and kitchen users can sign in directly.",
+    "notFound.homeByRole": "Go to my workspace",
   },
   ja: {
     "shell.skipToMain": "メインコンテンツへ移動",
@@ -247,6 +249,7 @@ const appMessageCatalog = createMessageCatalog(zhTWMessages, {
     "login.application.apply": "認証済みアカウントで利用申請",
     "login.application.unavailable": "利用申請は一時的に停止中です",
     "login.application.description": "利用申請には認証済みの連絡用メールアドレスが必要です。招待済みのスタッフとキッチン担当者はそのままログインできます。",
+    "notFound.homeByRole": "自分のワークスペースへ",
   },
   ko: {
     "shell.skipToMain": "본문으로 건너뛰기",
@@ -328,6 +331,7 @@ const appMessageCatalog = createMessageCatalog(zhTWMessages, {
     "login.application.apply": "인증된 계정으로 신청",
     "login.application.unavailable": "현재 신청할 수 없습니다",
     "login.application.description": "신청에는 인증된 연락처 이메일이 필요합니다. 초대받은 직원과 주방 담당자는 바로 로그인할 수 있습니다.",
+    "notFound.homeByRole": "내 작업 공간으로",
   },
   vi: {
     "shell.skipToMain": "Chuyển đến nội dung chính",
@@ -409,6 +413,7 @@ const appMessageCatalog = createMessageCatalog(zhTWMessages, {
     "login.application.apply": "Đăng ký bằng tài khoản đã xác minh",
     "login.application.unavailable": "Tạm thời chưa thể đăng ký",
     "login.application.description": "Đăng ký yêu cầu email liên hệ đã xác minh. Nhân viên và bộ phận bếp đã được mời có thể đăng nhập trực tiếp.",
+    "notFound.homeByRole": "Về không gian làm việc của tôi",
   },
   th: {
     "shell.skipToMain": "ข้ามไปยังเนื้อหาหลัก",
@@ -490,6 +495,7 @@ const appMessageCatalog = createMessageCatalog(zhTWMessages, {
     "login.application.apply": "สมัครด้วยบัญชีที่ยืนยันแล้ว",
     "login.application.unavailable": "ระงับการสมัครชั่วคราว",
     "login.application.description": "การสมัครต้องใช้อีเมลติดต่อที่ยืนยันแล้ว พนักงานและทีมครัวที่ได้รับเชิญสามารถเข้าสู่ระบบได้ทันที",
+    "notFound.homeByRole": "ไปยังพื้นที่ทำงานของฉัน",
   },
 });
 

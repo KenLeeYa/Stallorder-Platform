@@ -5,24 +5,11 @@
 1. **Server authority**: the server owns principal scope, tenant/stall resolution, catalog/version eligibility, prices, bundles, modifiers, discounts, taxes, capacity, order transitions, payment state, pickup-code allocation, lottery eligibility, and integration deduplication.
 2. **One domain contract**: QR, Staff, Kitchen, Merchant, Platform Admin, and native mobile may have different presentation layers but share versioned domain services/contracts. Avoid duplicated business logic in clients.
 3. **Fail closed**: missing provider credentials, disabled feature flags, stale menu versions, invalid origins, unauthorized tenants, or failed dependencies must not silently permit writes.
-4. **Additive data evolution**: use forward-only, expand/contract migrations. Verify fresh rebuild, existing-production upgrade, DR compatibility, RLS/grants, and rollback/forward recovery.
+4. **Additive data evolution**: use forward-only, expand/contract migrations. Verify fresh rebuild, existing-production upgrade, Preview migration compatibility, RLS/grants, and rollback/forward recovery.
 5. **Observable state machines**: orders, KDS, printing, payments, delivery synchronization, reservations, and notifications use idempotency, explicit transitions, audit events, retry/dead-letter behavior, and reconciliation.
 6. **Responsive by contract**: phone/tablet/desktop is part of feature acceptance, not deferred polish.
 7. **Capability before exposure**: hardware, OAuth/login, Passkeys, payment, delivery, translation, and e-invoice controls are shown only when the server can prove the required capability/configuration. A visible but unwired module is a defect.
 8. **Locale completeness**: UI messages and tenant-owned display data share a locale/version contract; publication validates enabled-locale completeness instead of leaking source-language strings.
-
-## Vercel DR project provisioning boundary
-
-- Vercel `Create Project` MUST omit `ssoProtection`. It creates a Git-unlinked project with no deployment, custom domain, alias, or DNS binding.
-- Capture the returned project ID and verify that exact project under the intended account/team before any later mutation. Names, URLs, or a newly listed project are not substitutes for the exact ID.
-- Use `Update Existing Project` on that exact ID to PATCH `ssoProtection.deploymentType=all`, then read back the same project and require the value to remain exactly `all`.
-- Only after the PATCH and read-back pass may the workflow link Git, deploy, or bind a domain, alias, or DNS record.
-- If PATCH or read-back fails, delete only the exact project ID created by that attempt, verify rollback completion, and stop. Never retry by degrading to `all_except_custom_domains` or by linking/deploying first.
-- Create the Plan-bound Cloudflare CNAME as DNS-only (`proxied=false`) and read back its exact record ID, name, type, and normalized content. Do not create the record as proxied or replace it with a second record while Vercel validates the direct target.
-- Wait until Vercel reports the custom domain with `misconfigured=false`; only then PATCH that same Cloudflare record ID to `proxied=true` and read back the unchanged identity plus `proxied=true` before testing the protected hostname.
-- Authenticated generated-deployment probes that use `vercel curl` MUST rely on the workflow-scoped `VERCEL_TOKEN` environment variable. Do not pass an explicit `--token`; Vercel CLI 56.3.1 forwards it to the underlying curl process and aborts the probe before the request runs.
-- If a protected DR Apply fails after remote mutations begin, roll back and read back every resource by its exact recorded identity. The tracked CNAME may legitimately be in either the DNS-only or proxied phase, but rollback accepts either only when record ID, name, type, and normalized content all match. A generic cleanup result is not proof that Vercel, domain/DNS, Cloudflare Access, QA-token, or prior-binding state was restored or removed as intended.
-- Any source or workflow correction after a failed Apply requires a fresh immutable Plan bound to the corrected commit and tree. Never retry with the failed Apply's Plan, receipt, or run ID.
 
 ## Performance investigation order
 
@@ -65,7 +52,7 @@ For a release or broad architecture change, cover at least:
 - privacy and retention for lottery device tokens, audit logs, customer contact/delivery data;
 - printer/bridge capability, print payload injection, vendor callback authenticity, drawer-command authorization, and hardware-status log redaction;
 - e-invoice tenant relationships, tax identity separation, provider state transitions, number/track allocation, void/allowance audit, and disabled live-write flags;
-- DR replication contract and evidence integrity.
+- Primary writer fencing and Preview evidence integrity.
 
 ## Tenant-isolation rules
 
@@ -83,7 +70,7 @@ For a release or broad architecture change, cover at least:
 - Unexpected errors are logged server-side with redaction and correlation; responses never include stack, SQL, secret, token, provider payload, or internal host.
 - Browser exception reporting accepts only same-origin, bounded structured events with an application-generated random event ID, top-level route/surface, allowlisted error class, and framework digest where available. It never accepts browser-supplied raw message, stack, request body, customer contact, token, URL query, or arbitrary metadata. Server request instrumentation follows the same redaction boundary.
 - Mutations use idempotency and optimistic concurrency/version checks where duplicate or stale actions are harmful.
-- Public-order token derivation, abuse hashing, and Turnstile verification use verified originals through masked release automation. The application and its Edge functions receive the same values. Primary/DR database and provider credentials remain isolated; the three public-order runtime secrets are deliberately synchronized under the current protected DR Plan to preserve replicated customer-order continuity. DR readiness requires target digest readback and reviewed Edge deployment, not only database catch-up. No secret value or masking directive enters logs, plans, artifacts, or client bundles.
+- Public-order token derivation, abuse hashing, and Turnstile verification use verified originals through masked release automation. The application and its Edge functions receive the same values. Primary and Preview credentials remain isolated. Verify each application/Edge pair against its own target before release. No secret value or masking directive enters logs, plans, artifacts, or client bundles.
 - Lost public-order originals may be recovered only through the reviewed `production-public-order-secret-recovery` operation: current owner/Plan/commit/tree/project/digest/recipient binding, JWT plus service-role and random nonce, five-minute maximum lifetime, AES-GCM envelope wrapped to a local-only RSA private key, and exact temporary-function deletion readback before artifact publication. The service-role authorization fingerprint must come from the trusted management API key used for that invocation, not a potentially different built-in runtime key. Plans contain fingerprints only; artifacts contain authenticated ciphertext only. Plaintext originals never enter logs, plans, artifacts, or client bundles. Recovery does not rotate keys or alter customer orders.
 - Public-order mutation recovery across application and canonical Edge runtimes never treats a tracking token/hash as authorization by itself. The canonical runtime first validates the exact tracking token and device token plus origin, IP/protocol policy, operation ID, and order scope; only that affirmative result may authorize a tenant-scoped lookup by tracking hash. Canonical timeout/unavailability fails closed and wrong-device responses remain indistinguishable from missing orders.
 

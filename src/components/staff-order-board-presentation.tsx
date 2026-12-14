@@ -1,5 +1,7 @@
 "use client";
 
+import { StaffStartReminder, type useStaffCashShift } from "@/components/staff-start-reminder";
+import { staffStartReminderPolicy } from "@/components/staff-start-reminder-state";
 import { StaffOrderEditProductPicker, type ConfiguredEditProduct } from "@/components/staff-order-edit-product-picker";
 import type { OrderItemStatus, OrderStatus, UserRole } from "@prisma/client";
 import { useState } from "react";
@@ -173,6 +175,7 @@ type Actions = {
 };
 
 export type StaffOrderBoardPresentationProps = {
+  cashShift: ReturnType<typeof useStaffCashShift>;
   stall: Stall;
   account: { displayName: string; role: UserRole };
   modules: StaffOrderPosSnapshot["modules"];
@@ -182,6 +185,7 @@ export type StaffOrderBoardPresentationProps = {
   capacity: StaffOrderPosSnapshot["capacity"];
   workModeDestinations: WorkModeDestination[];
   appVersion: string;
+  printTimingUntil?: number;
   filteredOrders: StaffOrderDto[];
   futureOrders: StaffOrderDto[];
   futureOrdersExpanded: boolean;
@@ -256,6 +260,7 @@ export function StaffOrderBoardPresentation(props: StaffOrderBoardPresentationPr
     <main className={`mx-auto min-h-screen w-full px-4 py-3 ${fullViewportBoard ? "md:px-3" : "max-w-[1600px] md:px-6 md:py-5 xl:px-8"}`}>
       <div data-testid="staff-primary-workspace" className={fullViewportBoard ? "md:flex md:h-[calc(100dvh-1.5rem)] md:min-h-0 md:flex-col" : undefined}>
       <StaffOrderBoardToolbar
+        cashShift={props.cashShift}
         stall={stall}
         account={account}
         modules={props.modules}
@@ -274,7 +279,8 @@ export function StaffOrderBoardPresentation(props: StaffOrderBoardPresentationPr
         actions={actions}
         t={t}
       />
-      {props.modules.print && account.role !== "KITCHEN" ? <StaffAutoPrintAgent key={stall.slug} stallSlug={stall.slug} onStatusChange={setPrinterState} /> : null}
+      {props.modules.print && account.role !== "KITCHEN" ? <StaffAutoPrintAgent key={stall.slug} stallSlug={stall.slug} onStatusChange={setPrinterState}
+        printTimingUntil={props.printTimingUntil} appVersion={props.appVersion} /> : null}
       {props.modules.kds ? <StaffOrderBatchBars
         selectedItems={selectedItems}
         canUpdateSelection={props.canUpdateSelection}
@@ -393,6 +399,7 @@ type StaffOrderBoardToolbarProps = Pick<
   | "modules"
   | "orderCatalog"
   | "capacity"
+  | "cashShift"
   | "workModeDestinations"
   | "appVersion"
   | "query"
@@ -418,6 +425,7 @@ type StaffOrderBoardToolbarProps = Pick<
 };
 
 function StaffOrderBoardToolbar({
+  cashShift,
   stall,
   account,
   modules,
@@ -457,7 +465,7 @@ function StaffOrderBoardToolbar({
     }));
   return (
     <>
-      <header data-testid="staff-sticky-header" className="sticky top-0 z-50 -mx-4 min-w-0 overflow-x-clip overflow-y-visible border-b border-stone-200 bg-white px-4 pb-1 shadow-sm print:static print:border-0 print:bg-transparent print:px-0 print:shadow-none sm:mx-0 sm:px-0">
+      <header data-testid="staff-sticky-header" className="safe-area-sticky-top sticky top-0 z-50 -mx-4 min-w-0 overflow-x-clip overflow-y-visible border-b border-stone-200 bg-white px-4 pb-1 shadow-sm print:static print:border-0 print:bg-transparent print:px-0 print:shadow-none sm:mx-0 sm:px-0">
         <div className="flex min-h-11 min-w-0 flex-wrap items-center justify-between gap-2 py-1 print:hidden min-[360px]:flex-nowrap sm:gap-4">
           <div className="min-w-0 flex-1 basis-32">
             <h1 className="truncate text-sm font-semibold sm:text-base">{stall.name}</h1>
@@ -500,6 +508,7 @@ function StaffOrderBoardToolbar({
             data-printer-status={printerState?.status ?? "CHECKING"}
             className={`${staffFunctionTileClass} relative border ${printerConnected ? "border-teal-700 bg-teal-50 text-teal-800" : printerNeedsAttention ? "border-amber-400 bg-amber-50 text-amber-900" : "border-stone-300 bg-white text-stone-700"}`}
           ><Printer className={staffFunctionIconClass} />{printerNeedsAttention ? <span aria-hidden="true" className="absolute right-1 top-1 h-2 w-2 rounded-full bg-amber-600" /> : null}<span className="sr-only">{t("staff.action.printQueue")}</span></Link> : null}
+          {modules.kds && hasPermission(role, "VIEW_KDS") ? <Link href={`/kitchen?stall=${encodeURIComponent(stall.slug)}`} title="廚房看板" className={`${staffFunctionTileClass} min-h-11 border border-stone-300 bg-white text-stone-700`}><ChefHat className={staffFunctionIconClass} /><span className="sr-only">廚房看板</span></Link> : null}
           {hasPermission(role, "MANAGE_CASH_SHIFT") ? <Link href={`/staff/${stall.slug}/cash`} title={t("staff.action.cashShift")} className={`${staffFunctionTileClass} border border-stone-300 bg-white text-stone-700`}><WalletCards className={staffFunctionIconClass} /><span className="sr-only">{t("staff.action.cashShift")}</span></Link> : null}
           {capacity ? <StaffCapacityControl stallSlug={stall.slug} initialData={capacity} compact /> : null}
         </div>
@@ -519,6 +528,7 @@ function StaffOrderBoardToolbar({
           </nav>
         </MobileSeniorActionMenu>
       </header>
+      <StaffStartReminder stallSlug={stall.slug} canUseAttendance={staffStartReminderPolicy(role).attendanceRequired} cashShift={cashShift} />
       <OfflineQueueStatus stallId={stall.id} stallSlug={stall.slug} onSynchronized={actions.onSynchronized} />
       {message ? <p role="status" className="mt-4 text-sm text-stone-700 print:hidden">{message}</p> : null}
       <div className="mt-4 flex flex-col gap-2 sm:mt-5 sm:flex-row sm:items-center sm:justify-between sm:gap-3 print:hidden">
@@ -1068,7 +1078,7 @@ function StaffPosComposerAndDialogs({ stall, account, modules, paymentOptions, d
           </section>
         </div>
       ) : null}
-      <StaffOrderCheckoutDialog controller={checkout} updatingOrderId={updatingOrderId} currency={stall.currency} cashShiftHref={`/staff/${stall.slug}/cash`} message={message} />
+      <StaffOrderCheckoutDialog controller={checkout} updatingOrderId={updatingOrderId} currency={stall.currency} cashShiftHref={`/staff/${encodeURIComponent(stall.slug)}/cash`} message={message} />
       <StaffOrderTimeProposalDialog controller={timeProposal} orders={orders} updatingOrderId={updatingOrderId} />
       <StaffOrderManualPickupDialog controller={manualPickup} orders={orders} verifyingPickupOrderId={verifyingPickupOrderId} />
       <StaffOrderCancellationDialog controller={cancellation} updatingOrderId={updatingOrderId} />

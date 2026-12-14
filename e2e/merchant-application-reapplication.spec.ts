@@ -153,8 +153,9 @@ test.describe("撤回後重新申請與平台追蹤", () => {
     await login(page, adminEmail);
     await page.goto("/admin/merchant-applications?status=WITHDRAWN");
     const withdrawnRow = page.getByRole("row").filter({ hasText: withdrawn.applicationNumber });
-    await expect(withdrawnRow.getByRole("link", { name: "查看紀錄" })).toBeVisible();
-    await withdrawnRow.getByRole("link", { name: "查看紀錄" }).click();
+    const viewRecord = withdrawnRow.getByRole("link", { name: "查看", exact: true });
+    await expect(viewRecord).toBeVisible();
+    await viewRecord.click();
 
     await expect(page.getByRole("heading", { name: "案件處理" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "此案件已結束" })).toBeVisible();

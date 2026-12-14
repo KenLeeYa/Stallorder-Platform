@@ -9,13 +9,13 @@ import { RECOVERY, verifyRecoveryProvenance, recoveryPlanParameters, assertRecov
 
 test("requires the exact settled Vercel job for the current Primary deployment", () => {
   const deployment = {
-    id: "dpl_GKZt16PQSufjBc15juR6b78VoHas", projectId: "prj_uoG4FNJIgnF1LdKRiXnfRaieXnUP",
+    id: "dpl_Q3ranmMfNe9uKiFUm5o6zeRQ1SmT", projectId: "prj_uoG4FNJIgnF1LdKRiXnfRaieXnUP",
     ownerId: "team_MMfsiG94K9Zy3e6w7Ccc9xY4", target: "production", readyState: "READY", source: "cli",
-    meta: { githubCommitSha: "7a0c7867e3e076558b1f23e162f047a0f04a7792",
-      git_commit: "7a0c7867e3e076558b1f23e162f047a0f04a7792",
-      approval_plan_run_id: "46130124605", release_mode: "application_only" },
+    meta: { githubCommitSha: "94d1002991ee78b4164b79f1e07ea3459f6c5b8b",
+      git_commit: "94d1002991ee78b4164b79f1e07ea3459f6c5b8b",
+      approval_plan_run_id: "48639119223", release_mode: "application_only" },
   };
-  const job = { type: "promote", jobStatus: "succeeded", toDeploymentId: deployment.id, requestedAt: 1795859611692 };
+  const job = { type: "promote", jobStatus: "succeeded", toDeploymentId: deployment.id, requestedAt: 1796936819136 };
   const owner = { targets: { production: { id: deployment.id } }, lastAliasRequest: job };
   assert.doesNotThrow(() => assertPlanPrimary(owner, deployment));
   const oldSha = "bdd968cf3fceb6d392e003e32d8f602f633f7541";
@@ -38,7 +38,7 @@ const RECOVERY_CREATED_AT = 1794833467254;
 const RECOVERY_ENV_NAMES = ["AI_TRANSLATION_PROVIDER","ALLOW_DEMO_SEED","AUDIT_IP_HASH_SECRET","AUTH_PROJECT_CODE","AZURE_TRANSLATOR_KEY","AZURE_TRANSLATOR_REGION","BACKEND_ACTIVE_TARGET","CATALOG_TRANSLATION_ENABLED","CRON_API_SECRET","CRON_SECRET","DATABASE_URL","DIRECT_URL","GOOGLE_MAPS_EMBED_API_KEY","LINE_CHANNEL_ID","LINE_CHANNEL_SECRET","LINE_REDIRECT_URI","LOCAL_QA_DISABLE_LOGIN_RATE_LIMIT","NEXT_DEPLOYMENT_ID","NEXT_PUBLIC_APP_URL","NEXT_PUBLIC_GOOGLE_LOGIN_ENABLED","NEXT_PUBLIC_SUPABASE_FUNCTIONS_URL","NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY","NEXT_PUBLIC_SUPABASE_URL","NEXT_PUBLIC_TURNSTILE_SITE_KEY","NX_DAEMON","OAUTH_STATE_SECRET","OPENAI_API_KEY","OPENAI_TRANSLATION_ENABLED","OPENAI_TRANSLATION_MODEL","PRIMARY_SUPABASE_SECRET_KEY","PRIMARY_SUPABASE_URL","PROMOTION_EPOCH","REPORT_DELIVERY_MODE","SUPABASE_SECRET_KEY","TRUSTED_CLIENT_IP_HEADER","TURBO_CACHE","TURBO_DOWNLOAD_LOCAL_ENABLED","TURBO_PLATFORM_ENV","TURBO_REMOTE_ONLY","TURBO_RUN_SUMMARY","VERCEL","VERCEL_AUTOMATION_BYPASS_SECRET","VERCEL_CACHE_HANDLER_MEMORY_CACHE","VERCEL_CONNECT_GUARD","VERCEL_DEPLOYMENT_ID","VERCEL_DEPLOYMENT_KEY","VERCEL_ENV","VERCEL_FLUID","VERCEL_GIT_COMMIT_AUTHOR_LOGIN","VERCEL_GIT_COMMIT_AUTHOR_NAME","VERCEL_GIT_COMMIT_MESSAGE","VERCEL_GIT_COMMIT_REF","VERCEL_GIT_COMMIT_SHA","VERCEL_GIT_PREVIOUS_SHA","VERCEL_GIT_PROVIDER","VERCEL_GIT_PULL_REQUEST_ID","VERCEL_GIT_REPO_ID","VERCEL_GIT_REPO_OWNER","VERCEL_GIT_REPO_SLUG","VERCEL_PROJECT_ID","VERCEL_PROJECT_NAME","VERCEL_PROJECT_PRODUCTION_URL","VERCEL_SKEW_PROTECTION_ENABLED","VERCEL_TARGET_ENV","VERCEL_URL","VERCEL_VDC_REMOTE_CACHE_ENABLED","VERCEL_WEB_ANALYTICS_ID","WEB_PUSH_ENABLED","WEB_PUSH_ENCRYPTION_KEY","WEB_PUSH_VAPID_PRIVATE_KEY","WEB_PUSH_VAPID_PUBLIC_KEY","WEB_PUSH_VAPID_SUBJECT"];
 const REQUIRED_ROUTING = ["DATABASE_URL", "DIRECT_URL", "NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_FUNCTIONS_URL", "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "SUPABASE_SECRET_KEY"];
 const OPTIONAL_ROUTING = ["SUPABASE_FUNCTIONS_URL", "NEXT_PUBLIC_SUPABASE_REALTIME_URL", "PRIMARY_SUPABASE_URL", "PRIMARY_SUPABASE_SECRET_KEY", "PRIMARY_SUPABASE_SERVICE_ROLE_KEY", "BACKEND_ACTIVE_TARGET", "PROMOTION_EPOCH", "PUBLIC_ORDER_FUNCTION_ORIGIN", "NEXT_PUBLIC_APP_URL", "AUTH_PROJECT_CODE"];
-const SOURCE_SCOPES = ["prisma", "supabase", "src/server/resilience", "src/lib/database-connection-profile.ts", "src/lib/prisma.ts", "src/lib/supabase-auth.ts", "src/lib/supabase-browser.ts", "src/lib/public-order-client.ts", "src/lib/product-image-url.ts", "src/server/public-order/canonical-tracking-validator.ts", "src/app/api/public-order/[functionName]/route.ts", "src/app/api/assets/offline-menus/[...objectPath]/route.ts", "src/app/api/assets/product-images/[...objectPath]/route.ts", "src/app/api/merchant/organizations/[organizationId]/catalog/image/route.ts", "src/app/api/merchant/stalls/[stallId]/alert-sound/route.ts", "src/app/api/merchant/stalls/[stallId]/cover-image/route.ts", "src/app/api/stalls/[stallSlug]/alert-sound/route.ts", "next.config.ts", "vercel.json", "src/server/database/read-router.ts", "src/app/auth/callback/route.ts", "src/server/auth/oauth/login-method-availability.ts"];
+const SOURCE_SCOPES = ["prisma", "supabase", "src/server/resilience", "src/lib/database-connection-profile.ts", "src/lib/prisma.ts", "src/lib/supabase-auth.ts", "src/lib/supabase-browser.ts", "src/lib/public-order-client.ts", "src/lib/product-image-url.ts", "src/server/public-order/canonical-tracking-validator.ts", "src/app/api/public-order/[functionName]/route.ts", "src/app/api/assets/offline-menus/[...objectPath]/route.ts", "src/app/api/assets/product-images/[...objectPath]/route.ts", "src/app/api/merchant/organizations/[organizationId]/catalog/image/route.ts", "src/app/api/merchant/stalls/[stallId]/alert-sound/route.ts", "src/app/api/merchant/stalls/[stallId]/cover-image/route.ts", "src/app/api/stalls/[stallSlug]/alert-sound/route.ts", "next.config.ts", "src/server/database/read-router.ts", "src/app/auth/callback/route.ts", "src/server/auth/oauth/login-method-availability.ts"];
 function bindingFixture() {
   return [...REQUIRED_ROUTING, ...OPTIONAL_ROUTING].filter(key => RECOVERY_ENV_NAMES.includes(key))
     .map((key, i) => ({ id: `binding${i}`, key, target: ["production"], type: "sensitive", createdAt: 10, updatedAt: 10 }));
@@ -177,7 +177,7 @@ test("configuration inheritance binds actual versions and explicit optional abse
   assert.ok(paths.every(path => !/\/env\//.test(path)));
 });
 
-for (const drift of ["none", "config", "epoch", "alias", "source", "source-files", "build-settings"]) {
+for (const drift of ["none", "config", "epoch", "alias", "source", "source-files", "vercel-config", "seed-blob", "build-settings"]) {
   test(`actual recovery Plan/parameters/verify CLI handles ${drift} using only stubbed external reads`, () => {
     const root = resolve(import.meta.dirname, "../../test-results"); mkdirSync(root, { recursive: true });
     const directory = mkdtempSync(resolve(root, "recovery-plan-cli-"));
@@ -188,8 +188,16 @@ for (const drift of ["none", "config", "epoch", "alias", "source", "source-files
       import childProcess from "node:child_process";
       import { syncBuiltinESMExports } from "node:module";
       childProcess.execFileSync = (file, args, options) => {
-        if (args[0] === "rev-parse") return "b510fb96578db6d79919decd38d8714008a0adc8";
-        if (file !== "git" || JSON.stringify(args) !== JSON.stringify(["diff", "--quiet", ${JSON.stringify(RECOVERY.sha)}, ${JSON.stringify(sourceSha)}, "--", ...${JSON.stringify(SOURCE_SCOPES.map(path => `:(literal)${path}`))}, ":(exclude,literal)src/server/resilience/health-authorization.ts"])) throw new Error("wrong source gate");
+        if (file === "git" && JSON.stringify(args) === JSON.stringify(["ls-tree", ${JSON.stringify(sourceSha)}, "--", "vercel.json"])) {
+          return ${JSON.stringify(failure)} === "vercel-config" ? "100644 blob wrong" : "100644 blob 2b71cb646415daaf0d8f3962c0e7cefd1723936d\tvercel.json";
+        }
+        if (file === "git" && args[0] === "rev-parse") {
+          if (args[1] === ${JSON.stringify(sourceSha)} + ":src/server/resilience/health-authorization.ts") return "b510fb96578db6d79919decd38d8714008a0adc8";
+          if (args[1] === ${JSON.stringify(sourceSha)} + ":prisma/seed.ts") {
+            return ${JSON.stringify(failure)} === "seed-blob" ? "wrong" : "3b994a2ce25e7c2ca8fba05f968e912a4209cb3a";
+          }
+        }
+        if (file !== "git" || JSON.stringify(args) !== JSON.stringify(["diff", "--quiet", ${JSON.stringify(RECOVERY.sha)}, ${JSON.stringify(sourceSha)}, "--", ...${JSON.stringify(SOURCE_SCOPES.map(path => `:(literal)${path}`))}, ":(exclude,literal)src/server/resilience/health-authorization.ts", ":(exclude,literal)prisma/seed.ts"])) throw new Error("wrong source gate");
         if (Object.keys(options.env).some(key => !["PATH", "SystemRoot"].includes(key))) throw new Error("credential forwarded to Git");
         if (${JSON.stringify(failure)} === "source-files") throw new Error("source closure differs");
         return Buffer.alloc(0);
@@ -239,6 +247,7 @@ for (const drift of ["none", "config", "epoch", "alias", "source", "source-files
       const parameters = run("parameters"); assert.equal(parameters.status, 0, parameters.stderr);
       const result = run("verify", drift);
       assert.equal(result.status, drift === "none" ? 0 : 1, result.stderr);
+      if (drift === "seed-blob") assert.match(result.stderr, /RELEASE_RECOVERY_SOURCE_INCOMPATIBLE/);
       const output = readFileSync(envPath, "utf8") + result.stdout + result.stderr;
       assert.ok(output.includes(JSON.stringify(recoveryPlanParameters(snapshot))));
       assert.ok(!/fixture-(?:github|vercel)-secret|must-not-export/.test(output));

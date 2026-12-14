@@ -1,164 +1,88 @@
 import { describe, expect, it } from "vitest";
-import { appDeployment, appPreviewEvent, ownedBranch } from "./app-preview-binding.mjs";
+import { readFileSync } from "node:fs";
+import { appDeployment, appPreviewEvent, ownedBranch, PREVIEW_BRANCH_PREFIXES } from "./app-preview-binding.mjs";
 
 const repository = "KenLeeYa/Stallorder-Platform";
 const headSha = "a".repeat(40);
+const baseSha = "b".repeat(40);
 const event = { pull_request: {
   number: 413,
+  draft: false,
+  user: { login: "KenLeeYa" },
   head: { ref: "codex/dependency-integration-20261123", sha: headSha, repo: { full_name: repository } },
-  base: { ref: "staging", sha: "04c6c4678767ad23b2f2d4acbed7157b01250e1b", repo: { full_name: repository } },
+  base: { ref: "main", sha: baseSha, repo: { full_name: repository } },
 } };
 const env = {
   GITHUB_EVENT_NAME: "pull_request",
   GITHUB_REPOSITORY: repository,
-  GITHUB_SHA: "b".repeat(40),
+  GITHUB_REPOSITORY_OWNER: "KenLeeYa",
+  GITHUB_SHA: "c".repeat(40),
   GITHUB_RUN_ID: "123",
   GITHUB_RUN_ATTEMPT: "2",
   DELIVERY_DEPLOYMENT_ID: "dpl_fixture",
 };
 const binding = appPreviewEvent(event, env);
 
-describe("dedicated application Preview", () => {
-  it.each([
-    [417, "codex/pr365-menu-search", "staging", "d59f693fa4d6273f30b3bb8de08ad28f7cb4dddc", "codex/pr365-menu-search"],
-    [423, "staging", "main", "0079effa188847f2d3c832c8413e59b82ba5689c", "codex/pr423-menu-search-preview"],
-    [421, "codex/recovery-loader-fix", "staging", "e94890556e37dc0afbaffcacb0a1176ad26213af", "codex/recovery-loader-fix"],
-    [422, "staging", "main", "bdd968cf3fceb6d392e003e32d8f602f633f7541", "codex/pr422-recovery-preview"],
-  ])("binds PR %i to its source and isolated branch", (number, head, base, sha, gitBranch) => {
-    const input = structuredClone(event);
-    input.pull_request.number = number;
-    input.pull_request.head.ref = head;
-    Object.assign(input.pull_request.base, { ref: base, sha });
-    expect(appPreviewEvent(input, env)).toMatchObject({ gitBranch, resource: `pr-${number}-app-123-2` });
-    input.pull_request.base.sha = "c".repeat(40);
-    expect(() => appPreviewEvent(input, env)).toThrow();
+describe("generalized Preview gate", () => {
+  it("admits an owner codex PR to main and binds it to its isolated Preview", () => {
+    expect(binding).toMatchObject({
+      branch: "codex/dependency-integration-20261123",
+      gitBranch: "codex/dependency-integration-20261123",
+      head: headSha,
+      base: baseSha,
+      resource: "pr-413-app-123-2",
+    });
+    expect(binding.reviewedRelease).toBe(true);
   });
 
-  it.each([
-    [436, "codex/webprnt-next-ticket-20261128", "staging", "13a18caa5fd9914de52a49c518f67b514a5f3755", "codex/webprnt-next-ticket-20261128"],
-    [437, "staging", "main", "7a0c7867e3e076558b1f23e162f047a0f04a7792", "codex/webprnt-next-ticket-promotion-20261128"],
-  ])("requires the pinned next-ticket head and base for PR %i", (number, branch, base, sha, gitBranch) => {
+  it.each(["codex/x", "ux/x", "docs/x", "ci/x"])("admits allowlisted branch prefix %s", (ref) => {
     const candidate = structuredClone(event);
-    Object.assign(candidate.pull_request, { number });
-    candidate.pull_request.head.ref = branch;
-    Object.assign(candidate.pull_request.base, { ref: base, sha });
-    const pinned = { ...env, WEBPRNT_NEXT_PR436_HEAD: headSha, WEBPRNT_NEXT_PROMOTION_PR: "437", WEBPRNT_NEXT_PROMOTION_HEAD: headSha };
-    expect(appPreviewEvent(candidate, pinned).gitBranch).toBe(gitBranch);
-    expect(() => appPreviewEvent(candidate, env)).toThrow();
-    candidate.pull_request.base.sha = headSha;
-    expect(() => appPreviewEvent(candidate, pinned)).toThrow();
+    candidate.pull_request.head.ref = ref;
+    expect(appPreviewEvent(candidate, env).branch).toBe(ref);
   });
 
-  it.each([
-    [432, "codex/web-catalog-after-print-20261127", "staging", "3a31fbfdf9a7ea35cdc916089c917cbd46283624", "codex/web-catalog-after-print-20261127"],
-    [435, "staging", "main", "a55e5ff8795d539d24d1ac27299e2157b78e4059", "codex/web-catalog-promotion-20261128"],
-  ])("requires the pinned catalog head and base for PR %i", (number, branch, base, sha, gitBranch) => {
-    const candidate = structuredClone(event);
-    Object.assign(candidate.pull_request, { number });
-    candidate.pull_request.head.ref = branch;
-    Object.assign(candidate.pull_request.base, { ref: base, sha });
-    const pinned = { ...env, WEB_CATALOG_PR432_HEAD: headSha, WEB_CATALOG_PROMOTION_PR: "435", WEB_CATALOG_PROMOTION_HEAD: headSha };
-    expect(appPreviewEvent(candidate, pinned).gitBranch).toBe(gitBranch);
-    expect(() => appPreviewEvent(candidate, env)).toThrow();
-    candidate.pull_request.base.sha = headSha;
-    expect(() => appPreviewEvent(candidate, pinned)).toThrow();
+  it("rejects a GITHUB_REPOSITORY_OWNER mismatch", () => {
+    expect(() => appPreviewEvent(event, { ...env, GITHUB_REPOSITORY_OWNER: "other-owner" })).toThrow();
+  });
+
+  it("keeps the workflow APP_PREVIEW prefixes exactly consistent with the exported allowlist", () => {
+    const workflow = readFileSync(new URL("../../.github/workflows/ephemeral-preview.yml", import.meta.url), "utf8");
+    const line = workflow.split("\n").find((entry) => entry.includes("APP_PREVIEW:"));
+    expect(line).toBeTruthy();
+    const prefixes = [...line.matchAll(/startsWith\(github\.head_ref,\s*'([^']+)'\)/g)].map((match) => match[1]);
+    expect(prefixes).toEqual(PREVIEW_BRANCH_PREFIXES);
+    expect(PREVIEW_BRANCH_PREFIXES).toEqual(["codex/", "ux/", "docs/", "ci/"]);
   });
 
   it.each([
-    [433, "codex/webprnt-claim-20261128", "staging", "63557efdc7523a296e760f931fe97b29326892ff", "codex/webprnt-claim-20261128"],
-    [434, "staging", "main", "dc752e718a1a04c096637c8d39757aa8eb062bfa", "codex/webprnt-claim-promotion-20261128"],
-  ])("requires the pinned WebPRNT head and base for PR %i", (number, branch, base, sha, gitBranch) => {
+    ["fork head repo", pr => { pr.head.repo.full_name = "other/repo"; }],
+    ["fork base repo", pr => { pr.base.repo.full_name = "other/repo"; }],
+    ["base not main", pr => { pr.base.ref = "staging"; }],
+    ["head branch not codex format", pr => { pr.head.ref = "feature/preview"; }],
+    ["author not the repo owner", pr => { pr.user.login = "another-user"; }],
+    ["draft PR", pr => { pr.draft = true; }],
+    ["malformed SHA", pr => { pr.head.sha = "not-a-sha"; }],
+    ["non-allowlisted prefix feat/x", pr => { pr.head.ref = "feat/x"; }],
+    ["non-allowlisted prefix fix/x", pr => { pr.head.ref = "fix/x"; }],
+    ["non-allowlisted prefix release/x", pr => { pr.head.ref = "release/x"; }],
+    ["non-allowlisted branch staging", pr => { pr.head.ref = "staging"; }],
+    ["non-allowlisted branch codex-x/y", pr => { pr.head.ref = "codex-x/y"; }],
+    ["case-sensitive prefix CODEX/x", pr => { pr.head.ref = "CODEX/x"; }],
+    ["case-sensitive prefix Docs/x", pr => { pr.head.ref = "Docs/x"; }],
+    ["branch ux without slash", pr => { pr.head.ref = "ux"; }],
+    ["branch docs/ with empty name", pr => { pr.head.ref = "docs/"; }],
+  ])("rejects %s", (_name, change) => {
     const candidate = structuredClone(event);
-    Object.assign(candidate.pull_request, { number });
-    candidate.pull_request.head.ref = branch;
-    Object.assign(candidate.pull_request.base, { ref: base, sha });
-    const pinned = { ...env, WEBPRNT_CLAIM_PR433_HEAD: headSha, WEBPRNT_CLAIM_PROMOTION_PR: "434", WEBPRNT_CLAIM_PROMOTION_HEAD: headSha };
-    expect(appPreviewEvent(candidate, pinned).gitBranch).toBe(gitBranch);
+    change(candidate.pull_request);
     expect(() => appPreviewEvent(candidate, env)).toThrow();
-    candidate.pull_request.base.sha = headSha;
-    expect(() => appPreviewEvent(candidate, pinned)).toThrow();
   });
 
-  it("binds the print deferral to the reviewed head and staging baseline", () => {
-    const candidate = structuredClone(event);
-    candidate.pull_request.number = 425;
-    candidate.pull_request.head.ref = "codex/hold-print-424-20261127";
-    candidate.pull_request.base.sha = "62f473c9c5779117875668716d7aa75b913eba74";
-    const pinned = { ...env, HOLD_PRINT_PR425_HEAD: headSha };
-    expect(appPreviewEvent(candidate, pinned).gitBranch).toBe(candidate.pull_request.head.ref);
-    expect(() => appPreviewEvent(candidate, env)).toThrow();
-    expect(() => appPreviewEvent(candidate, { ...pinned, HOLD_PRINT_PR425_HEAD: env.GITHUB_SHA })).toThrow();
-    candidate.pull_request.base.sha = env.GITHUB_SHA;
-    expect(() => appPreviewEvent(candidate, pinned)).toThrow();
-  });
-
-  it("requires the registered checkout hotfix head, PR, branch and Staging revision", () => {
-    const candidate = structuredClone(event);
-    candidate.pull_request.number = 429;
-    candidate.pull_request.head.ref = "codex/checkout-print-hotfix-20261127";
-    candidate.pull_request.base.sha = "434e798642b1d6c56a55e7bfae4c1e31f0490a98";
-    const registered = { ...env, CHECKOUT_PRINT_PR429_HEAD: headSha };
-    expect(appPreviewEvent(candidate, registered).gitBranch).toBe(candidate.pull_request.head.ref);
-    expect(() => appPreviewEvent(candidate, env)).toThrow();
-    for (const alter of [
-      pr => { pr.number++; },
-      pr => { pr.head.ref = "staging"; },
-      pr => { pr.head.sha = env.GITHUB_SHA; },
-      pr => { pr.base.ref = "main"; },
-      pr => { pr.base.sha = env.GITHUB_SHA; },
-    ]) {
-      const wrong = structuredClone(candidate);
-      alter(wrong.pull_request);
-      expect(() => appPreviewEvent(wrong, registered)).toThrow();
-    }
-  });
-
-  it("requires the separately registered web application PR, revision and base", () => {
-    const candidate = structuredClone(event);
-    Object.assign(candidate.pull_request, { number: 426 });
-    candidate.pull_request.head.ref = "codex/web-shared-contracts-20261127";
-    const registered = { ...env, WEB_APPLICATIONS_PR426_HEAD: headSha, WEB_APPLICATIONS_PR426_BASE: candidate.pull_request.base.sha };
-    expect(appPreviewEvent(candidate, registered).gitBranch).toBe(candidate.pull_request.head.ref);
-    expect(() => appPreviewEvent(candidate, env)).toThrow();
-    expect(() => appPreviewEvent(candidate, { ...registered, WEB_APPLICATIONS_PR426_BASE: headSha })).toThrow();
-    const promotion = structuredClone(candidate);
-    Object.assign(promotion.pull_request, { number: 428 });
-    promotion.pull_request.head.ref = "staging";
-    Object.assign(promotion.pull_request.base, { ref: "main", sha: "750d205f9a9338bdb3c04dedc2fdbd3272862359" });
-    const pinned = { ...env, WEB_APPLICATIONS_PROMOTION_PR: "428", WEB_APPLICATIONS_PROMOTION_HEAD: headSha };
-    expect(appPreviewEvent(promotion, pinned).gitBranch).toBe("codex/pr428-web-applications-preview");
-    expect(() => appPreviewEvent(promotion, { ...pinned, WEB_APPLICATIONS_PROMOTION_PR: "429" })).toThrow();
-    expect(() => appPreviewEvent(promotion, { ...pinned, WEB_APPLICATIONS_PROMOTION_HEAD: env.GITHUB_SHA })).toThrow();
-  });
-
-  it("admits only the pinned integration PR and exact base", () => {
-    expect(binding.resource).toBe("pr-413-app-123-2");
-    for (const field of ["number", "base", "head"]) {
-      const candidate = structuredClone(event);
-      if (field === "number") candidate.pull_request.number = 414;
-      else candidate.pull_request[field].sha = "c".repeat(40);
-      if (field === "head") candidate.pull_request.head.repo.full_name = "other/repository";
-      expect(() => appPreviewEvent(candidate, env)).toThrow();
-    }
+  it("rejects an event that is not pull_request", () => {
     expect(() => appPreviewEvent(event, { ...env, GITHUB_EVENT_NAME: "workflow_dispatch" })).toThrow();
   });
+});
 
-  it("keeps the promotion source and Supabase Git binding distinct", () => {
-    const promotion = structuredClone(event);
-    Object.assign(promotion.pull_request, { number: 414 });
-    Object.assign(promotion.pull_request.head, { ref: "staging" });
-    Object.assign(promotion.pull_request.base, { ref: "main", sha: "bf42bdfb10974d8fe57ef3509d2d3dd4d7cef4fa" });
-    const expected = appPreviewEvent(promotion, env);
-    expect(expected).toMatchObject({ branch: "staging", gitBranch: "codex/preview-pr-414-20261123", resource: "pr-414-app-123-2" });
-    const repair = structuredClone(promotion);
-    repair.pull_request.number = 415;
-    repair.pull_request.head.ref = "codex/app-release-recovery-20261123";
-    Object.assign(repair.pull_request.base, { ref: "staging", sha: "6c7c0524c4e75b2dc06295e2f90303fee4a629f2" });
-    expect(appPreviewEvent(repair, env)).toMatchObject({ gitBranch: repair.pull_request.head.ref, resource: "pr-415-app-123-2" });
-    promotion.pull_request.number = 416;
-    expect(() => appPreviewEvent(promotion, env)).toThrow();
-  });
-
+describe("dedicated application Preview", () => {
   it("rejects Primary, borrowed branches, and branches with copied data", () => {
     const branch = {
       name: binding.resource, project_ref: "c".repeat(20),
