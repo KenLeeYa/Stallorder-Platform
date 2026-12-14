@@ -112,3 +112,7 @@ The next print release uses the completed promotion of dc752e71 under Plan 45981
 The catalog Plan now checks the settled deployment dpl_v6y8hdJxzHUsV18ZcyDbWfCraoNE from Plan 46122947871 and Apply 46125092610. Target-readback artifact 15255770074 records the successful promotion of a55e5ff8 at 1795854035639. The qualified recovery target remains 4e95d2ea.
 
 For the direct-ticket Plan, the verified serving deployment is dpl_GKZt16PQSufjBc15juR6b78VoHas at 7a0c7867. Apply 46132363427 settled the promotion at 1795859611692 under Plan 46130124605. Target-readback artifact 15258606764 binds that receipt. The recovery deployment remains 4e95d2ea.
+
+## Current serving Primary
+
+The verified serving Primary after the #455 promotion is `dpl_Q3ranmMfNe9uKiFUm5o6zeRQ1SmT` at `94d10029`. Vercel records the successful promotion requested at `1796936819136` under [Plan 48639119223](https://github.com/KenLeeYa/Stallorder-Platform/actions/runs/48639119223). The qualified recovery deployment remains `4e95d2ea`.

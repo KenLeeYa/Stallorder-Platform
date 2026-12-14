@@ -78,7 +78,7 @@ Preview 不配置這三把正式金鑰。配對的 PR 測試流程為前兩項�
 | `PRIMARY_TOKEN_DERIVATION_SECRET` | 2026-09-07T06:17:20Z |
 | `PRIMARY_TURNSTILE_SECRET_KEY` | 2026-09-07T06:17:21Z |
 
-查核時，正式 alias 與 Production target 均指向 `dpl_GKZt16PQSufjBc15juR6b78VoHas`。部署 metadata 的 `approval_plan_run_id`、`git_commit` 對上 Plan `46130124605` 與提交 `7a0c7867`。Apply `46132363427` 的匯出、建立、提升步驟均成功；target-readback artifact ID 為 `15258606764`。[Plan](https://github.com/KenLeeYa/Stallorder-Platform/actions/runs/46130124605) · [Apply](https://github.com/KenLeeYa/Stallorder-Platform/actions/runs/46132363427) · [部署與收據對照](PRODUCTION_ROLLBACK.md#L114)
+查核時，正式 alias 與 Production target 均指向 `dpl_Q3ranmMfNe9uKiFUm5o6zeRQ1SmT`。部署 metadata 的 `approval_plan_run_id`、`git_commit` 對上 Plan `48639119223` 與提交 `94d10029`。[Plan](https://github.com/KenLeeYa/Stallorder-Platform/actions/runs/48639119223) · [目前正式部署](PRODUCTION_ROLLBACK.md#current-serving-primary)
 
 ## Supabase Edge secrets
 
