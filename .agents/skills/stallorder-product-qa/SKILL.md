@@ -127,10 +127,10 @@ selection. Actual protected-page rendering remains the authentication evidence.
 ### Docs-only Preview exception (ADR-009 D2)
 
 A PR counts as docs-only only when every changed path is `*.md`, `*.mdx`, a path with a `docs/` segment, `LICENSE*`, or `NOTICE*`.
-Any change to `SKILL.md`, `AGENTS.md`, `.agents/**`, or `.github/**` anywhere in the path makes it NOT docs-only.
+Any change to `SKILL.md`, `AGENTS.md`, `CLAUDE.md`, `.agents/**`, or `.github/**` anywhere in the path makes it NOT docs-only.
 The skip also requires the normal Preview gate: same-repo, base `main`, owner author, non-draft, and a `codex/`/`ux/`/`docs/`/`ci/` branch.
 Fail closed: if classification is uncertain or errors, or the changes job does not succeed, Preview validate is required and runs.
-CI verify and Vercel always run. This note itself makes PR #462 not docs-only, which is expected.
+CI verify and Vercel always run. Changing this note itself is not docs-only, which is expected.
 
 ## LINE Web authentication
 
