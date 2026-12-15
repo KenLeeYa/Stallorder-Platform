@@ -163,15 +163,68 @@ async function captureActive(api, deploymentId, sha) {
     aliasRequest: activeRequest, aliases, checkedAt: new Date().toISOString(), status: "BASELINE_READBACK_VERIFIED" };
 }
 
-async function verifyRuntime(origin, sha, readRuntime, epoch) {
+// Bounded poll for the two post-alias-switch readbacks (promoted, recovered).
+// Alias propagation and a transient degraded connectivity probe can lag the
+// settled promotion job by seconds; a single read turned that lag into a
+// rollback. 19 attempts 5s apart span 90s between first and last read, each
+// read still bounded by its own request timeout. Baseline, candidate and
+// unchanged checks stay single-read and fail fast.
+const RUNTIME_POLL_ATTEMPTS = 19;
+const RUNTIME_POLL_INTERVAL_MS = 5000;
+
+// Per-field diagnostics for a drifted runtime, allowlisted so arbitrary
+// response content never reaches the release log: enum-like fields print only
+// when they match a strict shape, revision only as a full commit SHA (already
+// public on /api/version), numbers only as safe integers. Anything else is
+// reported as "other" (present but unrecognized) or "missing".
+function runtimeField(value, pattern) {
+  if (value === undefined || value === null) return "missing";
+  return typeof value === "string" && pattern.test(value) ? value : "other";
+}
+function runtimeNumber(value) {
+  if (value === undefined || value === null) return "missing";
+  return Number.isSafeInteger(value) ? String(value) : "other";
+}
+function runtimeMismatches(body, sha, epoch) {
+  const checks = [
+    ["connectivity", body?.connectivity, "ready", runtimeField(body?.connectivity, /^[a-z][a-z-]{0,31}$/u)],
+    ["loginStatus", body?.loginStatus, 200, runtimeNumber(body?.loginStatus)],
+    ["revision", body?.version?.revision, sha, runtimeField(body?.version?.revision, /^[a-f0-9]{40}$/u)],
+    ["mode", body?.availability?.mode, "NORMAL_PRIMARY", runtimeField(body?.availability?.mode, /^[A-Z][A-Z_]{0,31}$/u)],
+    ["activeBackend", body?.availability?.activeBackend, "PRIMARY", runtimeField(body?.availability?.activeBackend, /^[A-Z][A-Z_]{0,31}$/u)],
+    ["promotionEpoch", body?.availability?.promotionEpoch, epoch, runtimeNumber(body?.availability?.promotionEpoch)],
+  ];
+  return checks.filter(([, actual, expected]) => actual !== expected)
+    .map(([field, , expected, observed]) => `${field}=${observed} (expected ${expected})`);
+}
+function runtimeDriftError(mismatches, attempts) {
+  const error = new Error("RELEASE_RUNTIME_DRIFT");
+  error.diagnostic = `attempts=${attempts} mismatches: ${mismatches.join(", ")}`;
+  return error;
+}
+
+async function verifyRuntime(origin, sha, readRuntime, epoch, wait = null) {
   if (typeof readRuntime !== "function") fail("RELEASE_RUNTIME_READER_REQUIRED");
-  const body = await readRuntime(origin);
-  if (body?.connectivity !== "ready" || body.loginStatus !== 200
-    || body.version?.revision !== sha || body.availability?.mode !== "NORMAL_PRIMARY"
-    || body.availability.activeBackend !== "PRIMARY" || body.availability.promotionEpoch !== epoch) fail("RELEASE_RUNTIME_DRIFT");
-  // PRIMARY_ONLY is a release policy bound separately to the verified historical retirement receipt.
-  // Public probes prove source, Primary availability and epoch, not authenticated UI acceptance.
-  return { resilienceMode: "PRIMARY_ONLY", sourceSha: sha, promotionEpoch: epoch };
+  const attempts = wait ? RUNTIME_POLL_ATTEMPTS : 1;
+  let mismatches = [];
+  for (let attempt = 1; attempt <= attempts; attempt++) {
+    try {
+      const body = await readRuntime(origin);
+      mismatches = runtimeMismatches(body, sha, epoch);
+      if (!mismatches.length) {
+        // PRIMARY_ONLY is a release policy bound separately to the verified historical retirement receipt.
+        // Public probes prove source, Primary availability and epoch, not authenticated UI acceptance.
+        return { resilienceMode: "PRIMARY_ONLY", sourceSha: sha, promotionEpoch: epoch };
+      }
+    } catch (error) {
+      // Only a failed public probe is transient-retryable while polling; any
+      // other reader error keeps its original fail-fast behaviour.
+      if (!wait || error?.message !== "RELEASE_RUNTIME_REQUEST_FAILED") throw error;
+      mismatches = ["request=RELEASE_RUNTIME_REQUEST_FAILED"];
+    }
+    if (attempt < attempts) await wait(RUNTIME_POLL_INTERVAL_MS);
+  }
+  throw runtimeDriftError(mismatches, attempts);
 }
 
 async function captureRecovery(parameters, baseline, api, readRuntime) {
@@ -243,7 +296,7 @@ export async function verifyApplicationRecoveryAdmission(baseline, expected, api
   return { status: "RECOVERY_ADMITTED", deploymentId: parameters.recoveryDeploymentId, sha: parameters.recoverySha };
 }
 
-export async function verifyApplicationRecovery(baseline, expected, api, readRuntime, admission) {
+export async function verifyApplicationRecovery(baseline, expected, api, readRuntime, admission, wait = delay) {
   baseline = structuredClone(baseline);
   admission = structuredClone(admission);
   expected = { ...expected };
@@ -251,7 +304,7 @@ export async function verifyApplicationRecovery(baseline, expected, api, readRun
   assertBaseline(baseline, parameters);
   const actual = await captureActive(api, parameters.recoveryDeploymentId, parameters.recoverySha);
   if (!same(actual.aliases, baseline.aliases)) fail("RELEASE_RECOVERY_DRIFT");
-  await verifyRuntime(`https://${hostname}`, parameters.recoverySha, readRuntime, parameters.promotionEpoch);
+  await verifyRuntime(`https://${hostname}`, parameters.recoverySha, readRuntime, parameters.promotionEpoch, wait);
   const latest = await captureActive(api, parameters.recoveryDeploymentId, parameters.recoverySha);
   if (!same(latest.aliases, baseline.aliases)) fail("RELEASE_RECOVERY_DRIFT");
   const owner = await ownerState(api);
@@ -268,7 +321,7 @@ export async function verifyApplicationRecovery(baseline, expected, api, readRun
   return { ...actual, aliasRequest: job, status: "RECOVERY_READBACK_VERIFIED" };
 }
 
-export async function verifyApplicationTarget(expected, baseline, api, promoted = false, readRuntime) {
+export async function verifyApplicationTarget(expected, baseline, api, promoted = false, readRuntime, wait = delay) {
   // Keep the requested revision and original alias set stable across awaited reads.
   expected = { ...expected };
   baseline = structuredClone(baseline);
@@ -289,7 +342,7 @@ export async function verifyApplicationTarget(expected, baseline, api, promoted 
     if (!same(recovery, baseline.recovery)) fail("RELEASE_RECOVERY_DRIFT");
     if (aliases.some((alias) => baseline.aliases.includes(alias))) fail("RELEASE_CANDIDATE_ALREADY_ALIASED");
   }
-  await verifyRuntime(promoted ? `https://${hostname}` : `https://${host}`, expected.GITHUB_SHA, readRuntime, parameters.promotionEpoch);
+  await verifyRuntime(promoted ? `https://${hostname}` : `https://${host}`, expected.GITHUB_SHA, readRuntime, parameters.promotionEpoch, promoted ? wait : null);
   // Recheck ownership/aliases after the authenticated HTTP read, not only before it.
   if (promoted) {
     const active = await captureActive(api, deployment.id, expected.GITHUB_SHA);
@@ -346,6 +399,10 @@ async function runCli() {
     }
   } catch (error) {
     console.error(/^RELEASE_[A-Z_]+$/u.test(error.message) ? error.message : "RELEASE_TARGET_FAILED");
+    // Only the allowlisted per-field runtime diagnostic is printed; it is built
+    // from fixed field names and shape-checked values, never raw responses.
+    if (error.message === "RELEASE_RUNTIME_DRIFT" && typeof error.diagnostic === "string"
+      && /^attempts=\d+ mismatches: [A-Za-z0-9_(),=:. -]+$/u.test(error.diagnostic)) console.error(error.diagnostic);
     process.exitCode = 1;
   }
 }
