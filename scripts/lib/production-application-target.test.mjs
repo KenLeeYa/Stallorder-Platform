@@ -226,11 +226,112 @@ describe("application-only provider identity readback", () => {
       { connectivity: "ready", loginStatus: 200, availability: { mode: "NORMAL_PRIMARY", activeBackend: "PRIMARY", promotionEpoch: 3 }, version: { revision: "c".repeat(40) } },
       { connectivity: "degraded", loginStatus: 200, availability: { mode: "NORMAL_PRIMARY", activeBackend: "PRIMARY", promotionEpoch: 3 }, version: { revision: beforeSha } }]) {
       const runtime = async () => body;
+      const wait = async () => {};
       const result = stage === "baseline" ? captureApplicationBaseline(expected, f.api, runtime)
-        : stage === "recovered" ? verifyApplicationRecovery(baseline, expected, f.api, runtime)
-          : verifyApplicationTarget(expected, baseline, f.api, stage === "promoted", runtime);
+        : stage === "recovered" ? verifyApplicationRecovery(baseline, expected, f.api, runtime, undefined, wait)
+          : verifyApplicationTarget(expected, baseline, f.api, stage === "promoted", runtime, wait);
       await expect(result).rejects.toThrow("RELEASE_RUNTIME_DRIFT");
     }
+  });
+
+  it("polls the promoted runtime through alias lag and transient degradation", async () => {
+    const f = fixture(), baseline = await captureApplicationBaseline(expected, f.api, f.runtime);
+    f.owner.targets.production.id = "dpl_candidate";
+    f.owner.lastAliasRequest = { jobStatus: "succeeded", requestedAt: 1, toDeploymentId: "dpl_candidate", type: "promote" };
+    f.aliases.candidate.aliases = [{ alias: "app.qidaigo.com" }];
+    let reads = 0;
+    const runtime = async (origin) => {
+      const body = await f.runtime(origin);
+      reads++;
+      if (reads === 1) body.version.revision = beforeSha;
+      if (reads === 2) body.connectivity = "degraded";
+      return body;
+    };
+    const wait = vi.fn(async () => {});
+    expect((await verifyApplicationTarget(expected, baseline, f.api, true, runtime, wait)).status)
+      .toBe("PROMOTION_READBACK_VERIFIED");
+    expect(reads).toBe(3);
+    expect(wait.mock.calls).toEqual([[5000], [5000]]);
+  });
+
+  it("retries a failed promoted runtime probe but not other reader errors", async () => {
+    const f = fixture(), baseline = await captureApplicationBaseline(expected, f.api, f.runtime);
+    f.owner.targets.production.id = "dpl_candidate";
+    f.owner.lastAliasRequest = { jobStatus: "succeeded", requestedAt: 1, toDeploymentId: "dpl_candidate", type: "promote" };
+    f.aliases.candidate.aliases = [{ alias: "app.qidaigo.com" }];
+    let reads = 0;
+    const runtime = async (origin) => {
+      if (++reads <= 2) throw new Error("RELEASE_RUNTIME_REQUEST_FAILED");
+      return f.runtime(origin);
+    };
+    const wait = vi.fn(async () => {});
+    expect((await verifyApplicationTarget(expected, baseline, f.api, true, runtime, wait)).status)
+      .toBe("PROMOTION_READBACK_VERIFIED");
+    expect(wait).toHaveBeenCalledTimes(2);
+    const brokenWait = vi.fn(async () => {});
+    await expect(verifyApplicationTarget(expected, baseline, f.api, true,
+      async () => { throw new Error("reader exploded"); }, brokenWait)).rejects.toThrow("reader exploded");
+    expect(brokenWait).not.toHaveBeenCalled();
+  });
+
+  it("bounds the promoted poll and reports sanitized per-field mismatches", async () => {
+    const f = fixture(), baseline = await captureApplicationBaseline(expected, f.api, f.runtime);
+    f.owner.targets.production.id = "dpl_candidate";
+    f.aliases.candidate.aliases = [{ alias: "app.qidaigo.com" }];
+    let reads = 0;
+    const runtime = async () => {
+      reads++;
+      return { connectivity: "degraded", loginStatus: 200,
+        version: { revision: beforeSha },
+        availability: { mode: "private-mode-value", activeBackend: "PRIMARY", promotionEpoch: 4 } };
+    };
+    const wait = vi.fn(async () => {});
+    const error = await verifyApplicationTarget(expected, baseline, f.api, true, runtime, wait)
+      .then(() => null, (caught) => caught);
+    expect(error.message).toBe("RELEASE_RUNTIME_DRIFT");
+    expect(reads).toBe(19);
+    expect(wait).toHaveBeenCalledTimes(18);
+    expect(error.diagnostic).toContain("attempts=19");
+    expect(error.diagnostic).toContain("connectivity=degraded (expected ready)");
+    expect(error.diagnostic).toContain(`revision=${beforeSha} (expected ${afterSha})`);
+    expect(error.diagnostic).toContain("mode=other (expected NORMAL_PRIMARY)");
+    expect(error.diagnostic).toContain("promotionEpoch=4 (expected 3)");
+    expect(error.diagnostic).not.toContain("private-mode-value");
+    expect(error.diagnostic).not.toContain("loginStatus");
+    expect(error.diagnostic).not.toContain("activeBackend");
+  });
+
+  it("does not poll the candidate runtime before promotion", async () => {
+    const f = fixture(), baseline = await captureApplicationBaseline(expected, f.api, f.runtime);
+    let candidateReads = 0;
+    const runtime = async (origin) => {
+      const body = await f.runtime(origin);
+      if (origin === "https://candidate.vercel.app") { candidateReads++; body.connectivity = "degraded"; }
+      return body;
+    };
+    const wait = vi.fn(async () => {});
+    const error = await verifyApplicationTarget(expected, baseline, f.api, false, runtime, wait)
+      .then(() => null, (caught) => caught);
+    expect(error.message).toBe("RELEASE_RUNTIME_DRIFT");
+    expect(error.diagnostic).toContain("attempts=1");
+    expect(candidateReads).toBe(1);
+    expect(wait).not.toHaveBeenCalled();
+  });
+
+  it("polls the recovered runtime through alias lag after rollback", async () => {
+    const f = fixture(), baseline = await captureApplicationBaseline(expected, f.api, f.runtime);
+    f.owner.lastAliasRequest = { jobStatus: "succeeded", requestedAt: 2, toDeploymentId: "dpl_healthy", type: "promote" };
+    let reads = 0;
+    const runtime = async (origin) => {
+      const body = await f.runtime(origin);
+      if (++reads === 1) body.version.revision = afterSha;
+      return body;
+    };
+    const wait = vi.fn(async () => {});
+    expect((await verifyApplicationRecovery(baseline, expected, f.api, runtime, recoveryAdmission, wait)).status)
+      .toBe("RECOVERY_READBACK_VERIFIED");
+    expect(reads).toBe(2);
+    expect(wait.mock.calls).toEqual([[5000]]);
   });
 
   it("requires an exact Primary-only mode and both source identities before provider access", () => {
