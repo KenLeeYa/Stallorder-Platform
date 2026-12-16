@@ -1,3 +1,9 @@
+## 2026-12-16 - Candidate: semver ReDoS audit fix (GHSA-rfgr-cjwv-66j6)
+
+- Affected surfaces: `package-lock.json` only. Transitive `semver` 6.3.1 (dev toolchain: Babel/ESLint) is bumped to 6.3.2 and `semver` 7.8.5 (typescript-estree, is-bun-module, and production `sharp`) to 7.8.6, both within the existing dependency ranges, so `package.json` and overrides are unchanged. This clears the moderate ReDoS advisory GHSA-rfgr-cjwv-66j6 (affected 6.0.0-6.3.1 and 7.0.0-7.8.5) that failed the Production Readiness `npm audit --audit-level=moderate` gate on main after PR #474 merged.
+- Verification: lockfile regenerated with the repository-pinned npm 11.16.0 (`npm update semver --package-lock-only`); the diff touches only the four `semver` lock entries, and `npm ci --dry-run` resolves cleanly. The local VM registry policy blocks the audit endpoint, so the audit verdict itself is left to hosted CI / Production Readiness.
+- Release evidence: local candidate only. No deployment was run; merge requires owner authorization, then Production plan/apply deploys main before the 12/19 print pilot, which remains off.
+
 ## 2026-12-15 - Candidate: bounded poll and per-field diagnostics for the Production runtime gate
 
 - Affected surfaces: `scripts/production-application-target.mjs` and its tests. The promoted and recovered runtime readbacks now poll up to 19 attempts 5 seconds apart (90 seconds between first and last read) instead of failing on a single read, so alias propagation lag or a transient degraded connectivity probe after a settled promotion no longer triggers an immediate rollback. A failed public probe (`RELEASE_RUNTIME_REQUEST_FAILED`) is also retried within the same bound; other reader errors still fail fast. Baseline, candidate and unchanged checks remain single-read.
