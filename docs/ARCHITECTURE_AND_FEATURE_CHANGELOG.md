@@ -1,3 +1,9 @@
+## 2026-12-16 - Candidate: refresh the Production recovery Plan pin for the 7ca9ed2 promotion
+
+- Affected surfaces: recovery Plan pin, regression fixture, and Production operating docs. Bind the existing gate to the settled 7ca9ed2 promotion under Plan 49711371950.
+- Verification: both scripts passed Node syntax checks. Local assertions accepted the 7ca9ed2 receipt and rejected the 2055676 receipt and mismatched inputs.
+- Release evidence: the pin lagged the 7ca9ed2 promotion, which MJ verified through Vercel and the serving version endpoint. Production Plan and Apply for this candidate remain pending and require separate KY authorization.
+
 ## 2026-12-16 - Candidate: semver ReDoS audit fix (GHSA-rfgr-cjwv-66j6)
 
 - Affected surfaces: `package-lock.json` only. Transitive `semver` 6.3.1 (dev toolchain: Babel/ESLint) is bumped to 6.3.2 and `semver` 7.8.5 (typescript-estree, is-bun-module, and production `sharp`) to 7.8.6, both within the existing dependency ranges, so `package.json` and overrides are unchanged. This clears the moderate ReDoS advisory GHSA-rfgr-cjwv-66j6 (affected 6.0.0-6.3.1 and 7.0.0-7.8.5) that failed the Production Readiness `npm audit --audit-level=moderate` gate on main after PR #474 merged.
