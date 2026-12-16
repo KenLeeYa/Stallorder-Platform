@@ -1,5 +1,19 @@
 import type { StaffOrderDto } from "@/lib/orders";
 
+export function pendingPrintIds(
+  orders: readonly Pick<StaffOrderDto, "id" | "source" | "primaryPrintStatus">[],
+  previous: ReadonlySet<string> = new Set(),
+) {
+  const ids = new Set<string>();
+  let added = false;
+  for (const order of orders) {
+    if (order.source === "OFFLINE_POS" || order.primaryPrintStatus !== "PENDING") continue;
+    ids.add(order.id);
+    if (!previous.has(order.id)) added = true;
+  }
+  return { ids, added };
+}
+
 export type StaffOrderSnapshot = {
   onlineOrders: StaffOrderDto[];
   mergedOrders: StaffOrderDto[];

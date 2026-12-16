@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   checkRateLimit: vi.fn(),
   verifyManagerAuthorization: vi.fn(),
   getState: vi.fn(),
+  getAgentState: vi.fn(),
   reconcileStale: vi.fn(),
   assertFeatureEnabled: vi.fn(),
   entitlementErrorResponse: vi.fn(),
@@ -31,6 +32,7 @@ const mocks = vi.hoisted(() => ({
   printRuleUpdate: vi.fn(),
   productCategoryCount: vi.fn(),
   productGroupCount: vi.fn(),
+  printJobFindMany: vi.fn(),
   printJobFindFirst: vi.fn(),
   printJobCount: vi.fn(),
   printJobCreate: vi.fn(),
@@ -57,6 +59,7 @@ vi.mock("@/lib/print-queue", async (importOriginal) => {
   return {
     ...original,
     getPrintQueueState: mocks.getState,
+    getAutoPrintState: mocks.getAgentState,
     reconcileStalePrintJobs: mocks.reconcileStale,
   };
 });
@@ -118,6 +121,7 @@ beforeEach(() => {
   mocks.productCategoryCount.mockResolvedValue(0);
   mocks.productGroupCount.mockResolvedValue(0);
   mocks.printJobFindFirst.mockResolvedValue(null);
+  mocks.printJobFindMany.mockResolvedValue([]);
   mocks.printJobCount.mockResolvedValue(0);
   mocks.printJobCreate.mockResolvedValue({ id: jobId });
   mocks.printJobUpdateMany.mockResolvedValue({ count: 1 });
@@ -153,6 +157,7 @@ beforeEach(() => {
       fields: { maxAttempts: "maxAttempts" },
       count: mocks.printJobCount,
       findFirst: mocks.printJobFindFirst,
+      findMany: mocks.printJobFindMany,
       create: mocks.printJobCreate,
       updateMany: mocks.printJobUpdateMany,
     },
@@ -347,6 +352,16 @@ describe("print queue capability enforcement", () => {
     expect(mocks.assertFeatureEnabled).not.toHaveBeenCalled();
   });
 
+  it("uses a minimal scoped snapshot for the staff agent only, after stale reconciliation", async () => {
+    const state = { printers: [], jobs: [], rules: [] };
+    mocks.getAgentState.mockResolvedValue(state);
+    const response = await postCommand({operation:"REFRESH"}, {"x-print-response":"agent"});
+    expect(await response.json()).toEqual({state});
+    expect(mocks.getAgentState).toHaveBeenCalledWith(stallId, organizationId);
+    expect(mocks.reconcileStale).toHaveBeenCalledBefore(mocks.getAgentState);
+    expect(mocks.getState).not.toHaveBeenCalled();
+  });
+
   it("rejects refresh before reconciliation when CSRF validation fails", async () => {
     mocks.validateCsrf.mockReturnValue(false);
 
@@ -456,11 +471,12 @@ describe("print queue capability enforcement", () => {
   });
 
   it("claims the oldest eligible automatic ticket for this printer without loading the dashboard", async () => {
-    mocks.printJobFindFirst.mockResolvedValue({ id: jobId, orderId, status: "PENDING", maxAttempts: 3, printerId });
+    mocks.printJobFindMany.mockResolvedValue([{ id: jobId, orderId, status: "PENDING", maxAttempts: 3, printerId }]);
     const response = await postCommand({ operation: "CLAIM_NEXT", printerId });
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ entityId: jobId, printPayload: { dataBase64: "G0BA" } });
-    expect(mocks.printJobFindFirst).toHaveBeenCalledWith(expect.objectContaining({
+    expect(mocks.printJobFindMany).toHaveBeenCalledWith(expect.objectContaining({
+      take: 2,
       where: expect.objectContaining({ stallId, organizationId, status: "PENDING",
         printRule: { is: expect.objectContaining({ printerId, autoPrint: true, isEnabled: true, deletedAt: null }) } }),
       orderBy: [{ queuedAt: "asc" }, { id: "asc" }],
@@ -471,7 +487,7 @@ describe("print queue capability enforcement", () => {
   it("returns the stored ticket after the atomic claim without loading order relations", async () => {
     const payload = { kind: "KITCHEN_58MM_STARPRNT", mediaType: "application/vnd.star.starprnt",
       version: "kitchen-58mm-starprnt-v1", dataBase64: "G0BA", content: "QA" };
-    mocks.printJobFindFirst.mockResolvedValue({ id: jobId, status: "PENDING", maxAttempts: 3, printerId, payload });
+    mocks.printJobFindMany.mockResolvedValue([{ id: jobId, status: "PENDING", maxAttempts: 3, printerId, payload }]);
     const response = await postCommand({ operation: "CLAIM_NEXT", printerId });
     expect(await response.json()).toEqual({ entityId: jobId, printPayload: payload });
     expect(mocks.claimedPrintJobFindFirst).not.toHaveBeenCalled();
@@ -485,9 +501,9 @@ describe("print queue capability enforcement", () => {
       vi.stubEnv("PRINT_TIMING_PILOT_STALL", "demo");
       vi.stubEnv("PRINT_TIMING_PILOT_UNTIL", new Date(Date.now() + 60_000).toISOString());
       vi.stubEnv("VERCEL_GIT_COMMIT_SHA", "1234567");
-      mocks.printJobFindFirst.mockResolvedValue({
+      mocks.printJobFindMany.mockResolvedValue([{
         id: jobId, orderId, status: "PENDING", maxAttempts: 3, attemptCount: 0, printerId, copies: 2, reprintOfId: null,
-      });
+      }]);
     });
     afterEach(() => vi.unstubAllEnvs());
 
@@ -520,6 +536,19 @@ describe("print queue capability enforcement", () => {
       expect(result.headers.has("server-timing")).toBe(false);
       expect(mocks.transaction).not.toHaveBeenCalled();
     });
+  });
+
+  it("signals a backlog but only leases and returns the oldest eligible ticket", async () => {
+    mocks.printJobFindMany.mockResolvedValue([
+      { id: jobId, orderId, status: "PENDING", maxAttempts: 3, printerId },
+      { id: "next-private-job", status: "PENDING", printerId },
+    ]);
+    const response = await postCommand({ operation: "CLAIM_NEXT", printerId });
+    const body = await response.json();
+    expect(body).toMatchObject({entityId: jobId, hasMore: true, printPayload: {dataBase64: "G0BA"}});
+    expect(JSON.stringify(body)).not.toContain("next-private-job");
+    expect(mocks.printJobUpdateMany).toHaveBeenCalledTimes(1);
+    expect(mocks.printJobUpdateMany).toHaveBeenCalledWith(expect.objectContaining({where:expect.objectContaining({id:jobId})}));
   });
 
   it("returns an empty automatic claim without sending or recording a job", async () => {

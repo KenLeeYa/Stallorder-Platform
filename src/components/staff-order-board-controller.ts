@@ -56,6 +56,7 @@ import {
 } from "@/components/staff-order-board-pos";
 import {
   loadStaffOrderSnapshot,
+  pendingPrintIds,
   type StaffOrderSnapshot,
 } from "@/components/staff-order-board-refresh";
 import {
@@ -307,7 +308,16 @@ export function useStaffOrderBoardController({
     loadOfflineOrders: loadOfflineStaffOrders,
   }), [stall.id, stall.slug]);
 
+  const pendingPrints = useRef<Set<string> | null>(null);
+  if (pendingPrints.current === null) pendingPrints.current = pendingPrintIds(initialOrders).ids;
+
   const applyOrderSnapshot = useCallback((snapshot: StaffOrderSnapshot) => {
+    // A different checkout device cannot dispatch this tab's window event.
+    if (modules.print) {
+      const pending = pendingPrintIds(snapshot.onlineOrders, pendingPrints.current ?? undefined);
+      pendingPrints.current = pending.ids;
+      if (pending.added) notifyStaffPrintQueueChanged(stall.slug);
+    }
     const alerts = reconcileStaffOrderAlerts(
       knownOrderStatusesRef.current,
       snapshot.mergedOrders,
@@ -320,7 +330,7 @@ export function useStaffOrderBoardController({
     reconcileManualPickup(snapshot.onlineOrders);
     reconcileTimeProposal(snapshot.onlineOrders);
     reconcileCheckout(snapshot.onlineOrders);
-  }, [notifyWaitingOrders, reconcileCancellation, reconcileCheckout, reconcileManualPickup, reconcileProduction, reconcileTimeProposal]);
+  }, [modules.print, stall.slug, notifyWaitingOrders, reconcileCancellation, reconcileCheckout, reconcileManualPickup, reconcileProduction, reconcileTimeProposal]);
 
   const liveControllerRef = useRef<LiveResourceController | null>(null);
   const manualRefreshActiveRef = useRef(false);

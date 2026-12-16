@@ -59,7 +59,13 @@ beforeAll(async () => {
       name: "offline-header-fixture",
       setup(b) {
         const seams: Record<string, string> = {
-          "next/link": "export default function Link(props) { return <a {...props} />; }",
+          "next/link": `import { createContext, useContext, useState } from "react";
+            const Pending = createContext(false);
+            export function useLinkStatus(){ return {pending:useContext(Pending)}; }
+            export default function Link(props) {
+              const [pending, set] = useState(false);
+              return <Pending.Provider value={pending}><a {...props} onClick={e=>{ e.preventDefault(); set(true); window.finishNavigation=()=>set(false); }} /></Pending.Provider>;
+            }`,
           "next/navigation": "export const usePathname = () => '/merchant'; export const useRouter = () => ({});",
           "@/components/session-keep-alive": "export const SessionKeepAlive = () => null;",
           "@/components/pwa-runtime": "export const usePwaRuntime = () => ({quality: window.quality, effectiveType: window.quality === 'OFFLINE' ? null : '4g', installAvailable: true});",
@@ -186,3 +192,22 @@ it.each(cases)("$locale $width z$zoom $quality", async ({ locale, width, zoom, q
     await page.close();
   }
 }, 20_000);
+
+it("marks only the pending merchant destination and clears its indicator on completion", async () => {
+  const page = await browser.newPage({viewport:{width:1440,height:900}});
+  try {
+    await page.setContent('<html lang="zh-TW"><body><div id="root"></div></body></html>');
+    await page.addStyleTag({content:css});
+    await page.addScriptTag({content:javascript});
+    await render(page,"GOOD","zh-TW");
+    const nav = page.getByTestId("merchant-function-navigation-desktop");
+    const link = nav.locator('a[href*="/reports/overview"]');
+    await link.click();
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(resolve)));
+    expect(await link.locator('[aria-busy="true"]').count()).toBe(1);
+    expect(await nav.locator('[aria-busy="true"]').count()).toBe(1);
+    await page.evaluate("window.finishNavigation()");
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(resolve)));
+    expect(await nav.locator('[aria-busy="true"]').count()).toBe(0);
+  } finally { await page.close(); }
+});

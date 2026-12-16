@@ -42,7 +42,7 @@ beforeAll(async () => {
         "next/dynamic": "export default () => () => null;",
         "@/components/staff-push-controls": "export const StaffPushControls=()=>null;",
         "@/components/stall-catalog-settings": "export const StallCatalogSettings=()=>null;",
-        "next/link": "export default function Link({ href, children, ...props }) { return <a href={href} {...props}>{children}</a> }",
+        "next/link": "export const useLinkStatus = () => ({pending:false}); export default function Link({ href, children, ...props }) { return <a href={href} {...props}>{children}</a> }",
         "next/navigation": 'export const usePathname=()=>"/merchant/dashboard", useRouter=()=>({}), useSearchParams=()=>new URLSearchParams();',
         "@/components/pwa-controls": "export const PwaControls=({afterAccessibility})=>afterAccessibility ?? null; export const PwaNetworkStatus=()=>null;",
         "@/components/work-mode-switcher": "export const WorkModeSwitcher=()=>null;",

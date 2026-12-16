@@ -16,6 +16,7 @@ import {
 } from "@/lib/kitchen-print-ticket";
 import { MAX_PRINT_RULES_PER_STALL } from "@/lib/print-center-types";
 import {
+  getAutoPrintState,
   getPrintQueueState,
   printQueueCommandSchema,
   reconcileStalePrintJobs,
@@ -171,7 +172,9 @@ export async function POST(request: Request, context: RouteContext) {
     if (command.operation === "REFRESH") {
       await reconcileStalePrintJobs(stallId, organizationId);
       return NextResponse.json(
-        { state: await getPrintQueueState(stallId, organizationId) },
+        { state: request.headers.get("x-print-response") === "agent"
+          ? await getAutoPrintState(stallId, organizationId)
+          : await getPrintQueueState(stallId, organizationId) },
         { headers: { "cache-control": "no-store", "x-request-id": authorization.requestId } },
       );
     }
@@ -230,6 +233,7 @@ export async function POST(request: Request, context: RouteContext) {
     }
 
     let printPayload: PrintTicketPayload | undefined;
+    let hasMore = false;
     let cloudPrntSetup: CloudPrntSetup | undefined;
     const transactionOptions = serializableOperations.has(command.operation)
       ? { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }
@@ -501,8 +505,10 @@ export async function POST(request: Request, context: RouteContext) {
       if (automaticPrinter && (!automaticPrinter.isEnabled || !automaticPrinter.autoDetectEnabled
         || automaticPrinter.connectionType !== "WEBPRNT_BLUETOOTH")) throw new PrintQueueConflictError();
 
-      const job = command.operation === "CLAIM_NEXT"
-        ? await transaction.printJob.findFirst({
+      // Look ahead by one in the existing ordered read. Only the first row is leased.
+      const candidates = command.operation === "CLAIM_NEXT"
+        ? await transaction.printJob.findMany({
+          take: 2,
           where: {
             organizationId, stallId, status: "PENDING", attemptCount: { lt: transaction.printJob.fields.maxAttempts },
             OR: [{ printerId: command.printerId }, { printerId: null }],
@@ -510,7 +516,9 @@ export async function POST(request: Request, context: RouteContext) {
           },
           orderBy: [{ queuedAt: "asc" }, { id: "asc" }],
         })
-        : await transaction.printJob.findFirst({ where: { id: command.jobId, organizationId, stallId } });
+        : [await transaction.printJob.findFirst({ where: { id: command.jobId, organizationId, stallId } })];
+      const job = candidates[0];
+      hasMore = candidates.length > 1;
       if (!job) {
         if (command.operation === "CLAIM_NEXT") return null;
         throw new PrintQueueNotFoundError();
@@ -687,6 +695,7 @@ export async function POST(request: Request, context: RouteContext) {
         ...(ticketOnly || acknowledgementOnly ? {} : { state: await getPrintQueueState(stallId, organizationId) }),
         entityId,
         ...(printPayload ? { printPayload } : {}),
+        ...(hasMore ? { hasMore: true } : {}),
         ...(cloudPrntSetup ? { cloudPrntSetup } : {}),
       },
       { headers: { "cache-control": "no-store", "x-request-id": authorization.requestId } },

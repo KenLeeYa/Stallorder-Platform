@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   getPrintQueueState,
+  getAutoPrintState,
   printQueueCommandSchema,
   reconcileStalePrintJobs,
 } from "@/lib/print-queue";
@@ -40,6 +41,19 @@ beforeEach(() => {
 });
 
 describe("integrated print center commands", () => {
+  it("never reads receipts, item data or the catalog for staff agent refreshes", async () => {
+    expect(await getAutoPrintState("stall", "org")).toEqual({printers:[], rules:[], jobs:[]});
+    expect(mocks.categoryFindMany).not.toHaveBeenCalled();
+    expect(mocks.printJobFindMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({organizationId:"org",stallId:"stall",status:"PENDING"}),
+      select: {id:true,status:true,printer:{select:{id:true}},printRule:{select:{autoPrint:true}}},
+    }));
+    expect(mocks.printerFindMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({organizationId:"org",stallId:"stall"}),
+      select: {id:true,name:true,connectionType:true,isEnabled:true,autoDetectEnabled:true,openCashDrawerOnCashPayment:true},
+    }));
+  });
+
   it("accepts an explicit CSRF-protected queue refresh command", () => {
     expect(printQueueCommandSchema.parse({ operation: "REFRESH" })).toEqual({ operation: "REFRESH" });
   });

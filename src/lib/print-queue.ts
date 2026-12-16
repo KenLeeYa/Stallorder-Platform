@@ -130,6 +130,31 @@ export async function reconcileStalePrintJobs(stallId: string, organizationId: s
   });
 }
 
+// The staff tablet only needs discovery and a hint to claim work, never customer or ticket data.
+export async function getAutoPrintState(stallId: string, organizationId: string) {
+  const scope = { stallId, organizationId };
+  const activeRule = { ...scope, deletedAt: null, isEnabled: true, autoPrint: true };
+  const [printers, rules, jobs] = await Promise.all([
+    prisma.printer.findMany({
+      where: { ...scope, isEnabled: true, autoDetectEnabled: true, connectionType: "WEBPRNT_BLUETOOTH" },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true, connectionType: true, isEnabled: true, autoDetectEnabled: true, openCashDrawerOnCashPayment: true },
+    }),
+    prisma.printRule.findMany({
+      where: activeRule,
+      select: { printerId: true, isEnabled: true, autoPrint: true },
+    }),
+    prisma.printJob.findMany({
+      where: { ...scope, status: "PENDING", printRule: { is: activeRule } },
+      orderBy: [{ queuedAt: "asc" }, { id: "asc" }],
+      take: 100,
+      select: { id: true, status: true, printer: { select: { id: true } }, printRule: { select: { autoPrint: true } } },
+    }),
+  ]);
+  // Match the existing newest-first state contract, including during rolling upgrades.
+  return { printers, rules, jobs: jobs.reverse() };
+}
+
 export async function getPrintQueueState(stallId: string, organizationId: string) {
   const [settings, printers, rules, jobs, categories] = await Promise.all([
     prisma.stallOrderingSettings.findFirst({
