@@ -28,7 +28,7 @@ describe("security dependency release contract", () => {
     ["undici", "7.30.1"],
     ["zod", "4.6.6"],
     ["source-map-js", "1.2.2"],
-    ["vite", "8.2.4"],
+    ["vite", "8.2.6"],
     ["minimatch", "11.0.10"],
     ["vitest", "4.1.12"],
     ["@vitest/mocker", "4.1.12"],
