@@ -1600,6 +1600,11 @@ test("QR 註記選擇會由後端驗價並顯示於店員訂單", async ({ brows
     (await page.getByText(/^訂單 /u).textContent())?.replace(/^訂單\s*/u, "") ??
     "";
   expect(orderNo).not.toBe("");
+  const createdOrder = await prisma.order.findUniqueOrThrow({
+    where: { stallId_orderNo: { stallId, orderNo } },
+    select: { id: true, organizationId: true },
+  });
+  expect(createdOrder.organizationId).toBe(organizationId);
 
   const staffContext = await browser.newContext({
     locale: "zh-TW",
@@ -1616,8 +1621,12 @@ test("QR 註記選擇會由後端驗價並顯示於店員訂單", async ({ brows
     .filter({ hasText: `訂單 ${orderNo}` });
   await staffOrder.click();
   await expect(staffOrder).toHaveAttribute("aria-current", "true");
-  const staffOrderItems = staffPage.getByTestId("staff-order-items-pane");
-  const staffOrderActions = staffPage.getByTestId("staff-order-actions-pane");
+  const staffOrderItems = staffPage.locator(
+    `[data-testid="staff-order-items-pane"][aria-labelledby="staff-order-items-title-${createdOrder.id}"]`,
+  );
+  const staffOrderActions = staffPage.locator(
+    `[data-testid="staff-order-actions-pane"][aria-labelledby="staff-order-actions-title-${createdOrder.id}"]`,
+  );
   await expect(staffOrderItems).toContainText("辣度：中辣");
   await expect(staffOrderItems).toContainText("加料：加蛋");
   await expect(staffOrderActions).toContainText("胡椒少一點");

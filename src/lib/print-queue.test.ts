@@ -23,6 +23,7 @@ vi.mock("@/lib/prisma", () => ({
     printJob: {
       findMany: mocks.printJobFindMany,
       updateMany: mocks.printJobUpdateMany,
+      fields: { maxAttempts: "maxAttempts" },
     },
     productCategory: { findMany: mocks.categoryFindMany },
   },
@@ -44,14 +45,106 @@ describe("integrated print center commands", () => {
   it("never reads receipts, item data or the catalog for staff agent refreshes", async () => {
     expect(await getAutoPrintState("stall", "org")).toEqual({printers:[], rules:[], jobs:[]});
     expect(mocks.categoryFindMany).not.toHaveBeenCalled();
-    expect(mocks.printJobFindMany).toHaveBeenCalledWith(expect.objectContaining({
-      where: expect.objectContaining({organizationId:"org",stallId:"stall",status:"PENDING"}),
-      select: {id:true,status:true,printer:{select:{id:true}},printRule:{select:{autoPrint:true}}},
-    }));
+    expect(mocks.printJobFindMany).not.toHaveBeenCalled();
     expect(mocks.printerFindMany).toHaveBeenCalledWith(expect.objectContaining({
       where: expect.objectContaining({organizationId:"org",stallId:"stall"}),
       select: {id:true,name:true,connectionType:true,isEnabled:true,autoDetectEnabled:true,openCashDrawerOnCashPayment:true},
     }));
+  });
+
+  it("caps pending jobs per eligible printer so another printer backlog cannot hide Star jobs", async () => {
+    const printerAId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+    const printerBId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+    const ineligiblePrinterId = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+    const printerA = {
+      id: printerAId,
+      name: "Star A",
+      connectionType: "WEBPRNT_BLUETOOTH",
+      isEnabled: true,
+      autoDetectEnabled: true,
+      openCashDrawerOnCashPayment: false,
+    };
+    const printerB = {
+      ...printerA,
+      id: printerBId,
+      name: "Star B",
+    };
+    const ruleFor = (printerId: string) => ({ printerId, isEnabled: true, autoPrint: true });
+    const queuedAtFor = (index: number) => new Date(Date.UTC(2026, 11, 16, 0, index));
+    const jobFor = (id: string, index: number, printerId: string) => ({
+      id,
+      status: "PENDING",
+      queuedAt: queuedAtFor(index),
+      printer: { id: printerId },
+      printRule: { autoPrint: true },
+    });
+    const printerAJobIds = Array.from({ length: 100 }, (_, index) => `job-a-${String(index).padStart(3, "0")}`);
+    const baseWhere = {
+      stallId: "stall",
+      organizationId: "org",
+      status: "PENDING",
+      attemptCount: { lt: "maxAttempts" },
+      OR: null as unknown as [{ printerId: string }, { printerId: null }],
+      printRule: { is: null as unknown as Record<string, unknown> },
+    };
+
+    mocks.printerFindMany.mockResolvedValue([printerA, printerB]);
+    mocks.printRuleFindMany.mockResolvedValue([
+      ruleFor(printerAId),
+      ruleFor(printerBId),
+      ruleFor(ineligiblePrinterId),
+    ]);
+    mocks.printJobFindMany.mockImplementation(async (args: {
+      where: { printRule: { is: { printerId: string } } };
+    }) => {
+      const printerId = args.where.printRule.is.printerId;
+      if (printerId === printerAId) {
+        return printerAJobIds.map((id, index) => jobFor(id, index, printerAId));
+      }
+      if (printerId === printerBId) {
+        return [jobFor("job-b-000", 100, printerBId)];
+      }
+      throw new Error("Ineligible printer must not be queried");
+    });
+
+    const result = await getAutoPrintState("stall", "org");
+
+    expect(mocks.printJobFindMany).toHaveBeenCalledTimes(2);
+    for (const [index, printerId] of [printerAId, printerBId].entries()) {
+      expect(mocks.printJobFindMany.mock.calls[index][0]).toEqual({
+        where: {
+          ...baseWhere,
+          OR: [{ printerId }, { printerId: null }],
+          printRule: {
+            is: {
+              stallId: "stall",
+              organizationId: "org",
+              deletedAt: null,
+              isEnabled: true,
+              autoPrint: true,
+              printerId,
+            },
+          },
+        },
+        orderBy: [{ queuedAt: "asc" }, { id: "asc" }],
+        take: 100,
+        select: {
+          id: true,
+          status: true,
+          queuedAt: true,
+          printer: { select: { id: true } },
+          printRule: { select: { autoPrint: true } },
+        },
+      });
+    }
+    expect(result.jobs).toHaveLength(101);
+    expect(result.jobs.map((job) => job.id)).toContain("job-b-000");
+    expect(new Set(result.jobs.map((job) => job.id)).size).toBe(101);
+    expect(result.jobs.every((job) => !("queuedAt" in job))).toBe(true);
+    expect([...result.jobs].reverse().map((job) => job.id)).toEqual([
+      ...printerAJobIds,
+      "job-b-000",
+    ]);
   });
 
   it("accepts an explicit CSRF-protected queue refresh command", () => {
