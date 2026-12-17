@@ -344,3 +344,37 @@ test("pageshow wake and native ticket timeout produce a failed ACK without an au
   expect(rows.find(row => row.stage === "ack_fail")).toMatchObject({ outcome: "ok" });
   expect(errors).toEqual([]);
 });
+
+for (const mode of ["batch", "lost-ack", "hidden", "limit"] as const) {
+  test("staff queue continues only after confirmed success: " + mode, async ({page}) => {
+    const { commands, errors } = await setup(page, "READY", "/agent");
+    await expect.poll(() => commands.some(c => c.operation === "HEARTBEAT")).toBe(true);
+    const operations: string[] = [];
+    let count = 0;
+    await page.route("**/api/stalls/qa/print-jobs", async route => {
+      const {operation, jobId} = route.request().postDataJSON();
+      operations.push(operation);
+      if (operation === "CLAIM_NEXT") {
+        count++;
+        await route.fulfill({json: { entityId: "job-" + count, hasMore: count < (mode === "limit" ? 10 : 3),
+          printPayload: {dataBase64: "G0BA"} }});
+        return;
+      }
+      if (operation === "SUCCESS") {
+        expect(jobId).toBe("job-" + count);
+        if (mode === "lost-ack") return route.abort();
+        if (mode === "hidden") await page.evaluate(() => Object.defineProperty(document, "hidden", { value: true }));
+      }
+      await route.fulfill({json:{entityId:jobId}});
+    });
+    const start = performance.now();
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent("stallorder:print-queue-changed", {detail:"qa"})));
+    const expected = mode === "batch" ? 3 : mode === "limit" ? 5 : 1;
+    await expect.poll(() => operations.filter(op => op === "SUCCESS").length, { timeout: 2000, intervals:[20] }).toBe(expected);
+    console.log(mode, "last simulated ACK (ms)", Math.round(performance.now() - start));
+    await page.clock.runFor(250);
+    expect(operations).toEqual(Array.from({length:expected}, () => ["CLAIM_NEXT","SUCCESS"]).flat());
+    expect(await page.evaluate(() => (window as unknown as {qaNativeSends:string[]}).qaNativeSends.filter(s=>s.includes("G0BA")).length)).toBe(expected);
+    expect(errors).toEqual([]);
+  });
+}

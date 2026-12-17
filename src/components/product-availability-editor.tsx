@@ -16,9 +16,38 @@ const modes: Array<{ value: Mode; label: string; help: string }> = [
   { value: "PERMANENT", label: "永久下架", help: "從點餐菜單隱藏，需手動重新開放。" },
 ];
 
+const clockListeners = new Set<(now: Date) => void>();
+let clockTimer: number | undefined;
+
+function updateClock() {
+  if (clockTimer !== undefined) window.clearInterval(clockTimer);
+  clockTimer = undefined;
+  if (document.hidden || !clockListeners.size) return;
+  tick();
+  clockTimer = window.setInterval(tick, 30_000);
+}
+
+function tick() {
+  const now = new Date();
+  clockListeners.forEach(listener => listener(now));
+}
+
 export function useAvailabilityClock() {
   const [now, setNow] = useState(() => new Date());
-  useEffect(() => { const timer = window.setInterval(() => setNow(new Date()), 30_000); return () => window.clearInterval(timer); }, []);
+  useEffect(() => {
+    clockListeners.add(setNow);
+    if (clockListeners.size === 1) {
+      document.addEventListener("visibilitychange", updateClock);
+      updateClock();
+    }
+    return () => {
+      clockListeners.delete(setNow);
+      if (!clockListeners.size) {
+        document.removeEventListener("visibilitychange", updateClock);
+        updateClock();
+      }
+    };
+  }, []);
   return now;
 }
 

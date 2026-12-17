@@ -3,7 +3,7 @@ import { isValidElement, type ComponentProps, type ReactElement } from "react";
 import type { CatalogLabels, ReadLabels } from "@/lib/operations-labels";
 import { CatalogProductList } from "./catalog-product-list";
 import { SharedCatalogManager } from "./shared-catalog-manager";
-import { LazySharedCatalogManager } from "./lazy-shared-catalog-manager";
+import { LazySharedCatalogManager, preloadCatalogEditor } from "./lazy-shared-catalog-manager";
 
 const h = vi.hoisted(() => ({ states: [] as unknown[], cursor: 0, invalidate: vi.fn(), remove: vi.fn() }));
 vi.mock("react", async () => ({ ...await vi.importActual<typeof import("react")>("react"),
@@ -13,7 +13,7 @@ vi.mock("react", async () => ({ ...await vi.importActual<typeof import("react")>
 }));
 vi.mock("@/components/operations-query-provider", () => ({ useOperationsAuthority: () => ({ scope: { context: { kind: "organization", organizationId: "org" } } }), useOptionalOperationsAuthority: () => null }));
 vi.mock("@/components/operations-read-feedback", () => ({ useOperationsOnline: () => true, OperationsReadFeedback: () => null }));
-vi.mock("@/components/lazy-shared-catalog-manager", () => ({ LazySharedCatalogManager: () => null }));
+vi.mock("@/components/lazy-shared-catalog-manager", () => ({ LazySharedCatalogManager: () => null, preloadCatalogEditor: vi.fn() }));
 vi.mock("@/lib/messages/merchant-client", () => ({ useMerchantMessages: () => ({ locale: "zh-TW", label: (key: string) => key, m: (key: string) => key }) }));
 vi.mock("@/lib/csrf-client", () => ({ csrfHeaders: () => ({ "content-type": "application/json" }), csrfFormHeaders: () => ({}) }));
 vi.mock("@tanstack/react-query", () => ({ queryOptions: (value: unknown) => value, useQueryClient: () => ({ invalidateQueries: h.invalidate, removeQueries: h.remove }), useQuery: (options: { queryKey: unknown }) => JSON.stringify(options.queryKey).includes("catalog-editor") ? { data: { editor: {} }, isPending: false } : { data: { rows: [{ id: "product", localizedName: "奶茶", defaultPrice: 50, isActive: true }], pagination: { page: 3, total: 30, totalPages: 6 } }, isPending: false } }));
@@ -31,6 +31,7 @@ beforeEach(() => { h.states = []; h.cursor = 0; vi.clearAllMocks(); });
 it("row edit keeps the filtered page visible and closes back to that exact list query", () => {
   const edit = elements(renderList()).find(e => e.props["aria-label"] === "編輯 奶茶")!;
   (edit.props.onClick as () => void)();
+  expect(preloadCatalogEditor).toHaveBeenCalledOnce();
   const opened = elements(renderList());
   expect(opened.some(e => e.props.id === "catalog-heading")).toBe(true);
   expect(opened.some(e => e.type === "input" && e.props.value === "茶")).toBe(true);
@@ -44,6 +45,7 @@ it("row edit keeps the filtered page visible and closes back to that exact list 
 it("only the explicit full-management action replaces the list", () => {
   const action = elements(renderList()).find(e => e.type === "button" && e.props["aria-label"] === "完整管理／新增商品")!;
   (action.props.onClick as () => void)();
+  expect(preloadCatalogEditor).toHaveBeenCalledOnce();
   expect(elements(renderList()).some(e => e.props.id === "catalog-heading")).toBe(false);
 });
 

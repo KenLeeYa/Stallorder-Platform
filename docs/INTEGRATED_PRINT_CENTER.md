@@ -109,3 +109,12 @@ On a paid checkout signal the connected automatic WebPRNT agent probes its devic
 ## Optional Star WebPRNT print timing
 
 See [the timing pilot runbook](PRINT_TIMING_PILOT.md). The pilot is off by default and does not change printing, acknowledgement, or recovery.
+
+## 店員平板連續出單（2026-12-16 本機候選）
+
+店員看板會在同頁結帳成功時通知列印元件。若已授權的線上訂單快照出現新轉為 `PENDING` 的主列印工作，也會喚醒目前攤位的列印元件。其他裝置的訂單必須先出現在這份快照，未涵蓋的工作仍由每五秒的更新補查。背景分頁不啟動下一次領單。這項調整不改動離線 POS、列印中心、CloudPRNT 或現金抽屜操作。
+
+- 店員送出 `REFRESH` 時指定 `x-print-response: agent`，沿用原本的授權、CSRF 與逾時工作處理。回傳自動偵測印表機、有效規則及最多 100 筆待印工作摘要，省略商品目錄、顧客資料與票據。列印中心沿用完整回應。
+- `CLAIM_NEXT` 依原有條件及排序最多讀取兩筆，只領取第一筆。若當時還有工作，僅多傳 `hasMore: true`，不回傳下一張內容。從快照開始時也能依同印表機待印工作數判斷是否繼續。提示不保留下一張，下一次領取仍須通過伺服器檢查。
+- 每張都須先完成 Star 送印與伺服器成功回報，才能自動接續。每批最多五張獨立工作。送印失敗、結果不明、沒有下一張或分頁隱藏時停止接續。結果不明須先查實體單及列印中心狀態，避免逕行重印。
+- 驗收需區分工作數與同一工作的份數。檢查單張、三張、超過五張、跨平板、缺紙、斷線、回報遺失、切換背景及恢復。以 [計時試行說明](PRINT_TIMING_PILOT.md) 核對相同結帳方式與實際出紙時間，模擬回報時間不等於紙張出單時間。

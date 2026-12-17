@@ -99,20 +99,23 @@ export async function openSharedCatalogProductActions(
   page: Page,
   productName: string,
 ) {
-  if (await page.getByRole("button", { name: "完整管理／新增商品", exact: true }).isVisible()) {
-    await openSharedCatalogManagement(page);
-  }
+  const entry = page.getByRole("button", { name: "完整管理／新增商品", exact: true });
   const desktopSearch = page.getByRole("searchbox", { name: "搜尋管理商品", exact: true });
   const navigator = page.getByTestId("catalog-navigator-dialog");
   const openNavigator = page
     .getByTestId("open-catalog-navigator")
     .filter({ visible: true });
-  await desktopSearch
+  // The route can still show its loading skeleton when navigation completes.
+  const editorControls = desktopSearch
     .or(navigator)
     .or(openNavigator)
     .filter({ visible: true })
-    .first()
-    .waitFor({ state: "visible" });
+    .first();
+  await entry.or(editorControls).filter({ visible: true }).first().waitFor({ state: "visible" });
+  if (await entry.isVisible()) {
+    await openSharedCatalogManagement(page);
+  }
+  await editorControls.waitFor({ state: "visible" });
   if (await desktopSearch.isVisible() && !(await navigator.isVisible())) {
     await desktopSearch.fill(productName);
     const row = page.getByTestId("catalog-management-row").filter({

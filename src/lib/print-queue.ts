@@ -130,6 +130,53 @@ export async function reconcileStalePrintJobs(stallId: string, organizationId: s
   });
 }
 
+// The staff tablet only needs discovery and a hint to claim work, never customer or ticket data.
+export async function getAutoPrintState(stallId: string, organizationId: string) {
+  const scope = { stallId, organizationId };
+  const activeRule = { ...scope, deletedAt: null, isEnabled: true, autoPrint: true };
+  const [printers, rules] = await Promise.all([
+    prisma.printer.findMany({
+      where: { ...scope, isEnabled: true, autoDetectEnabled: true, connectionType: "WEBPRNT_BLUETOOTH" },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true, connectionType: true, isEnabled: true, autoDetectEnabled: true, openCashDrawerOnCashPayment: true },
+    }),
+    prisma.printRule.findMany({
+      where: activeRule,
+      select: { printerId: true, isEnabled: true, autoPrint: true },
+    }),
+  ]);
+
+  const eligiblePrinterIds = printers
+    .filter((printer) => rules.some((rule) => rule.printerId === printer.id))
+    .map((printer) => printer.id);
+  const jobGroups = await Promise.all(eligiblePrinterIds.map((printerId) => {
+    return prisma.printJob.findMany({
+      where: {
+        ...scope,
+        status: "PENDING",
+        attemptCount: { lt: prisma.printJob.fields.maxAttempts },
+        OR: [{ printerId }, { printerId: null }],
+        printRule: { is: { ...activeRule, printerId } },
+      },
+      orderBy: [{ queuedAt: "asc" }, { id: "asc" }],
+      take: 100,
+      select: { id: true, status: true, queuedAt: true, printer: { select: { id: true } }, printRule: { select: { autoPrint: true } } },
+    });
+  }));
+  const mergedJobs = jobGroups.flat().sort((a, b) => (
+    a.queuedAt.getTime() - b.queuedAt.getTime() || a.id.localeCompare(b.id)
+  ));
+  const jobs = mergedJobs.map((job) => ({
+    id: job.id,
+    status: job.status,
+    printer: job.printer,
+    printRule: job.printRule,
+  }));
+  // Per-printer caps keep another printer's backlog from hiding this printer's jobs.
+  // Match the existing newest-first state contract, including during rolling upgrades.
+  return { printers, rules, jobs: jobs.reverse() };
+}
+
 export async function getPrintQueueState(stallId: string, organizationId: string) {
   const [settings, printers, rules, jobs, categories] = await Promise.all([
     prisma.stallOrderingSettings.findFirst({
