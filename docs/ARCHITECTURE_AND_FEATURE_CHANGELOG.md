@@ -1,3 +1,9 @@
+## 2026-12-17 - Candidate: vite critical audit fix (GHSA-p4f5-76q4-ffq7)
+
+- Affected surfaces: `package.json` overrides and `package-lock.json` only. The `vite` override moves 8.2.4 -> 8.2.6, the first fixed 8.2-line release published to npm (the advisory floor 8.2.5 was never published to npm), clearing critical GHSA-p4f5-76q4-ffq7 / CVE-2026-140097 (network-exposed Vite dev server RCE, affected 8.2.0-8.2.4) that failed the PR #477 verify Dependency audit step. The lockfile diff stays inside the vite/rolldown tree: rolldown 1.2.7 -> 1.2.19 (carries the Rolldown 1.2.17 fix), @rolldown/pluginutils 1.0.1 -> 1.1.2, @oxc-project/types 0.148.0 -> 0.156.0, @napi-rs/wasm-runtime 1.1.6 -> 1.2.6, plus the new @rolldown/binding-wasm32-wasi optional binding. Vite is a dev-only transitive dependency of vitest/@vitest/mocker; no production runtime code changes.
+- Verification: lockfile regenerated with the repository-pinned npm 11.16.0; `node scripts/run-npm-audit.mjs` passes locally (exit 0, 0 critical/high/moderate), `npm ci --dry-run` resolves cleanly, and `npx vitest run src/lib/print-queue.test.ts` passes 10/10 on vite 8.2.6.
+- Release evidence: local candidate only on codex/cj-speed-20261216. Not pushed; Preview approval, merge and deployment each require separate KY authorization. Print pilot remains paused.
+
 ## 2026-12-16 - Candidate: refresh the Production recovery Plan pin for the 7ca9ed2 promotion
 
 - Affected surfaces: recovery Plan pin, regression fixture, and Production operating docs. Bind the existing gate to the settled 7ca9ed2 promotion under Plan 49711371950.
