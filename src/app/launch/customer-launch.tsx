@@ -92,6 +92,7 @@ export function CustomerLaunch({ locale }: { locale: AppLocale }) {
                 {message("codeDescription")}
               </p>
               <input
+                type="text"
                 id="customer-store-code"
                 value={identifier}
                 onChange={(event) => { setIdentifier(event.target.value); setError(false); }}
