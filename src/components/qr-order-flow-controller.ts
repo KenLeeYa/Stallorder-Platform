@@ -209,17 +209,21 @@ export function useQrOrderFlowController({
   const catalogLocale = resolveQrCatalogLocale(locale, session?.supportedLocales ?? []);
   const localizedProduct = useCallback((product: Product) => {
     const translation = product.translations.find((item) => item.locale === catalogLocale);
-    return translation ? { name: translation.name, description: translation.description } : product;
+    if (!translation) return product;
+    return {
+      name: translation.name?.trim() ? translation.name : product.name,
+      description: translation.description?.trim() ? translation.description : product.description,
+    };
   }, [catalogLocale]);
   const localizedCategory = useCallback((category: string) => {
     const product = session?.products.find((item) => item.category === category);
-    return product?.categoryTranslations?.find((item) => item.locale === catalogLocale)?.name
-      ?? localizedQrCategory(catalogLocale, category);
+    const categoryName = product?.categoryTranslations?.find((item) => item.locale === catalogLocale)?.name;
+    return categoryName?.trim() ? categoryName : localizedQrCategory(catalogLocale, category);
   }, [catalogLocale, session]);
   const localizedProductGroup = useCallback((product: Product) => (
-    product.groupTranslations?.find((item) => item.locale === catalogLocale)?.name
-      ?? product.group
-      ?? ""
+    product.groupTranslations?.find((item) => item.locale === catalogLocale)?.name?.trim()
+      ? product.groupTranslations.find((item) => item.locale === catalogLocale)!.name
+      : product.group ?? ""
   ), [catalogLocale]);
   const focusConfiguredProduct = useCallback((productId: string) => {
     window.setTimeout(() => document.getElementById(`qr-product-${productId}`)?.focus(), 0);
@@ -721,8 +725,8 @@ export function useQrOrderFlowController({
     draftScheduledPickupAt,
   }), [activeOrderingMode, draftScheduledPickupAt, entryChannel, scheduledPickupAt, session]);
   const hasUnappliedFulfillmentTime = fulfillment.hasUnappliedTime;
-  const localizedGroupName = useCallback((group: NoteGroup) => group.translations.find((item) => item.locale === catalogLocale)?.name ?? group.name, [catalogLocale]);
-  const localizedOptionName = useCallback((option: NoteOption) => option.translations.find((item) => item.locale === catalogLocale)?.name ?? option.name, [catalogLocale]);
+  const localizedGroupName = useCallback((group: NoteGroup) => { const name = group.translations.find((item) => item.locale === catalogLocale)?.name; return name?.trim() ? name : group.name; }, [catalogLocale]);
+  const localizedOptionName = useCallback((option: NoteOption) => { const name = option.translations.find((item) => item.locale === catalogLocale)?.name; return name?.trim() ? name : option.name; }, [catalogLocale]);
   const bundleChoiceLabel = useCallback((option: BundleChoiceOption) => (
     option.quantity > 1
       ? `${option.componentProductName} × ${option.quantity}`
