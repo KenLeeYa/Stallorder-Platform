@@ -4,6 +4,7 @@ export const OFFLINE_DATABASE_NAME = "stallorder-offline-pos";
 export const OFFLINE_DATABASE_VERSION = 2;
 export const OFFLINE_SCHEMA_VERSION = 2;
 export const OFFLINE_APP_PROTOCOL_VERSION = "2";
+export const OFFLINE_MAX_SYNC_ATTEMPTS = 8;
 
 export const offlineStorageClasses = [
   "PERSISTENT",

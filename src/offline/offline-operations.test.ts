@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { prepareOfflineOrderItemSnapshots } from "@/offline/offline-operations";
+import { OFFLINE_MAX_SYNC_ATTEMPTS } from "@/offline/offline-contract";
+import {
+  createOfflineSyncQueueEntry,
+  isOfflineSyncQueueEntryEligible,
+  prepareOfflineOrderItemSnapshots,
+} from "@/offline/offline-operations";
 
 const productId = "10000000-0000-4000-8000-000000000001";
 const noteGroupId = "20000000-0000-4000-8000-000000000001";
@@ -88,5 +93,52 @@ describe("offline staff order item preparation", () => {
     }, new Date("2026-08-06T01:00:00.000Z"));
 
     expect(snapshot.productId).toBe(productId);
+  });
+});
+
+describe("offline synchronization queue", () => {
+  const now = new Date("2026-12-19T01:00:00.000Z");
+  const queued = {
+    queue_id: "a0000000-0000-4000-8000-000000000001",
+    idempotency_key: "a0000000-0000-4000-8000-000000000002",
+    entity_type: "ORDER" as const,
+    entity_id: "a0000000-0000-4000-8000-000000000003",
+    stall_id: "a0000000-0000-4000-8000-000000000004",
+    status: "PENDING",
+    retry_count: 0,
+    next_attempt_at: now.toISOString(),
+  };
+
+  it("enqueues a due order with its stable idempotency key", () => {
+    expect(createOfflineSyncQueueEntry({
+      queueId: queued.queue_id,
+      idempotencyKey: queued.idempotency_key,
+      entityType: queued.entity_type,
+      entityId: queued.entity_id,
+      stallId: queued.stall_id,
+      now,
+    })).toMatchObject(queued);
+  });
+
+  it("dequeues only due retries below the attempt limit", () => {
+    expect(isOfflineSyncQueueEntryEligible(queued, queued.stall_id, now)).toBe(true);
+    expect(isOfflineSyncQueueEntryEligible({
+      ...queued,
+      status: "FAILED",
+      retry_count: OFFLINE_MAX_SYNC_ATTEMPTS - 1,
+    }, queued.stall_id, now)).toBe(true);
+    expect(isOfflineSyncQueueEntryEligible({
+      ...queued,
+      status: "FAILED",
+      retry_count: OFFLINE_MAX_SYNC_ATTEMPTS,
+    }, queued.stall_id, now)).toBe(false);
+    expect(isOfflineSyncQueueEntryEligible({
+      ...queued,
+      next_attempt_at: "2026-12-19T01:00:00.001Z",
+    }, queued.stall_id, now)).toBe(false);
+    expect(isOfflineSyncQueueEntryEligible({
+      ...queued,
+      status: "SYNCED",
+    }, queued.stall_id, now)).toBe(false);
   });
 });

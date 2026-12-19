@@ -9,6 +9,7 @@ import {
   addFirstStaffCatalogProduct,
   expectStaffBoardReady,
   gotoLocalPath,
+  loginLocalTestAccount,
 } from "./local-navigation";
 
 loadLocalEnv();
@@ -23,6 +24,36 @@ const deviceName = "P4 E2E 離線主機";
 const flagReason = "P4 E2E temporary offline device validation";
 const offlineCustomerName = "P5 E2E 離線顧客";
 const productionOfflineRuntime = process.env.PLAYWRIGHT_PRODUCTION_SERVER === "true";
+
+test("D4A flags disabled: existing staff login and board remain available", async ({ page }) => {
+  const pageErrors: string[] = [];
+  page.on("pageerror", (error) => pageErrors.push(error.message));
+
+  await loginLocalTestAccount(page, "staff@stallorder.test", password);
+  await expectStaffBoardReady(page);
+
+  const availabilityResponse = await page.context().request.get("/api/availability/config");
+  expect(availabilityResponse.status()).toBe(200);
+  expect(await availabilityResponse.json()).toMatchObject({
+    staffOnline: "AVAILABLE",
+    offlinePos: "MAINTENANCE",
+  });
+
+  const pushResponse = await page.context().request.get(`/api/stalls/${stallSlug}/push`);
+  expect(pushResponse.status()).toBe(200);
+  expect(await pushResponse.json()).toMatchObject({
+    configured: false,
+    publicKey: null,
+    subscriptions: [],
+  });
+
+  await page.getByRole("button", { name: "鎖屏通知", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "新訂單鎖屏通知" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByText("尚未設定 Web Push，請聯絡系統管理者。")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "開啟鎖屏通知", exact: true })).toBeDisabled();
+  expect(pageErrors).toEqual([]);
+});
 
 async function waitForReactHandler(control: Locator, handler: "onClick" | "onChange") {
   await expect.poll(() => control.evaluate((element, eventName) => {
