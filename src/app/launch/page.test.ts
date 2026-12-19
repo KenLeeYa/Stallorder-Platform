@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 
 const mocks = vi.hoisted(() => ({
   redirect: vi.fn(),
@@ -6,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   getWorkspaceAccess: vi.fn(),
   getDefaultWorkspacePath: vi.fn(),
   getPendingMerchantSetupPath: vi.fn(),
+  getRequestAppLocale: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({ redirect: mocks.redirect }));
@@ -16,6 +19,16 @@ vi.mock("@/lib/workspace", () => ({
 }));
 vi.mock("@/server/merchant-applications/merchant-setup-service", () => ({
   getPendingMerchantSetupPath: mocks.getPendingMerchantSetupPath,
+}));
+vi.mock("@/lib/app-locale-server", () => ({
+  getRequestAppLocale: mocks.getRequestAppLocale,
+}));
+vi.mock("@/app/launch/customer-launch", () => ({
+  CustomerLaunch: ({ locale }: { locale: string }) => createElement(
+    "main",
+    { "data-testid": "customer-launch", "data-locale": locale },
+    "顧客點餐入口",
+  ),
 }));
 
 beforeEach(() => {
@@ -29,14 +42,18 @@ beforeEach(() => {
   mocks.getWorkspaceAccess.mockResolvedValue([{ id: "organization-1" }]);
   mocks.getDefaultWorkspacePath.mockReturnValue("/staff/demo-stall");
   mocks.getPendingMerchantSetupPath.mockResolvedValue(null);
+  mocks.getRequestAppLocale.mockResolvedValue({ locale: "zh-TW", hasLocaleCookie: false });
 });
 
 describe("PWA launch routing", () => {
-  it("sends an unauthenticated launch to login without changing session policy", async () => {
+  it("shows the guest customer entry instead of a login wall", async () => {
     mocks.getPagePrincipal.mockResolvedValue(null);
     const { default: LaunchPage } = await import("./page");
 
-    await expect(LaunchPage()).rejects.toThrow("REDIRECT:/login");
+    const result = await LaunchPage();
+    expect(renderToStaticMarkup(result)).toContain('data-testid="customer-launch"');
+    expect(renderToStaticMarkup(result)).toContain('data-locale="zh-TW"');
+    expect(mocks.redirect).not.toHaveBeenCalled();
     expect(mocks.getWorkspaceAccess).not.toHaveBeenCalled();
   });
 
