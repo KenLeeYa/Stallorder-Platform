@@ -12,7 +12,11 @@ describe("catalog display localization", () => {
     expect(localizedCatalogName(product, "vi")).toBe("Phở bò");
   });
 
-  it("falls back to the base name only when that locale is missing", () => {
+  it("falls back to the base name when that locale is missing", () => {
     expect(localizedCatalogName(product, "ja")).toBe("牛肉湯河粉");
+  });
+
+  it.each(["", "   ", "\t "])("falls back for blank catalog names (%j)", (name) => {
+    expect(localizedCatalogName({ name: "source", translations: [{ locale: "en", name }] }, "en")).toBe("source");
   });
 });
