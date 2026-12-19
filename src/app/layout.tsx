@@ -12,6 +12,7 @@ import { getRequestAppLocale } from "@/lib/app-locale-server";
 import { getAppMessage } from "@/lib/app-messages";
 import { initializeThemeScript } from "@/lib/theme";
 import { initializeAccessibilityModeScript } from "@/lib/accessibility-mode";
+import { RecentCustomerStoreTracker } from "@/app/recent-customer-store-tracker";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -94,6 +95,7 @@ export default async function RootLayout({
           <PwaRuntime>
             <ClientExceptionReporter />
             <NavigationStateManager />
+            <RecentCustomerStoreTracker />
             <div id="main-content" tabIndex={-1}>{children}</div>
           </PwaRuntime>
         </RouteLocaleProvider>
