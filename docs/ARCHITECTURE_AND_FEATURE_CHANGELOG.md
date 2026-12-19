@@ -1,3 +1,19 @@
+## 2026-12-19 — Candidate: APP-PWA-D6A-20261219 PWA 與顧客未登入入口
+
+- Status: 本機候選；尚未 commit、部署或執行實機驗收。
+- Affected surfaces: `/launch`、顧客安裝提示、最近店家、全站公開店面 route tracker、
+  PWA manifest／Service Worker 契約測試，以及 `e2e/login-smoke.spec.ts`。
+- Behavior: 未登入 PWA 起點改落顧客入口，不撞商家登入牆；已登入角色導向不變。
+  manifest 與 SW 既有正確實作不重寫，補上欄位與敏感回應不快取驗證。安裝提示新增
+  七天冷卻與 iOS 手動說明；最近店家只存三個公開店碼。
+- Detail: [APP 階段 1：PWA 與 D6A 顧客入口](OFFLINE_POS_ARCHITECTURE.md#app-階段-1pwa-與-d6a-顧客入口)。
+- Verification: targeted Vitest 53 項通過，typecheck 通過，lint 0 errors／8 個既有 warnings。
+  全庫 Vitest 3,873 項通過、199 項略過、3 項失敗；其中 browser fixture 上層目錄存取與
+  Git dubious ownership 為 sandbox 限制，dependency-security 逾時案例單獨重跑 35 項通過。
+  Playwright 已收錄 4 個本項案例，但本機 webServer 於 120 秒 timeout，執行狀態 `BLOCKED`。
+  Android 平板安裝、鎖屏、藍牙及正式環境驗證均為 `NOT_RUN`。
+- Release evidence: 無；本項沒有遠端寫入或正式環境設定變更。
+
 ## 2026-12-17 - Candidate: vite critical audit fix (GHSA-p4f5-76q4-ffq7)
 
 - Affected surfaces: `package.json` overrides and `package-lock.json` only. The `vite` override moves 8.2.4 -> 8.2.6, the first fixed 8.2-line release published to npm (the advisory floor 8.2.5 was never published to npm), clearing critical GHSA-p4f5-76q4-ffq7 / CVE-2026-140097 (network-exposed Vite dev server RCE, affected 8.2.0-8.2.4) that failed the PR #477 verify Dependency audit step. The lockfile diff stays inside the vite/rolldown tree: rolldown 1.2.7 -> 1.2.19 (carries the Rolldown 1.2.17 fix), @rolldown/pluginutils 1.0.1 -> 1.1.2, @oxc-project/types 0.148.0 -> 0.156.0, @napi-rs/wasm-runtime 1.1.6 -> 1.2.6, plus the new @rolldown/binding-wasm32-wasi optional binding. Vite is a dev-only transitive dependency of vitest/@vitest/mocker; no production runtime code changes.

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { devices, expect, test } from "@playwright/test";
 
 const ownerEmail = "owner@stallorder.test";
 const password = "StallOrderDemo!2026";
@@ -177,4 +177,88 @@ test("瀏覽器擴充套件修改 body 屬性時不會阻擋登入", async ({ pa
   await expect(page).toHaveURL(/\/merchant\/dashboard\?organizationId=/);
   await expect(page.locator("[data-nextjs-dialog]")).toHaveCount(0);
   expect(hydrationErrors).toEqual([]);
+});
+
+test.describe("PWA launch 與顧客未登入入口", () => {
+  test.use({ serviceWorkers: "block" });
+
+  test("未登入開啟 /launch 會看到顧客入口並保留不含個資的最近店家", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/launch");
+
+    await expect(page).toHaveURL(/\/launch$/);
+    await expect(page.getByRole("heading", { name: "顧客點餐入口", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "掃描店家 QR Code", exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "商家／店員登入", exact: true })).toHaveAttribute("href", "/login");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+
+    await page.getByLabel("店家代碼", { exact: true }).fill("AMING-01");
+    await page.getByRole("button", { name: "前往店家", exact: true }).click();
+    await expect(page).toHaveURL(/\/store\/aming-01$/);
+    await expect.poll(() => page.evaluate(
+      () => window.localStorage.getItem("stallorder:customer:recent-stores:v1"),
+    )).toBe('["aming-01"]');
+
+    await page.goto("/launch");
+    await expect(page.getByRole("link", { name: "aming-01", exact: true })).toHaveAttribute(
+      "href",
+      "/store/aming-01",
+    );
+  });
+
+  test("beforeinstallprompt 提供安裝動作且關閉後寫入七天冷卻", async ({ page }) => {
+    await page.goto("/launch");
+    await expect(page.getByRole("heading", { name: "顧客點餐入口", exact: true })).toBeVisible();
+    await page.evaluate(async () => {
+      await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+      const event = new Event("beforeinstallprompt");
+      Object.assign(event, {
+        prompt: async () => undefined,
+        userChoice: Promise.resolve({ outcome: "dismissed", platform: "web" }),
+      });
+      window.dispatchEvent(event);
+    });
+
+    const prompt = page.getByRole("region", { name: "安裝 StallOrder", exact: true });
+    await expect(prompt.getByRole("button", { name: "安裝 App", exact: true })).toBeVisible();
+    await prompt.getByRole("button", { name: "暫時不要", exact: true }).click();
+    await expect(prompt).toHaveCount(0);
+    const dismissedUntil = await page.evaluate(
+      () => window.localStorage.getItem("stallorder:pwa:install-dismissed-until:v1"),
+    );
+    expect(dismissedUntil).not.toBeNull();
+    expect(Date.parse(dismissedUntil!) - Date.now()).toBeGreaterThan(6 * 24 * 60 * 60 * 1000);
+
+    await page.reload();
+    await expect(page.getByRole("region", { name: "安裝 StallOrder", exact: true })).toHaveCount(0);
+  });
+
+  test("iOS 沒有 beforeinstallprompt 時顯示手動加入主畫面說明", async ({ browser }) => {
+    const context = await browser.newContext({
+      ...devices["iPhone 13"],
+      serviceWorkers: "block",
+    });
+    const page = await context.newPage();
+    try {
+      await page.goto("/launch");
+      const prompt = page.getByRole("region", { name: "加入 iPhone／iPad 主畫面", exact: true });
+      await expect(prompt).toBeVisible();
+      await expect(prompt.getByText("在 Safari 點「分享」，再選「加入主畫面」。", { exact: true })).toBeVisible();
+    } finally {
+      await context.close();
+    }
+  });
+
+  test("已登入商家使用 /launch 仍導向既有工作區", async ({ page }) => {
+    await page.goto("/login");
+    await page.getByRole("button", { name: "使用電子郵件與密碼登入", exact: true }).click();
+    await page.getByLabel("電子郵件").fill(ownerEmail);
+    await page.getByLabel("密碼").fill(password);
+    await page.getByRole("button", { name: "登入", exact: true }).click();
+    await expect(page).toHaveURL(/\/merchant\/dashboard\?organizationId=/);
+
+    await page.goto("/launch");
+    await expect(page).toHaveURL(/\/merchant\/dashboard\?organizationId=/);
+    await expect(page.getByRole("heading", { name: "顧客點餐入口", exact: true })).toHaveCount(0);
+  });
 });
