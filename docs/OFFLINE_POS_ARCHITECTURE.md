@@ -99,3 +99,15 @@ Service Worker 不快取已驗證 HTML。偵測到待同步訂單或佇列時，
 先關閉攤位的離線政策，再關閉 `OFFLINE_POS_ENABLED`。政策停用會撤銷目前
 有效 Permit、移除 Leader 角色並保留裝置與稽核歷史。不要清除瀏覽器
 IndexedDB，因為 P5 後可能包含尚未同步資料。
+## APP 階段 2：Capacitor Android 預先骨架（未啟用）
+
+2026-12-19 本機候選。新增 Capacitor config、ignore、文件與契約測試；
+`package.json` scripts 待 runner／KY 套用。未安裝 Capacitor 套件、未產生
+`android/`、未啟用 FCM／Star SDK／原生登入，既有 PWA 與網頁行為不變。
+
+- 路線、Next.js SSR 遠端載入限制、WebView 登入與 Play 前置見
+  [Capacitor Android 預先骨架](CAPACITOR_ANDROID_SCAFFOLD.md)。
+- stage-0 實機閘門未通過、且 KY 未明確核准前，不得把本骨架升級成原生功能或
+  可上架 App。
+- 現行 `MOB-001` 仍以 Expo/React Native 作為原生行動端規則；Capacitor 路線尚未
+  取代該規則，需另行確認。
