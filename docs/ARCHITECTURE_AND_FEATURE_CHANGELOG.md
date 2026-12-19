@@ -1,3 +1,24 @@
+## 2026-12-19 — Candidate: APP-CAP-SCAFFOLD-20261219 Capacitor Android 預先骨架
+
+- Status: 本機候選（部分阻擋）；僅 scaffold，未安裝 Capacitor 套件、未產生
+  `android/`、未 commit、push、部署或啟用 FCM／Star SDK／原生登入。
+- Affected surfaces: 根目錄 `capacitor.config.ts`、`.gitignore`、Capacitor 路線
+  文件與 config 契約測試；既有 PWA／網頁行為不變。
+- Behavior: `appId` 使用非正式 placeholder、`appName` 對齊 manifest
+  `short_name`、`webDir` 指向僅供 CLI 驗證的 `public` placeholder、
+  `androidScheme: "https"`、`cleartext: false`，沒有硬編碼 `server.url`。
+  SSR 遠端載入限制、WebView 登入、Play 封閉測試 14 天與 Billing、Star／FCM
+  後續階段、移除步驟及 stage-0 閘門均已入文件。
+- Detail: [Capacitor Android 預先骨架](CAPACITOR_ANDROID_SCAFFOLD.md)。
+- Verification: `npm run lint` 0 errors（8 個既有 warnings）、`npm run typecheck`
+  通過；targeted Vitest（`capacitor-scaffold.test.ts` + `manifest.test.ts`）3/4
+  通過，其中 scaffold 2/3；唯一失敗為 `package.json` scripts 斷言，原因是本機
+  沙箱拒寫 `package.json` 且升級要求無法核准，未刪測試。`@capacitor/*` 未安裝；
+  Android 實機、Play 與原生功能驗證均為 `NOT_RUN`。
+- Release evidence: 無；未遠端寫入。`package.json` 三個 `cap:*` scripts 待
+  runner／KY 補上；appId、Play 帳號類型、Capacitor／TWA／Expo 路線與 stage-0
+  閘門仍待 KY 決策。
+
 ## 2026-12-17 - Candidate: vite critical audit fix (GHSA-p4f5-76q4-ffq7)
 
 - Affected surfaces: `package.json` overrides and `package-lock.json` only. The `vite` override moves 8.2.4 -> 8.2.6, the first fixed 8.2-line release published to npm (the advisory floor 8.2.5 was never published to npm), clearing critical GHSA-p4f5-76q4-ffq7 / CVE-2026-140097 (network-exposed Vite dev server RCE, affected 8.2.0-8.2.4) that failed the PR #477 verify Dependency audit step. The lockfile diff stays inside the vite/rolldown tree: rolldown 1.2.7 -> 1.2.19 (carries the Rolldown 1.2.17 fix), @rolldown/pluginutils 1.0.1 -> 1.1.2, @oxc-project/types 0.148.0 -> 0.156.0, @napi-rs/wasm-runtime 1.1.6 -> 1.2.6, plus the new @rolldown/binding-wasm32-wasi optional binding. Vite is a dev-only transitive dependency of vitest/@vitest/mocker; no production runtime code changes.

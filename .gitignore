@@ -69,3 +69,10 @@ next-env.d.ts
 /approved-backup/
 /approved-transition-plan/
 /artifacts/partial-proof-public/
+
+# Capacitor / Android generated native artifacts and local signing material
+/android/
+/ios/
+*.keystore
+*.jks
+keystore.properties
