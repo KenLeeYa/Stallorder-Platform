@@ -99,3 +99,58 @@ Service Worker 不快取已驗證 HTML。偵測到待同步訂單或佇列時，
 先關閉攤位的離線政策，再關閉 `OFFLINE_POS_ENABLED`。政策停用會撤銷目前
 有效 Permit、移除 Leader 角色並保留裝置與稽核歷史。不要清除瀏覽器
 IndexedDB，因為 P5 後可能包含尚未同步資料。
+
+## APP-D4A 離線佇列與店員 Web Push 骨架
+
+2026-12-19 本機候選。本項只補既有 P5 與店員推播的骨架缺口、測試與操作文件；
+沒有新增第二套離線或推播系統，也沒有啟用正式環境、寫入 VAPID key、修改
+`vercel.json`、部署或套用 migration。
+
+### 預設關閉與既有邊界
+
+- `OFFLINE_POS_ENABLED` 在 `src/server/resilience/feature-flag-service.ts`
+  的 catalog default 為 `false`；沒有有效 override 時維持關閉。
+- `WEB_PUSH_ENABLED` 未設為字串 `true`，或 VAPID／加密設定缺漏或不匹配時，
+  `pushConfig()` 回傳 `null`。訂閱狀態 API 回報 `configured: false`，背景工作
+  回傳 `configured: false`，店員畫面顯示未設定，不向使用者流程拋出例外。
+- 離線寫入仍只允許單一攤位的一台 `OFFLINE_LEADER`，以及現金／人工付款。
+  供應商授權付款、退款、跨攤位操作維持 network-only；離線不接收新網路訂單。
+- 通用 `FutureWebPushProvider` 的 `WEB_PUSH_PROVIDER_NOT_ENABLED` 保持原狀；
+  它不是既有店員 Web Push 的替代實作，也不在本項啟用。
+
+### 本項補強
+
+- 既有 `OfflineSyncRecord`、`OfflineSyncReceipt`、`OfflineSyncConflictType`、
+  IndexedDB `sync_queue` 唯一 `idempotency_key` 與批次同步不變。
+  `createOfflineSyncQueueEntry()` 統一訂單與現金事件的初始 enqueue 欄位。
+- 每筆佇列最多自動嘗試 8 次；既有指數退避與 jitter 維持 2 秒至 5 分鐘。
+  達到 `OFFLINE_MAX_SYNC_ATTEMPTS` 後不再 dequeue 上傳，待同步資料仍保留，
+  同步狀態顯示 `OFFLINE_SYNC_RETRY_LIMIT`，不得當成成功或靜默刪除。
+- `StaffPushPayload` 固定既有新訂單通知契約。`staff-push-client.ts` 抽出既有
+  Notification 權限、舊訂閱解除、新訂閱建立、失敗回滾與解除流程，店員 UI
+  仍呼叫同一組授權 API 與 Service Worker。
+- `e2e/offline-pwa-foundation.spec.ts` 新增預設關閉案例，驗證既有店員登入、
+  看板、線上 availability 與推播降級畫面不受影響。
+
+### 隔離啟用步驟
+
+1. 先在隔離 Staging 選一台測試裝置與一個測試攤位，不從全域或正式攤位開始。
+2. 離線 POS 只開啟該攤位的 `OFFLINE_POS_ENABLED`，保留
+   `OFFLINE_SINGLE_DEVICE_ONLY`，由管理者指定唯一 Leader；完成 Permit、
+   不可變菜單快照與 IndexedDB 檢查後，才測試現金、人工付款、列印、同步回條、
+   idempotent replay、衝突與重試上限。
+3. 店員推播先在隔離環境由 KY 配置有效的 VAPID key pair、聯絡 subject 與獨立
+   加密 key；本項文件與測試不保存這些值。確認 `WEB_PUSH_ENABLED` 仍未開啟時
+   降級正常，再於測試環境開啟並重新連結單一測試裝置。
+4. 推播標準流程須驗證訂閱建立、解除、session／角色撤銷、404／410 失效清理、
+   顯示回條與點擊回既有店員看板。假 endpoint 不得送到外部 provider。
+
+### 正式啟用前置與回復
+
+- 正式推播仍待 KY 決策：VAPID 與加密設定的保管、實際 cron worker／單一寫入者、
+  `CRON_SECRET`、逐攤位 canary，以及 Android／iPadOS 實機鎖屏顯示、聲音、點擊、
+  撤權及恢復送達證據。`vercel.json` 雖已有 `/api/cron/staff-push` 排程設定，
+  不代表正式背景服務已啟用；本項沒有修改該設定。
+- 離線回復依既有順序關閉攤位政策與 `OFFLINE_POS_ENABLED`，保留未同步
+  IndexedDB 與稽核資料。推播回復關閉 `WEB_PUSH_ENABLED` 即停止背景發送；
+  既有訂閱解除與失效清理沿用原 API，不刪除稽核或未核對的交付紀錄。

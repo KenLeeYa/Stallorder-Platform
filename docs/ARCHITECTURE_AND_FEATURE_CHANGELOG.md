@@ -1,3 +1,21 @@
+## 2026-12-19 — Candidate: APP-D4A-20261219 離線佇列與店員 Web Push 骨架
+
+- Status: 本機候選；尚未 commit、push、開 PR、部署、套用 migration 或啟用正式推播。
+- Affected surfaces: 既有 P5 IndexedDB enqueue／dequeue、重試截止與同步狀態；
+  店員 Notification／PushManager 訂閱生命週期、推播 payload 型別、Service Worker
+  契約測試，以及預設關閉的店員 Playwright 回歸。
+- Behavior: 沿用既有單一 `OFFLINE_LEADER`、現金／人工付款、idempotency、回條與
+  衝突型別。每筆佇列最多自動嘗試 8 次並保留未同步資料；Web Push 設定缺漏時
+  仍優雅降級。供應商付款、退款、跨攤位與新網路訂單邊界不變。
+- Detail: [APP-D4A 離線佇列與店員 Web Push 骨架](OFFLINE_POS_ARCHITECTURE.md#app-d4a-離線佇列與店員-web-push-骨架)。
+- Verification: targeted Vitest 21 檔、109 項通過；TypeScript 通過；ESLint
+  0 errors／8 個既有 warnings。全庫 Vitest 為 3,881 項通過、199 項略過、2 項失敗，
+  另有 6 個 browser suite 因 sandbox 上層目錄存取而建置失敗；Git verifier 另受
+  dubious ownership 阻擋，未修改測試或安全設定。新增 Playwright 案例為 `NOT_RUN`：
+  現有 config 會讀取本項禁止存取的 `.env.local`／`.env`。實機鎖屏與正式驗證未執行。
+- Release evidence: 無；本項沒有遠端寫入，`vercel.json` cron、正式 env 與資料庫不變。
+  正式 VAPID、cron worker、逐攤位 canary 與實機鎖屏送達仍待 KY 決策。
+
 ## 2026-12-17 - Candidate: vite critical audit fix (GHSA-p4f5-76q4-ffq7)
 
 - Affected surfaces: `package.json` overrides and `package-lock.json` only. The `vite` override moves 8.2.4 -> 8.2.6, the first fixed 8.2-line release published to npm (the advisory floor 8.2.5 was never published to npm), clearing critical GHSA-p4f5-76q4-ffq7 / CVE-2026-140097 (network-exposed Vite dev server RCE, affected 8.2.0-8.2.4) that failed the PR #477 verify Dependency audit step. The lockfile diff stays inside the vite/rolldown tree: rolldown 1.2.7 -> 1.2.19 (carries the Rolldown 1.2.17 fix), @rolldown/pluginutils 1.0.1 -> 1.1.2, @oxc-project/types 0.148.0 -> 0.156.0, @napi-rs/wasm-runtime 1.1.6 -> 1.2.6, plus the new @rolldown/binding-wasm32-wasi optional binding. Vite is a dev-only transitive dependency of vitest/@vitest/mocker; no production runtime code changes.

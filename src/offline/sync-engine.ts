@@ -7,6 +7,7 @@ import {
 } from "@/offline/offline-order-contract";
 import {
   applyOfflineSyncResponse,
+  getOfflineQueueSummary,
   getOfflineSyncContext,
   loadOfflineSyncBatch,
   markOfflineSyncAttempt,
@@ -118,7 +119,17 @@ export async function synchronizeOfflineQueue(input: {
     const records = await loadOfflineSyncBatch(input.stallId, input.batchSize ?? 25);
     if (records.length === 0) {
       await purgeExpiredOfflinePayloads();
+      const summary = await getOfflineQueueSummary(input.stallId);
       input.onStage?.("COMPLETE");
+      if (summary.retryExhaustedCount > 0) {
+        return {
+          status: "FAILED",
+          synchronized: 0,
+          conflicts: 0,
+          retryAt: new Date(Date.now() + MAX_RETRY_MS).toISOString(),
+          errorCode: "OFFLINE_SYNC_RETRY_LIMIT",
+        } as const;
+      }
       return { status: "EMPTY", synchronized: 0, conflicts: 0 } as const;
     }
     const queueIds = records.map((record) => record.queueId);

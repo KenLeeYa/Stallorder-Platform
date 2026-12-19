@@ -3,7 +3,12 @@ import { BellRing } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { csrfHeaders } from "@/lib/csrf-client";
 import { readApiJson } from "@/lib/api-response";
-import { verifyStaffPushWorker } from "@/lib/staff-push-client";
+import {
+  disableStaffPushSubscription,
+  replaceStaffPushSubscription,
+  requestStaffPushPermission,
+  verifyStaffPushWorker,
+} from "@/lib/staff-push-client";
 import { ExperienceDialog } from "./experience-dialog";
 
 type Status = {
@@ -53,28 +58,19 @@ export function StaffPushControls({ stallSlug }: { stallSlug: string }) {
   }
   async function enable() {
     // Permission must start in the button's user activation (especially iPadOS).
-    const permission = await Notification.requestPermission();
-    if (permission !== "granted") throw new Error("通知權限未開放，請至裝置設定允許 StallOrder 通知。");
+    await requestStaffPushPermission();
     if (!status?.publicKey) throw new Error("推播服務尚未設定。");
     const registration = await navigator.serviceWorker.register("/sw.js?pwa-enabled=1", { scope: "/" });
     await Promise.race([navigator.serviceWorker.ready, new Promise((_, reject) => setTimeout(() => reject(new Error("通知服務啟動逾時，請重新整理再試。")), 20_000))]);
     await verifyStaffPushWorker(registration);
-    const existing = await registration.pushManager.getSubscription();
-    // Re-enrol after login/stall changes; never reassign somebody else's queued delivery.
-    await command({ operation: "UNSUBSCRIBE" });
-    if (existing) await existing.unsubscribe();
-    const publicKey = Uint8Array.from(atob(status.publicKey.replaceAll("-", "+").replaceAll("_", "/")), c => c.charCodeAt(0));
-    const subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: publicKey });
-    try { await command({ operation: "SUBSCRIBE", subscription: subscription.toJSON() }); }
-    catch (error) { await subscription.unsubscribe(); throw error; }
+    await replaceStaffPushSubscription(registration, status.publicKey, command);
     setMessage("已開啟新訂單鎖屏通知。可按下測試，再將螢幕鎖定。");
   }
   async function disable() {
-    await command({ operation: "UNSUBSCRIBE" });
-    if ("serviceWorker" in navigator) {
-      const registration = await navigator.serviceWorker.getRegistration("/");
-      await (await registration?.pushManager.getSubscription())?.unsubscribe();
-    }
+    const registration = "serviceWorker" in navigator
+      ? await navigator.serviceWorker.getRegistration("/")
+      : undefined;
+    await disableStaffPushSubscription(registration, command);
     setMessage("這台裝置的鎖屏通知已關閉。");
   }
   const enrolled = status?.subscriptions[0];

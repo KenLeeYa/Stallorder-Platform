@@ -5,7 +5,10 @@ import type { PaymentOptionKind, UserRole } from "@prisma/client";
 import { orderItemsExceedLimits } from "@/lib/order-item-limits";
 import type { StaffOrderCatalog } from "@/lib/staff-order-contract";
 import { createWebUuid } from "@/lib/web-uuid";
-import { OFFLINE_APP_PROTOCOL_VERSION } from "@/offline/offline-contract";
+import {
+  OFFLINE_APP_PROTOCOL_VERSION,
+  OFFLINE_MAX_SYNC_ATTEMPTS,
+} from "@/offline/offline-contract";
 import {
   canTransitionOfflineOrder,
   offlineCashEventSchema,
@@ -189,6 +192,37 @@ type StoredQueueRecord = Record<string, unknown> & {
   retry_count: number;
   next_attempt_at: string;
 };
+
+export function createOfflineSyncQueueEntry(input: {
+  queueId: string;
+  idempotencyKey: string;
+  entityType: "ORDER" | "CASH_EVENT";
+  entityId: string;
+  stallId: string;
+  now: Date;
+}) {
+  return withOfflineRecordMetadata({
+    queue_id: input.queueId,
+    idempotency_key: input.idempotencyKey,
+    entity_type: input.entityType,
+    entity_id: input.entityId,
+    stall_id: input.stallId,
+    status: "PENDING",
+    retry_count: 0,
+    next_attempt_at: input.now.toISOString(),
+  }, input.now);
+}
+
+export function isOfflineSyncQueueEntryEligible(
+  row: Pick<StoredQueueRecord, "stall_id" | "status" | "retry_count" | "next_attempt_at">,
+  stallId: string,
+  now: Date,
+) {
+  return row.stall_id === stallId
+    && ["PENDING", "FAILED", "PROCESSING"].includes(row.status)
+    && row.retry_count < OFFLINE_MAX_SYNC_ATTEMPTS
+    && Date.parse(row.next_attempt_at) <= now.getTime();
+}
 
 type StoredCashEvent = OfflineCashEvent & {
   sync_status: string;
@@ -759,16 +793,14 @@ export async function createOfflineOrder(
         }, "OFFLINE_ACTION_NOT_ALLOWED")
       : null;
     const queueId = createWebUuid();
-    const queue = withOfflineRecordMetadata({
-      queue_id: queueId,
-      idempotency_key: order.idempotencyKey,
-      entity_type: "ORDER",
-      entity_id: offlineOrderId,
-      stall_id: draft.stallId,
-      status: "PENDING",
-      retry_count: 0,
-      next_attempt_at: now.toISOString(),
-    }, now);
+    const queue = createOfflineSyncQueueEntry({
+      queueId,
+      idempotencyKey: order.idempotencyKey,
+      entityType: "ORDER",
+      entityId: offlineOrderId,
+      stallId: draft.stallId,
+      now,
+    });
 
     transaction.objectStore("offline_orders").add(withOfflineRecordMetadata({
       local_order_id: offlineOrderId,
@@ -1036,16 +1068,14 @@ export async function createOfflineCashEvent(
       expected_amount: Number(shift.expected_amount ?? 0) + expectedDelta,
       pending_events: [...shift.pending_events, storedEvent],
     }, now));
-    transaction.objectStore("sync_queue").add(withOfflineRecordMetadata({
-      queue_id: queueId,
-      idempotency_key: event.idempotencyKey,
-      entity_type: "CASH_EVENT",
-      entity_id: cashEventId,
-      stall_id: input.stallId,
-      status: "PENDING",
-      retry_count: 0,
-      next_attempt_at: now.toISOString(),
-    }, now));
+    transaction.objectStore("sync_queue").add(createOfflineSyncQueueEntry({
+      queueId,
+      idempotencyKey: event.idempotencyKey,
+      entityType: "CASH_EVENT",
+      entityId: cashEventId,
+      stallId: input.stallId,
+      now,
+    }));
     await completion;
     notifyOfflineDataChanged();
     return event;
@@ -1147,11 +1177,7 @@ export async function loadOfflineSyncBatch(
     ]);
     await completion;
     const selected = queueRows
-      .filter((row) => (
-        row.stall_id === stallId
-        && ["PENDING", "FAILED", "PROCESSING"].includes(row.status)
-        && Date.parse(row.next_attempt_at) <= now.getTime()
-      ))
+      .filter((row) => isOfflineSyncQueueEntryEligible(row, stallId, now))
       .sort((left, right) => Date.parse(String(left.created_at)) - Date.parse(String(right.created_at)))
       .slice(0, safeBatchSize);
     const ordersById = new Map(orderRows.map((row) => [row.local_order_id, row]));
@@ -1359,6 +1385,9 @@ export async function getOfflineQueueSummary(stallId: string) {
       .sort((left, right) => Date.parse(right.issued_at) - Date.parse(left.issued_at))[0];
     return {
       pendingCount: pending.length,
+      retryExhaustedCount: pending.filter(
+        (row) => row.status === "FAILED" && row.retry_count >= OFFLINE_MAX_SYNC_ATTEMPTS,
+      ).length,
       oldestPendingAt: pending.length > 0
         ? pending.reduce((oldest, row) => (
             Date.parse(String(row.created_at)) < Date.parse(oldest)
