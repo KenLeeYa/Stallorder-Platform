@@ -39,9 +39,17 @@ test("D4A flags disabled: existing staff login and board remain available", asyn
     offlinePos: "MAINTENANCE",
   });
 
-  const pushResponse = await page.context().request.get(`/api/stalls/${stallSlug}/push`);
-  expect(pushResponse.status()).toBe(200);
-  expect(await pushResponse.json()).toMatchObject({
+  // The push endpoint requires the staff session; fetch from the page itself
+  // (same path as staff-push-controls) so the browser session cookies apply.
+  const pushResult = await page.evaluate(async (slug) => {
+    const response = await fetch(`/api/stalls/${slug}/push`, {
+      credentials: "same-origin",
+      headers: { accept: "application/json" },
+    });
+    return { status: response.status, body: await response.json() };
+  }, stallSlug);
+  expect(pushResult.status).toBe(200);
+  expect(pushResult.body).toMatchObject({
     configured: false,
     publicKey: null,
     subscriptions: [],
