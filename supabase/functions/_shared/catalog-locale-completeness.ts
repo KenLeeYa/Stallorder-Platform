@@ -54,3 +54,15 @@ export function completeCatalogLocales(
 
   return [...completeLocales];
 }
+
+const QR_CATALOG_LOCALES = ["zh-TW", "en", "ja", "ko", "vi", "th"] as const;
+
+// QR ordering shows every locale the stall enabled, even when catalog
+// translations are incomplete; untranslated labels fall back to zh-TW in
+// the customer UI. completeCatalogLocales above stays for completeness
+// reporting, but no longer gates which locales customers can pick.
+export function supportedCatalogLocales(enabledLocales: readonly string[]) {
+  const enabled = new Set(enabledLocales);
+  enabled.add("zh-TW");
+  return QR_CATALOG_LOCALES.filter((locale) => enabled.has(locale));
+}

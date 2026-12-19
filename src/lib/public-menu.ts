@@ -29,7 +29,7 @@ import {
   applyBestSellerRanking,
   type BestSellerRankRow,
 } from "../../supabase/functions/_shared/bestseller-ranking";
-import { completeCatalogLocales } from "../../supabase/functions/_shared/catalog-locale-completeness";
+import { supportedCatalogLocales } from "../../supabase/functions/_shared/catalog-locale-completeness";
 import { getPublicEInvoiceCheckoutConfig } from "@/server/e-invoice/checkout-preference-service";
 import { publicLotteryChannelAllows } from "@/lib/public-lottery-channel";
 import { buildPublicStorefrontPath } from "@/lib/public-storefront";
@@ -38,7 +38,7 @@ const QR_CONTEXT_TTL_SECONDS = 15;
 const PUBLIC_MENU_TTL_SECONDS = 45;
 const ACTIVE_ORGANIZATION_STATUSES = ["TRIALING", "ACTIVE", "PAST_DUE", "GRACE_PERIOD"] as const;
 
-export const completePublicMenuLocales = completeCatalogLocales;
+export const supportedPublicMenuLocales = supportedCatalogLocales;
 
 type OrderingMode = "DEFAULT" | "DELIVERY" | "PREORDER";
 type PublicQrMenuOptions = { includeOptionalPreorderSlots?: boolean };
@@ -878,7 +878,7 @@ async function loadStallMenu(
       enabled: settings.checkoutUpsellEnabled === true,
       productIds: settings.checkoutUpsellProductIds ?? [],
     },
-    supportedLocales: completePublicMenuLocales(menuProducts, settings.enabledLocales),
+    supportedLocales: supportedPublicMenuLocales(settings.enabledLocales),
     estimatedWaitMinutes: settings.estimatedWaitMinutes,
     estimatedWaitMinMinutes: settings.estimatedWaitMinutes,
     estimatedWaitMaxMinutes: settings.estimatedWaitMinutes,

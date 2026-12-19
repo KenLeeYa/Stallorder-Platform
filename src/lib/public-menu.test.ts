@@ -94,20 +94,20 @@ describe("public menu locale completeness", () => {
     bundleChoiceGroups: [],
   };
 
-  it("only exposes a system locale when every displayed catalog label is translated", async () => {
-    const { completePublicMenuLocales } = await import("./public-menu");
+  it("exposes every enabled locale even when catalog translations are incomplete", async () => {
+    const { supportedPublicMenuLocales } = await import("./public-menu");
 
-    expect(completePublicMenuLocales([translatedProduct], ["vi", "en"]))
-      .toEqual(["zh-TW", "vi"]);
+    // en has no translations at all on translatedProduct; it must still be
+    // offered, with untranslated labels falling back to zh-TW in the UI.
+    expect(supportedPublicMenuLocales(["vi", "en"]))
+      .toEqual(["zh-TW", "en", "vi"]);
   });
 
-  it("blocks a half-translated locale when a product group translation is missing", async () => {
-    const { completePublicMenuLocales } = await import("./public-menu");
+  it("keeps zh-TW and drops unsupported locales", async () => {
+    const { supportedPublicMenuLocales } = await import("./public-menu");
 
-    expect(completePublicMenuLocales([{
-      ...translatedProduct,
-      groupTranslations: [],
-    }], ["vi"]))
-      .toEqual(["zh-TW"]);
+    expect(supportedPublicMenuLocales([])).toEqual(["zh-TW"]);
+    expect(supportedPublicMenuLocales(["en", "fr", "en"]))
+      .toEqual(["zh-TW", "en"]);
   });
 });

@@ -34,7 +34,7 @@ import {
   filterPublicMenuProductsForTime,
   filterPublicMenuProductsForTimeWindow,
 } from "../_shared/public-menu-availability.ts";
-import { completeCatalogLocales } from "../_shared/catalog-locale-completeness.ts";
+import { supportedCatalogLocales } from "../_shared/catalog-locale-completeness.ts";
 
 function localDateInTimeZone(value: Date, timeZone: string) {
   const parts = new Intl.DateTimeFormat("en-US", {
@@ -740,7 +740,7 @@ Deno.serve(async (request) => {
             .filter((productId): productId is string => typeof productId === "string")
           : [],
       },
-      supportedLocales: completeCatalogLocales(products, enabledLocales),
+      supportedLocales: supportedCatalogLocales(enabledLocales),
       lastTableOrderAt: lastTableOrderQuery.data?.created_at ?? null,
       limits: {
         maxItemQuantity: settings.max_item_quantity,
