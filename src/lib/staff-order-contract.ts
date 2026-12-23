@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   multilineText,
   optionalPhoneNumberSchema,
+  phoneNumberSchema,
   singleLineText,
 } from "./input-validation";
 
@@ -32,6 +33,15 @@ const baseOrderFields = {
   items: z.array(itemSchema).min(1).max(100),
 };
 
+const staffDeliveryAddressSchema = multilineText({ minimum: 1, maximum: 300 });
+
+// Keep the Staff UI and API aligned with orders_delivery_fields_check.
+export function getStaffDeliveryContactError(phone: unknown, address: unknown) {
+  if (!phoneNumberSchema.safeParse(phone).success) return "DELIVERY_PHONE_INVALID";
+  if (!staffDeliveryAddressSchema.safeParse(address).success) return "DELIVERY_ADDRESS_INVALID";
+  return null;
+}
+
 export const createStaffOrderSchema = z.discriminatedUnion("fulfillmentType", [
   z.object({
     ...baseOrderFields,
@@ -48,8 +58,8 @@ export const createStaffOrderSchema = z.discriminatedUnion("fulfillmentType", [
   z.object({
     ...baseOrderFields,
     fulfillmentType: z.literal("DELIVERY"),
-    customerPhone: optionalPhoneNumberSchema.optional().default(""),
-    deliveryAddress: multilineText({ maximum: 300 }).optional().default(""),
+    customerPhone: phoneNumberSchema,
+    deliveryAddress: staffDeliveryAddressSchema,
     requestedFulfillmentAt: z.string().datetime({ offset: true }).nullable().optional().default(null),
   }).strict(),
 ]).superRefine((value, context) => {

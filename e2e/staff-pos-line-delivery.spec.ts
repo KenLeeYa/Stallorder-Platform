@@ -337,14 +337,33 @@ test("店員內用與外送使用獨立設定，且建立訂單時重新驗證",
     await expect(deliveryButton).toBeEnabled();
     await deliveryButton.click();
     await expect(
-      dialog.getByLabel("聯絡電話（選填）", { exact: true }),
+      dialog.getByLabel("聯絡電話（必填）", { exact: true }),
     ).toHaveValue("");
     await expect(
-      dialog.getByLabel("地址（選填）", { exact: true }),
+      dialog.getByLabel("地址（必填）", { exact: true }),
     ).toHaveValue("");
     await addFirstStaffCatalogProduct(page, dialog);
     await dialog.getByTestId("staff-tablet-confirm-order").click();
     await dialog.getByRole("button", { name: "稍後結帳", exact: true }).click();
+
+    const createRequests: string[] = [];
+    page.on("request", (request) => {
+      if (request.method() === "POST" && request.url().endsWith("/api/stalls/aming-chicken/orders")) {
+        createRequests.push(request.url());
+      }
+    });
+    await dialog.getByRole("button", { name: "建立訂單送入廚房", exact: true }).click();
+    await expect(page.getByTestId("staff-action-prompt")).toHaveText("請輸入有效的外送聯絡電話（6–30 字元）。");
+    expect(createRequests).toHaveLength(0);
+    await dialog.getByTestId("staff-checkout-back-icon").click();
+    await dialog.getByLabel("聯絡電話（必填）", { exact: true }).fill("0912345678");
+    await dialog.getByTestId("staff-tablet-confirm-order").click();
+    await dialog.getByRole("button", { name: "建立訂單送入廚房", exact: true }).click();
+    await expect(page.getByTestId("staff-action-prompt")).toHaveText("請輸入外送地址（1–300 字元）。");
+    expect(createRequests).toHaveLength(0);
+    await dialog.getByTestId("staff-checkout-back-icon").click();
+    await dialog.getByLabel("地址（必填）", { exact: true }).fill("測試路1號");
+    await dialog.getByTestId("staff-tablet-confirm-order").click();
 
     await prisma.stallOrderingSettings.update({
       where: { stallId },
@@ -363,6 +382,10 @@ test("店員內用與外送使用獨立設定，且建立訂單時重新驗證",
     expect(await rejectedDelivery.json()).toMatchObject({
       code: "DELIVERY_UNAVAILABLE",
     });
+    const requestId = rejectedDelivery.headers()["x-request-id"];
+    expect(requestId).toBeTruthy();
+    await expect(dialog.getByRole("alert").filter({ hasText: "此攤位尚未開啟外送模組。" }))
+      .toContainText(requestId!);
 
     await dialog.getByTestId("staff-checkout-back-icon").click();
     await dineInButton.click();
@@ -424,6 +447,89 @@ test("店員內用與外送使用獨立設定，且建立訂單時重新驗證",
         dineInEnabled: true,
       },
     });
+  }
+});
+
+test("外送建單契約：即時／預約、立即／稍後付款及拒絕不完整聯絡資訊", async ({ page }) => {
+  await login(page);
+  await page.goto("/staff/aming-chicken");
+  await expectStaffBoardReady(page);
+  const config = await page.evaluate(async () => {
+    const response = await fetch("/api/stalls/aming-chicken/pos-configuration?includeCatalog=true");
+    return response.json();
+  }) as {
+    catalog: {
+      fulfillmentSlots: string[];
+      products: Array<{ id: string; kind?: string; stockRemaining?: number | null; noteGroups: Array<{ minSelections: number }> }>;
+    };
+    paymentOptions: Array<{ id: string; kind: string }>;
+  };
+  const product = config.catalog.products.find((item) =>
+    item.kind !== "BUNDLE" && item.noteGroups.every((group) => group.minSelections === 0)
+      && (item.stockRemaining == null || item.stockRemaining >= 4),
+  );
+  const slot = config.catalog.fulfillmentSlots.at(-1);
+  const cash = config.paymentOptions.find((option) => option.kind === "CASH");
+  expect(product).toBeTruthy();
+  expect(slot).toBeTruthy();
+  expect(cash).toBeTruthy();
+
+  async function submit(fields: Record<string, unknown>) {
+    return page.evaluate(async (body) => {
+      const csrf = document.cookie.split(";").map((part) => part.trim())
+        .find((part) => part.startsWith("stallorder_csrf="))?.split("=").slice(1).join("=");
+      const response = await fetch("/api/stalls/aming-chicken/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-csrf-token": decodeURIComponent(csrf ?? "") },
+        body: JSON.stringify(body),
+      });
+      return { status: response.status, requestId: response.headers.get("x-request-id"), data: await response.json() };
+    }, fields);
+  }
+
+  const testOrderIds: string[] = [];
+  try {
+    for (const requestedFulfillmentAt of [null, slot!]) {
+      for (const paymentTiming of ["PAY_NOW", "PAY_LATER"] as const) {
+        const base = {
+          fulfillmentType: "DELIVERY", customerPhone: "0912345678", deliveryAddress: "測試路1號",
+          requestedFulfillmentAt, paymentTiming,
+          checkout: paymentTiming === "PAY_NOW" ? { paymentOptionId: cash!.id, cashReceived: 100000 } : undefined,
+          items: [{ productId: product!.id, quantity: 1 }],
+        };
+        for (const [fields, code] of [
+          [{ customerPhone: "" }, "DELIVERY_PHONE_INVALID"],
+          [{ deliveryAddress: "  " }, "DELIVERY_ADDRESS_INVALID"],
+        ] as const) {
+          const idempotencyKey = crypto.randomUUID();
+          const rejected = await submit({ ...base, ...fields, idempotencyKey });
+          expect(rejected.status).toBe(400);
+          expect(rejected.requestId).toBeTruthy();
+          expect(rejected.data).toMatchObject({ code });
+          // Payment and print jobs have an order FK. A rejected idempotency key must not create an order.
+          expect(await prisma.order.count({ where: { stallId, idempotencyKey } })).toBe(0);
+        }
+        const idempotencyKey = crypto.randomUUID();
+        const accepted = await submit({ ...base, idempotencyKey });
+        if (accepted.data.order?.id) testOrderIds.push(accepted.data.order.id);
+        expect(accepted.status).toBe(201);
+        const stored = await prisma.order.findUniqueOrThrow({
+          where: { id: accepted.data.order.id }, include: { payment: true },
+        });
+        expect(stored).toMatchObject({
+          stallId, source: "STAFF_POS", fulfillmentType: "DELIVERY",
+          customerPhone: base.customerPhone, deliveryAddress: base.deliveryAddress,
+          paymentStatus: paymentTiming === "PAY_NOW" ? "PAID" : "UNPAID",
+        });
+        expect(stored.requestedFulfillmentAt?.toISOString() ?? null)
+          .toBe(requestedFulfillmentAt ? new Date(requestedFulfillmentAt).toISOString() : null);
+        expect(stored.payment !== null).toBe(paymentTiming === "PAY_NOW");
+      }
+    }
+  } finally {
+    if (testOrderIds.length) {
+      await prisma.order.deleteMany({ where: { stallId, id: { in: testOrderIds } } });
+    }
   }
 });
 

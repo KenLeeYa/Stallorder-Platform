@@ -29,7 +29,7 @@ import {
 import { hasPermission } from "@/lib/rbac";
 import type { AppLocale } from "@/lib/app-locale";
 import type { StaffOrderDto } from "@/lib/orders";
-import type { StaffOrderCatalog } from "@/lib/staff-order-contract";
+import { getStaffDeliveryContactError, type StaffOrderCatalog } from "@/lib/staff-order-contract";
 import { buildFulfillmentTimeSlots } from "@/lib/fulfillment-time-options";
 import { createWebUuid } from "@/lib/web-uuid";
 
@@ -718,7 +718,13 @@ export function StaffOrderComposer({
       showActionPrompt(t("composer.tableRequired"));
       return;
     }
-    if (customerPhone.trim() && !PHONE_NUMBER.test(customerPhone.trim())) {
+    if (fulfillmentType === "DELIVERY") {
+      const contactError = getStaffDeliveryContactError(customerPhone, deliveryAddress);
+      if (contactError) {
+        showActionPrompt(t(getOperationsErrorMessageKey(contactError, "composer.createFailed")));
+        return;
+      }
+    } else if (customerPhone.trim() && !PHONE_NUMBER.test(customerPhone.trim())) {
       showActionPrompt(t("composer.phoneInvalid"));
       return;
     }
@@ -775,6 +781,7 @@ export function StaffOrderComposer({
         bundleChoiceIds,
       })),
     };
+    let responseRequestId: string | null = null;
     try {
       let response: Response;
       try {
@@ -787,6 +794,7 @@ export function StaffOrderComposer({
         await createOfflineFallback(error);
         return;
       }
+      responseRequestId = response.headers.get("x-request-id");
       let payload: { order?: StaffOrderDto; code?: string };
       try {
         payload = await response.json() as { order?: StaffOrderDto; code?: string };
@@ -795,14 +803,14 @@ export function StaffOrderComposer({
           await createOfflineFallback(error);
           return;
         }
-        throw new Error(t("composer.createFailed"));
+        throw new Error("STAFF_ORDER_CREATE_FAILED");
       }
       if (!response.ok) {
         if (isTemporaryOrderFailure(response.status)) {
           await createOfflineFallback(new Error("ORDER_INTAKE_TEMPORARILY_UNAVAILABLE"));
           return;
         }
-        throw new Error(t(getOperationsErrorMessageKey(payload.code, "composer.createFailed")));
+        throw new Error(payload.code ?? "STAFF_ORDER_CREATE_FAILED");
       }
       if (!payload.order) {
         await createOfflineFallback(new Error("ORDER_RESPONSE_MISSING"));
@@ -817,9 +825,12 @@ export function StaffOrderComposer({
         notifyStaffCashPayment(stall.slug, trace);
       }
     } catch (error) {
-      setMessage(error instanceof Error
-        ? t(getOperationsErrorMessageKey(error.message, "composer.createFailed"))
-        : t("composer.createFailed"));
+      const message = t(getOperationsErrorMessageKey(error instanceof Error ? error.message : null, "composer.createFailed"));
+      // Only server-generated UUIDs are displayed as references; never raw response text.
+      const reference = responseRequestId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(responseRequestId)
+        ? t("composer.requestReference", { requestId: responseRequestId })
+        : "";
+      setMessage(reference ? `${message} ${reference}` : message);
     } finally {
       setBusy(false);
     }
@@ -949,9 +960,9 @@ export function StaffOrderComposer({
 
             <div className="mt-5 grid items-start gap-3 sm:grid-cols-2">
               <TextField className="mt-0" label={t("composer.customerNameOptional")} value={customerName} maxLength={50} autoComplete="name" onChange={setCustomerName} />
-              {(fulfillmentType === "TAKEOUT" || fulfillmentType === "DELIVERY") ? <TextField className="mt-0" label={t("composer.contactPhoneOptional")} value={customerPhone} maxLength={30} type="tel" inputMode="tel" autoComplete="tel" pattern={PHONE_INPUT_PATTERN} onChange={setCustomerPhone} /> : null}
+              {(fulfillmentType === "TAKEOUT" || fulfillmentType === "DELIVERY") ? <TextField className="mt-0" label={t(fulfillmentType === "DELIVERY" ? "composer.contactPhoneRequired" : "composer.contactPhoneOptional")} required={fulfillmentType === "DELIVERY"} value={customerPhone} maxLength={30} type="tel" inputMode="tel" autoComplete="tel" pattern={PHONE_INPUT_PATTERN} onChange={setCustomerPhone} /> : null}
               {fulfillmentType === "DINE_IN" ? <label className="block text-xs font-semibold text-stone-600">{t("composer.table")}<select value={diningTableId} onChange={(event) => setDiningTableId(event.target.value)} className="mt-1 h-11 w-full rounded-md border border-stone-300 bg-white px-3 text-sm">{tableGroups.map(([floorName, tables]) => <optgroup key={floorName} label={floorName}>{tables.map((table) => <option key={table.id} value={table.id}>{table.label}</option>)}</optgroup>)}</select></label> : null}
-              {fulfillmentType === "DELIVERY" ? <label className="text-xs font-semibold text-stone-600 sm:col-span-2">{t("composer.deliveryAddressOptional")}<textarea autoComplete="street-address" value={deliveryAddress} maxLength={300} onChange={(event) => setDeliveryAddress(event.target.value)} className="form-input mt-1 min-h-20" /></label> : null}
+              {fulfillmentType === "DELIVERY" ? <label className="text-xs font-semibold text-stone-600 sm:col-span-2">{t("composer.deliveryAddressRequired")}<textarea required autoComplete="street-address" value={deliveryAddress} maxLength={300} onChange={(event) => setDeliveryAddress(event.target.value)} className="form-input mt-1 min-h-20" /></label> : null}
               {fulfillmentType === "TAKEOUT" && fulfillmentTimeSlots.length > 0 ? (
                 <FulfillmentTimePicker
                   slots={fulfillmentTimeSlots}
@@ -1468,6 +1479,6 @@ function SelectionMark({ selected, multiple = false }: { selected: boolean; mult
   return <span aria-hidden="true" data-checked={selected} className={`ordering-selection-mark grid h-6 w-6 shrink-0 place-items-center border-2 text-sm font-black ${multiple ? "rounded-md" : "rounded-full"} ${selected ? "border-teal-700 bg-teal-700 text-white" : "border-stone-400 bg-white text-transparent"}`}>✓</span>;
 }
 
-function TextField({ className = "mt-3", label, value, maxLength, type = "text", inputMode, autoComplete, pattern, onChange }: { className?: string; label: string; value: string; maxLength: number; type?: string; inputMode?: React.HTMLAttributes<HTMLInputElement>["inputMode"]; autoComplete?: string; pattern?: string; onChange: (value: string) => void }) {
-  return <label className={`${className} block text-xs font-semibold text-stone-600`}>{label}<input type={type} inputMode={inputMode} autoComplete={autoComplete} pattern={pattern} value={value} maxLength={maxLength} onChange={(event) => onChange(event.target.value)} className="form-input mt-1" /></label>;
+function TextField({ className = "mt-3", label, value, maxLength, type = "text", inputMode, autoComplete, pattern, required = false, onChange }: { className?: string; label: string; value: string; maxLength: number; type?: string; inputMode?: React.HTMLAttributes<HTMLInputElement>["inputMode"]; autoComplete?: string; pattern?: string; required?: boolean; onChange: (value: string) => void }) {
+  return <label className={`${className} block text-xs font-semibold text-stone-600`}>{label}<input type={type} inputMode={inputMode} autoComplete={autoComplete} pattern={pattern} required={required} value={value} maxLength={maxLength} onChange={(event) => onChange(event.target.value)} className="form-input mt-1" /></label>;
 }
