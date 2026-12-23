@@ -27,22 +27,35 @@ describe("店員代客點餐契約", () => {
     }).success).toBe(true);
   });
 
-  it("外送電話與地址可留空，但非空電話仍必須符合格式", () => {
-    const optional = createStaffOrderSchema.safeParse({
-      ...baseOrder(),
-      fulfillmentType: "DELIVERY",
-      customerPhone: "",
-      deliveryAddress: "",
+  it.each([
+    [{}, "customerPhone"],
+    [{ customerPhone: "", deliveryAddress: "測試路1號" }, "customerPhone"],
+    [{ customerPhone: "   ", deliveryAddress: "測試路1號" }, "customerPhone"],
+    [{ customerPhone: "123", deliveryAddress: "測試路1號" }, "customerPhone"],
+    [{ customerPhone: "1".repeat(31), deliveryAddress: "測試路1號" }, "customerPhone"],
+    [{ customerPhone: "0912345678" }, "deliveryAddress"],
+    [{ customerPhone: "0912345678", deliveryAddress: "  " }, "deliveryAddress"],
+    [{ customerPhone: "0912345678", deliveryAddress: "甲".repeat(301) }, "deliveryAddress"],
+  ] as const)("拒絕不符合外送必填契約的資料 %j", (fields, field) => {
+    const result = createStaffOrderSchema.safeParse({
+      ...baseOrder(), fulfillmentType: "DELIVERY", ...fields,
     });
-    expect(optional.success).toBe(true);
+    expect(result.success).toBe(false);
+    if (!result.success) expect(result.error.issues.some((issue) => issue.path[0] === field)).toBe(true);
+  });
 
-    const invalidPhone = createStaffOrderSchema.safeParse({
-      ...baseOrder(),
-      fulfillmentType: "DELIVERY",
-      customerPhone: "123",
-      deliveryAddress: "",
-    });
-    expect(invalidPhone.success).toBe(false);
+  it.each(["PAY_NOW", "PAY_LATER"] as const)("外送即時及預約（%s）接受有效並 trim 的聯絡資訊", (paymentTiming) => {
+    for (const requestedFulfillmentAt of [null, "2026-08-07T12:30:00+08:00"]) {
+      const result = createStaffOrderSchema.safeParse({
+        ...baseOrder(), fulfillmentType: "DELIVERY", paymentTiming,
+        checkout: paymentTiming === "PAY_NOW" ? { cashReceived: 100 } : undefined,
+        requestedFulfillmentAt, customerPhone: " 0912345678 ", deliveryAddress: " 測試路1號 ",
+      });
+      expect(result.success).toBe(true);
+      if (result.success) expect(result.data).toMatchObject({
+        customerPhone: "0912345678", deliveryAddress: "測試路1號", requestedFulfillmentAt,
+      });
+    }
   });
 
   it("外帶與外送可指定時間，但內用不可夾帶指定時間", () => {
@@ -55,6 +68,7 @@ describe("店員代客點餐契約", () => {
     expect(createStaffOrderSchema.safeParse({
       ...baseOrder(),
       fulfillmentType: "DELIVERY",
+      customerPhone: "0912345678", deliveryAddress: "測試路1號",
       requestedFulfillmentAt,
     }).success).toBe(true);
     expect(createStaffOrderSchema.safeParse({

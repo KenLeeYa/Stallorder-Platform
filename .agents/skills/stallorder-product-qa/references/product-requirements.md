@@ -63,6 +63,7 @@ This file is the durable owner acceptance baseline. It does not assert that a re
 
 - `STAFF-001` Staff ordering supports dine-in, takeout, and delivery when each service mode is enabled for the stall.
 - `STAFF-002` Staff takeout/delivery scheduling uses the same calendar and five-minute, 24-hour time controls as public scheduling, with server validation.
+- `STAFF-DELIVERY-001` Staff-owned delivery requires trimmed phone (valid phone format, 6–30 characters) and address (1–300 characters) for immediate/scheduled and pay-now/pay-later. Reject before creating an order, payment or print job; show specific localized error and safe request ID. Takeout stays optional; provider-imported delivery retains its separate contact-free contract. Do not log contact values or relax the DB constraint.
 - `STAFF-003` Cash checkout MUST settle an eligible payment, validate tendered amount, calculate change, and show actionable field errors. It completes the order only when checkout is the terminal fulfillment action; QR prepayment follows `STAFF-018`.
 - `STAFF-004` Configured discounts are selectable at checkout and recalculate the authoritative server total. Per-product “不額外折扣” defaults off unless explicitly set and excludes that product from order-level discounts.
 - `STAFF-005` Completed-order payment-method correction returns structured JSON on every response, records actor/reason/old/new value, updates financial reports consistently, and never exposes HTML as JSON.
