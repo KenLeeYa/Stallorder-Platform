@@ -1,3 +1,9 @@
+## 2026-12-24 - Candidate: Staff checkout and WebPRNT latency
+
+- Affected surfaces include Staff order POST, checkout approval, WebPRNT agent and bridge. See [print timing pilot](PRINT_TIMING_PILOT.md). Prepare once inside the serializable transaction, avoid a duplicate read of order relations, retain capacity refresh and transactional payment before confirmation, and defer the best-effort success audit. Direct claims may reuse recent bridge health. Schedule the drawer behind printing while retaining FIFO claims, quarantine and manual recovery for unknown results.
+- Verification on local fixtures included delivery HTTP 400 before creation, cash payment, idempotency, confirmation failure, discount policy drift, competing claims, health expiry and invalidation, drawer ordering, lost ACK and native timeout. Focused Vitest passed 311 tests. Chromium and WebKit passed 38 component cases with simulated queue and native callbacks. TypeScript, ESLint and UI audit passed.
+- Release evidence is limited to local candidate work based on 1077ef30. No hosted change, database migration, live transaction test, physical printer test or measured Production latency improvement.
+
 ## 2026-12-23 - Candidate: Staff delivery contact validation P0
 
 - Affected surfaces: Staff order composer, staff create contract/API, six-locale error mapping, and [delivery order flow](DELIVERY_PLATFORM_ORDER_FLOW.md). Staff-owned DELIVERY requires a trimmed, valid 6–30-character phone and 1–300-character address before transaction for ASAP/scheduled and pay-now/pay-later. Invalid contacts return HTTP 400 with a specific safe code and request ID; no raw customer input is logged. Keep takeout/dine-in and provider-imported contact-free behavior; no migrations, permission, provider, payment or printing changes.

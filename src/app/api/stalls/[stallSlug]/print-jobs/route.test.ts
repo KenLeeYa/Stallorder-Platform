@@ -484,6 +484,20 @@ describe("print queue capability enforcement", () => {
     expect(mocks.getState).not.toHaveBeenCalled();
   });
 
+  it("returns ticket bytes only to the winner of two competing automatic claims", async () => {
+    mocks.printJobFindMany.mockResolvedValue([{ id: jobId, orderId, status: "PENDING", maxAttempts: 3, printerId }]);
+    mocks.printJobUpdateMany.mockResolvedValueOnce({ count: 1 }).mockResolvedValueOnce({ count: 0 });
+    const responses = await Promise.all([0, 1].map(() => postCommand({ operation: "CLAIM_NEXT", printerId })));
+    expect(responses.map(r => r.status).sort()).toEqual([200, 409]);
+    const bodies = await Promise.all(responses.map(r => r.json()));
+    expect(bodies.filter(body => body.printPayload)).toHaveLength(1);
+    expect(mocks.printJobUpdateMany).toHaveBeenCalledTimes(2);
+    expect(mocks.printJobUpdateMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ id: jobId, status: { in: ["PENDING", "FAILED"] } }),
+      data: expect.objectContaining({ status: "PRINTING" }),
+    }));
+  });
+
   it("returns the stored ticket after the atomic claim without loading order relations", async () => {
     const payload = { kind: "KITCHEN_58MM_STARPRNT", mediaType: "application/vnd.star.starprnt",
       version: "kitchen-58mm-starprnt-v1", dataBase64: "G0BA", content: "QA" };

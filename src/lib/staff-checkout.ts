@@ -1,6 +1,6 @@
 import "server-only";
 
-import type { UserRole } from "@prisma/client";
+import type { Prisma, UserRole } from "@prisma/client";
 import { calculateOrderDiscount, paymentMethodForKind } from "@/lib/checkout";
 import { resolveDiscountApproval } from "@/lib/discount-approval";
 import { prisma } from "@/lib/prisma";
@@ -27,17 +27,76 @@ export class StaffCheckoutError extends Error {
   }
 }
 
-export async function resolveStaffCheckout(input: {
+type CheckoutContext = {
   organizationId: string;
   stallId: string;
-  subtotals: readonly number[];
-  discountEligibleSubtotals: readonly number[];
-  currentTotals?: readonly number[];
   actorProfileId: string;
   actorRoles: readonly UserRole[];
   request: StaffCheckoutInput;
-}) {
-  const settings = await prisma.stallOrderingSettings.findUnique({
+};
+
+function findDiscount(client: Prisma.TransactionClient, input: CheckoutContext, id: string) {
+  return client.discountOption.findFirst({
+    where: {
+      id,
+      stallId: input.stallId,
+      organizationId: input.organizationId,
+      isEnabled: true,
+    },
+    select: { id: true, name: true, rateBps: true },
+  });
+}
+
+function approveDiscount(input: CheckoutContext, rateBps: number, thresholdBps: number) {
+  return resolveDiscountApproval({
+    organizationId: input.organizationId,
+    stallId: input.stallId,
+    actorProfileId: input.actorProfileId,
+    actorRoles: input.actorRoles,
+    discountRateBps: rateBps,
+    thresholdBps,
+    reason: input.request.discountApprovalReason,
+    managerEmail: input.request.managerEmail,
+    managerPassword: input.request.managerPassword,
+    managerAuthorizationCode: input.request.managerAuthorizationCode,
+  });
+}
+
+// Manager authorization uses separate rate-limit writes and password verification.
+// Never hold the order transaction open for it. Recheck the policy before use.
+export async function preflightStaffDiscount(input: CheckoutContext) {
+  const id = input.request.discountOptionId;
+  if (!id) throw new StaffCheckoutError("DISCOUNT_INVALID");
+  const [settings, discount] = await Promise.all([
+    prisma.stallOrderingSettings.findUnique({
+      where: { stallId: input.stallId },
+      select: { discountModuleEnabled: true, discountApprovalThresholdBps: true },
+    }),
+    findDiscount(prisma, input, id),
+  ]);
+  if (!settings?.discountModuleEnabled) throw new StaffCheckoutError("DISCOUNT_DISABLED");
+  if (!discount) throw new StaffCheckoutError("DISCOUNT_INVALID");
+  const approval = await approveDiscount(input, discount.rateBps, settings.discountApprovalThresholdBps);
+  return (currentId: string, rate: number, threshold: number) => {
+    if (currentId !== id || rate !== discount.rateBps || threshold !== settings.discountApprovalThresholdBps) {
+      throw new StaffCheckoutError("DISCOUNT_INVALID");
+    }
+    return approval;
+  };
+}
+
+export async function resolveStaffCheckout(input: CheckoutContext & {
+  approvedDiscount?: Awaited<ReturnType<typeof preflightStaffDiscount>>;
+  subtotals: readonly number[];
+  discountEligibleSubtotals: readonly number[];
+  currentTotals?: readonly number[];
+  settings?: {
+    paymentModuleEnabled: boolean;
+    discountModuleEnabled: boolean;
+    discountApprovalThresholdBps: number | null;
+  };
+}, client: Prisma.TransactionClient = prisma) {
+  const settings = input.settings ?? await client.stallOrderingSettings.findUnique({
     where: { stallId: input.stallId },
     select: {
       paymentModuleEnabled: true,
@@ -53,7 +112,7 @@ export async function resolveStaffCheckout(input: {
     throw new StaffCheckoutError("PAYMENT_REQUIRED");
   }
   const paymentOption = requestedPaymentOptionId
-    ? await prisma.paymentOption.findFirst({
+    ? await client.paymentOption.findFirst({
         where: {
           id: requestedPaymentOptionId,
           stallId: input.stallId,
@@ -62,7 +121,7 @@ export async function resolveStaffCheckout(input: {
         },
         select: { id: true, name: true, kind: true },
       })
-    : await prisma.paymentOption.findFirst({
+    : await client.paymentOption.findFirst({
         where: {
           stallId: input.stallId,
           organizationId: input.organizationId,
@@ -79,15 +138,7 @@ export async function resolveStaffCheckout(input: {
     throw new StaffCheckoutError("DISCOUNT_DISABLED");
   }
   const discount = requestedDiscountOptionId
-    ? await prisma.discountOption.findFirst({
-        where: {
-          id: requestedDiscountOptionId,
-          stallId: input.stallId,
-          organizationId: input.organizationId,
-          isEnabled: true,
-        },
-        select: { id: true, name: true, rateBps: true },
-      })
+    ? await findDiscount(client, input, requestedDiscountOptionId)
     : null;
   if (requestedDiscountOptionId && !discount) throw new StaffCheckoutError("DISCOUNT_INVALID");
 
@@ -133,19 +184,11 @@ export async function resolveStaffCheckout(input: {
   const cashReceived = usesCash ? input.request.cashReceived ?? total : null;
   if (cashReceived !== null && cashReceived < total) throw new StaffCheckoutError("INSUFFICIENT_CASH");
 
+  const threshold = settings?.discountApprovalThresholdBps ?? 8000;
   const approval = discount
-    ? await resolveDiscountApproval({
-        organizationId: input.organizationId,
-        stallId: input.stallId,
-        actorProfileId: input.actorProfileId,
-        actorRoles: input.actorRoles,
-        discountRateBps: discount.rateBps,
-        thresholdBps: settings?.discountApprovalThresholdBps ?? 8000,
-        reason: input.request.discountApprovalReason,
-        managerEmail: input.request.managerEmail,
-        managerPassword: input.request.managerPassword,
-        managerAuthorizationCode: input.request.managerAuthorizationCode,
-      })
+    ? input.approvedDiscount
+      ? input.approvedDiscount(discount.id, discount.rateBps, threshold)
+      : await approveDiscount(input, discount.rateBps, threshold)
     : { approvedById: null, reason: null };
 
   return {
