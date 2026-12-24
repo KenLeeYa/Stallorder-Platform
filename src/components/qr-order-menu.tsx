@@ -199,6 +199,7 @@ export function QrOrderMenu({
                         )}
                       </div>
                     </div>
+                  </article>
                     {!soldOut && configurable && configuringProductId === product.id && !sessionExpiryDialogOpen && draft.quantity > 0 ? (
                       <div className="safe-area-sheet fixed inset-0 z-[76] flex items-end justify-center bg-black/60 sm:items-center sm:p-4">
                         <section
@@ -208,8 +209,9 @@ export function QrOrderMenu({
                           aria-labelledby={`qr-product-configuration-${product.id}`}
                           tabIndex={-1}
                           data-testid="qr-product-configuration"
-                          className="flex max-h-full w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl bg-white text-stone-900 shadow-2xl outline-none sm:max-h-[calc(100dvh-2rem)] sm:rounded-2xl"
+                          className="flex max-h-full w-full max-w-2xl flex-col overflow-y-auto overscroll-contain rounded-t-2xl bg-white text-stone-900 shadow-2xl outline-none sm:rounded-2xl"
                         >
+                          <div className="contents [@media(max-height:30rem)]:block [@media(max-height:30rem)]:overflow-y-auto">
                           <header className="flex shrink-0 items-start justify-between gap-4 border-b border-stone-200 px-4 py-4 sm:px-6">
                             <div className="min-w-0">
                               <p className="text-xs font-bold text-teal-800">{copy.upsellChooseOptions}</p>
@@ -283,6 +285,7 @@ export function QrOrderMenu({
                             </div>
                             ) : null}
                           </div>
+                          </div>
                           <footer className="safe-area-bottom sticky bottom-0 shrink-0 border-t border-stone-200 bg-white px-4 py-3 shadow-[0_-8px_24px_rgba(0,0,0,0.08)] sm:px-6">
                             {!configurationComplete ? <p role="status" className="mb-3 text-sm font-medium text-amber-800">{copy.requiredNotes(localizedProduct(product).name)}</p> : null}
                             <div className="grid grid-cols-[56px_48px_56px_minmax(0,1fr)] items-center gap-2">
@@ -300,7 +303,6 @@ export function QrOrderMenu({
                         </section>
                       </div>
                     ) : null}
-                  </article>
                   </Fragment>
                 );
               })}

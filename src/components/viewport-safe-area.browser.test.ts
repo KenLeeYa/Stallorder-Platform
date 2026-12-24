@@ -220,6 +220,29 @@ it("keeps the QR product options header and pinned footer in the safe area", asy
   } finally { await page.close(); }
 });
 
+it("keeps QR options and add-to-cart reachable in short landscape", async () => {
+  const page = await mount("customize", "light", 667);
+  try {
+    await page.setViewportSize({ width: 667, height: 320 });
+    // Reproduce browsers where inline-size query containers imply layout containment.
+    await page.addStyleTag({ content: '[class~="@container"] { contain: layout }' });
+    const sheet = page.getByTestId("qr-product-configuration");
+    const overlay = await sheet.locator("..").boundingBox();
+    expect(overlay).toMatchObject({ x: 0, y: 0, width: 667, height: 320 });
+    const option = sheet.getByTestId("qr-configurator-option").last();
+    await option.scrollIntoViewIfNeeded();
+    const footer = sheet.locator("footer");
+    const last = (await option.boundingBox())!;
+    expect(last.y).toBeGreaterThanOrEqual(insets.top);
+    expect(last.y + last.height).toBeLessThanOrEqual((await footer.boundingBox())!.y);
+    const add = footer.locator("button").last();
+    await add.click({ trial: true });
+    const bounds = (await add.boundingBox())!;
+    expect(bounds.y).toBeGreaterThanOrEqual(0);
+    expect(bounds.y + bounds.height).toBeLessThanOrEqual(320);
+  } finally { await page.close(); }
+});
+
 it.each([320, 390, 768, 844])("keeps QR names and controls readable at %ipx", async width => {
   const page = await mount("storefront", "light", width);
   try {
