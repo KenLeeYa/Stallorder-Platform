@@ -220,26 +220,28 @@ it("keeps the QR product options header and pinned footer in the safe area", asy
   } finally { await page.close(); }
 });
 
-it("keeps QR options and add-to-cart reachable in short landscape", async () => {
-  const page = await mount("customize", "light", 667);
+it.each([[568, 320], [667, 320], [1440, 844]])("keeps QR options and add-to-cart reachable at %i×%i", async (width, height) => {
+  const page = await mount("customize", "light", width);
   try {
-    await page.setViewportSize({ width: 667, height: 320 });
+    await page.setViewportSize({ width, height });
     // Reproduce browsers where inline-size query containers imply layout containment.
     await page.addStyleTag({ content: '[class~="@container"] { contain: layout }' });
     const sheet = page.getByTestId("qr-product-configuration");
     const overlay = await sheet.locator("..").boundingBox();
-    expect(overlay).toMatchObject({ x: 0, y: 0, width: 667, height: 320 });
+    expect(overlay).toMatchObject({ x: 0, y: 0, width, height });
+    const footer = sheet.locator("footer");
+    const add = footer.locator("button").last();
+    const initial = (await add.boundingBox())!;
     const option = sheet.getByTestId("qr-configurator-option").last();
     await option.scrollIntoViewIfNeeded();
-    const footer = sheet.locator("footer");
     const last = (await option.boundingBox())!;
-    expect(last.y).toBeGreaterThanOrEqual(insets.top);
+    expect(last.y).toBeGreaterThanOrEqual(width >= 1024 ? 0 : insets.top);
     expect(last.y + last.height).toBeLessThanOrEqual((await footer.boundingBox())!.y);
-    const add = footer.locator("button").last();
-    await add.click({ trial: true });
     const bounds = (await add.boundingBox())!;
+    expect(bounds.y).toBeCloseTo(initial.y);
     expect(bounds.y).toBeGreaterThanOrEqual(0);
-    expect(bounds.y + bounds.height).toBeLessThanOrEqual(320);
+    expect(bounds.y + bounds.height).toBeLessThanOrEqual(height);
+    await add.click({ trial: true });
   } finally { await page.close(); }
 });
 
