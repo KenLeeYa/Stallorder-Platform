@@ -68,7 +68,7 @@ export function FulfillmentTimePicker({
     <fieldset className={`min-w-0 rounded-md border border-stone-200 p-3 ${className}`}>
       <legend className="px-1 text-xs font-semibold text-stone-600">{legend}</legend>
       {allowAsap ? (
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-2">
           <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-md border border-stone-300 px-3 text-sm font-medium">
             <input
               type="radio"

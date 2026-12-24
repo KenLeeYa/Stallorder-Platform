@@ -112,7 +112,7 @@ export function QrOrderMenu({
       {categories.length > 0 && matchingCategories?.size !== 0 ? (
         <nav data-testid="qr-category-navigation" aria-label={copy.categoryNavigation} style={{ position: "sticky", top: "var(--storefront-mode-nav-height, env(safe-area-inset-top, 0px))" }} className="z-30 -mx-4 mt-5 flex gap-2 overflow-x-auto border-y border-stone-200 bg-stone-50/95 px-4 py-2 backdrop-blur sm:mx-0 sm:px-3">
           {categories.map((category, index) => !matchingCategories || matchingCategories.has(category) ? (
-            <a key={category} href={`#qr-category-${index}`} className="inline-flex min-h-10 shrink-0 items-center rounded-md border border-stone-300 bg-white px-3 text-sm font-semibold text-stone-700">
+            <a key={category} href={`#qr-category-${index}`} className="inline-flex min-h-11 shrink-0 items-center rounded-md border border-stone-300 bg-white px-3 text-sm font-semibold text-stone-700">
               {localizedCategory(category)}
             </a>
           ) : null)}
@@ -154,10 +154,10 @@ export function QrOrderMenu({
                     id={`qr-product-${product.id}`}
                     data-best-seller-rank={product.rank ?? undefined}
                     tabIndex={-1}
-                    className={`rounded-lg border p-3 sm:p-4 ${soldOut ? "border-stone-300 bg-stone-100" : "border-stone-200 bg-white"}`}
+                    className={`@container rounded-lg border p-3 sm:p-4 ${soldOut ? "border-stone-300 bg-stone-100" : "border-stone-200 bg-white"}`}
                   >
-                    <div className="grid grid-cols-[56px_minmax(0,1fr)] items-center gap-2 sm:grid-cols-[80px_minmax(0,1fr)_auto] sm:gap-4">
-                      <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-md bg-stone-100 sm:h-20 sm:w-20">
+                    <div className="grid grid-cols-[56px_minmax(0,1fr)] items-center gap-2 @min-[26rem]:grid-cols-[80px_minmax(0,1fr)_auto] @min-[26rem]:gap-4">
+                      <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-md bg-stone-100 @min-[26rem]:h-20 @min-[26rem]:w-20">
                         {product.imageUrl ? <ProductImage src={product.imageUrl} alt={copy.productImage(localizedProduct(product).name)} width={80} height={80} sizes="(max-width: 639px) 56px, 80px" className={`h-full w-full object-cover ${soldOut ? "grayscale opacity-45" : ""}`} /> : <div aria-hidden="true" className={`h-full w-full bg-stone-100 ${soldOut ? "opacity-45" : ""}`} />}
                         {soldOut ? <span data-testid="sold-out-image-overlay" className="absolute inset-0 grid place-items-center bg-stone-950/45 px-1 text-center text-xs font-black text-white">{copy.soldOutBadge}</span> : null}
                       </div>
@@ -165,7 +165,7 @@ export function QrOrderMenu({
                         {product.isBestSeller ? <span data-testid="best-seller-badge" className="mb-1 inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-950"><Flame aria-hidden="true" className="h-3.5 w-3.5" />{copy.hotSellerBadge}</span> : null}
                         {soldOut ? <span data-testid="sold-out-badge" className="mb-1 ml-1 inline-flex rounded-full bg-stone-700 px-2 py-1 text-xs font-semibold text-white">{copy.soldOutBadge}</span> : null}
                         {!product.isOrderDiscountEligible ? <span data-testid="discount-ineligible-badge" className="mb-1 ml-1 inline-flex rounded-full bg-stone-100 px-2 py-1 text-xs font-semibold text-stone-700">{copy.discountIneligible}</span> : null}
-                        <h3 className="font-semibold">{localizedProduct(product).name}</h3>
+                        <h3 className="wrap-anywhere font-semibold">{localizedProduct(product).name}</h3>
                         <p className="mt-1 line-clamp-2 text-sm leading-5 text-stone-600">{localizedProduct(product).description}</p>
                         <p className="mt-2 font-semibold">{formatMoney(Math.max(
                           0,
@@ -175,7 +175,7 @@ export function QrOrderMenu({
                         ), currency, locale)}</p>
                         {configurable && committedQuantity > 0 ? <p className="mt-1 text-xs font-medium text-teal-800">{copy.cartProductQuantity(committedQuantity)}</p> : null}
                       </div>
-                      <div aria-hidden={configuringProductId === product.id ? true : undefined} className="col-span-2 flex items-center justify-self-end gap-2 sm:col-span-1">
+                      <div aria-hidden={configuringProductId === product.id ? true : undefined} className="col-span-2 flex items-center justify-self-end gap-2 @min-[26rem]:col-span-1">
                         {configurable ? (
                           <button
                             type="button"

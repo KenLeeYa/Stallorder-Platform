@@ -476,7 +476,7 @@ export function QrOrderFlowPresentation({
         aria-modal={cartDialogOpen ? true : undefined}
         aria-labelledby="qr-cart-heading"
         tabIndex={cartDialogOpen ? -1 : undefined}
-        className={`${cartDialogOpen ? "safe-area-bottom fixed inset-x-0 bottom-0 z-40 max-h-[88dvh] overflow-y-auto rounded-t-lg border-t border-stone-200 shadow-2xl" : "hidden"} bg-white p-5 md:sticky md:top-5 md:block md:h-fit md:max-h-none md:overflow-visible md:rounded-lg md:border md:shadow-none`}
+        className={`${cartDialogOpen ? "safe-area-bottom fixed inset-x-0 bottom-0 z-40 max-h-[88dvh] overflow-y-auto rounded-t-lg border-t border-stone-200 shadow-2xl" : "hidden"} bg-white p-5 md:sticky md:top-[calc(var(--storefront-mode-nav-height,0px)+1.25rem)] md:block md:h-fit md:max-h-none md:overflow-visible md:rounded-lg md:border md:shadow-none`}
       >
         {cartPanel}
       </aside>

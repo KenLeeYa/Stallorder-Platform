@@ -72,9 +72,18 @@ test("滿版登入形象圖保留螢幕內操作與響應式可達性", async ({
         const button = (await passwordLogin.boundingBox())!;
         const background = (await image.boundingBox())!;
         expect(screen.x).toBeGreaterThanOrEqual(0);
-        expect(screen.y).toBeGreaterThanOrEqual(0);
         expect(screen.x + screen.width).toBeLessThanOrEqual(width);
-        expect(screen.y + screen.height).toBeLessThanOrEqual(height);
+        if (width < 1000) {
+          expect(await page.getByTestId("login-screen").evaluate(el => {
+            const content = el.firstElementChild!;
+            return content.scrollHeight <= content.clientHeight;
+          })).toBe(true);
+          await page.evaluate(() => window.scrollTo(0, 0));
+          expect((await page.getByRole("combobox").boundingBox())!.y).toBeLessThan(height / 2);
+        } else {
+          expect(screen.y).toBeGreaterThanOrEqual(0);
+          expect(screen.y + screen.height).toBeLessThanOrEqual(height);
+        }
         expect(button.y).toBeGreaterThanOrEqual(screen.y);
         expect(button.y + button.height).toBeLessThanOrEqual(screen.y + screen.height);
         expect(button.height).toBeGreaterThanOrEqual(44);

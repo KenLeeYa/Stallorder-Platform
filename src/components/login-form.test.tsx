@@ -24,6 +24,15 @@ describe("localized login form", () => {
     expect(html).not.toContain("使用電子郵件與密碼登入");
   });
 
+  it.each(["MERCHANT", "STAFF"] as const)("uses the correct Google-only hint for %s", (audience) => {
+    const html = renderToStaticMarkup(
+      <LocaleProvider initialLocale="zh-TW" hasLocaleCookie>
+        <LoginForm audience={audience} legacyGoogleEnabled oauthOnly passwordEnabled={false} oauthProviders={[]} />
+      </LocaleProvider>,
+    );
+    expect(html).toContain(audience === "STAFF" ? "請使用已連結的 Google 帳號登入。" : "已註冊商家請優先使用 Google 帳號登入。");
+  });
+
   it("renders all login controls from the shared English dictionary", () => {
     const html = renderToStaticMarkup(
       <LocaleProvider initialLocale="en" hasLocaleCookie>
