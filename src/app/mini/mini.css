@@ -1,0 +1,65 @@
+.mini-shell {
+  --mini-surface: #fff;
+  --mini-soft: #eef5f2;
+  --mini-ink: #183a35;
+  --mini-muted: #626e69;
+  --mini-line: #dbe5df;
+  --mini-accent: #0f766e;
+  min-height: 100dvh;
+  padding-bottom: calc(6rem + env(safe-area-inset-bottom));
+  background: #f5f7f4;
+  color: var(--mini-ink);
+}
+:root[data-theme="dark"] .mini-shell {
+  --mini-surface: #192823;
+  --mini-soft: #213c34;
+  --mini-ink: #f0f5f2;
+  --mini-muted: #b4c6bc;
+  --mini-line: #3a5046;
+  --mini-accent: #73dbc7;
+  background: #101b17;
+}
+.mini-shell main { max-width: 52rem; margin-inline: auto; padding: 1.5rem min(1rem,20px); }
+.mini-shell h1 { font-size: 1.5rem; line-height: 1.4; letter-spacing: -.03em; }
+.mini-shell h2 { line-height: 1.5; }
+.mini-shell p { line-height: 1.65; }
+.mini-brand { max-width: 52rem; margin: auto; display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; padding: min(1rem,20px); }
+.mini-brand-mark { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; flex-shrink: 0; border-radius: .85rem; color: #fff; background: #0f766e; }
+.mini-brand-mark svg { width: 1.4rem; height: 1.4rem; }
+.mini-brand strong { display: block; font-size: 1rem; }
+.mini-brand small { display: block; color: var(--mini-muted); font-size: .7rem; letter-spacing: .08em; }
+.mini-navigation { position: fixed; inset: auto 0 0; z-index: 60; display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: .5rem; padding: .5rem .5rem calc(.5rem + env(safe-area-inset-bottom)); border-top: 1px solid var(--mini-line); background: var(--mini-surface); }
+.mini-navigation a { min-height: 3.5rem; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .25rem; border-radius: .85rem; color: var(--mini-muted); font-size: .75rem; font-weight: 600; text-align: center; }
+.mini-navigation svg { width: 1.25rem; height: 1.25rem; flex-shrink: 0; }
+.mini-navigation a[aria-current="page"] { background: var(--mini-soft); color: var(--mini-accent); box-shadow: inset 0 -2px var(--mini-accent); }
+.mini-navigation[data-store] { position: static; padding-bottom: .5rem; border-bottom: 1px solid var(--mini-line); }
+.mini-shell:has(.mini-navigation[data-store]) { padding-bottom: 0; }
+.mini-eyebrow { color: var(--mini-accent); font-size: .75rem; font-weight: 700; letter-spacing: .08em; }
+.mini-muted { color: var(--mini-muted); font-size: .875rem; }
+.mini-hero { padding: min(1.5rem,24px); border-radius: 1.4rem; background: var(--mini-soft); }
+.mini-hero h1 { margin-top: .5rem; }
+.mini-card { background: var(--mini-surface); border: 1px solid var(--mini-line); border-radius: 1.1rem; padding: min(1.1rem,22px); }
+.mini-store { display: flex; align-items: center; gap: 1rem; min-width: 0; min-height: 6.5rem; }
+.mini-store > span:nth-child(2) { min-width: 0; flex: 1; }
+.mini-store strong { display: block; line-height: 1.6; }
+.mini-store small { display: block; margin-top: .35rem; color: var(--mini-muted); }
+.mini-store > svg { width: 1.1rem; flex-shrink: 0; color: var(--mini-accent); }
+.mini-store-icon { display: grid; place-items: center; width: 3rem; height: 3rem; flex-shrink: 0; border-radius: 1rem; color: var(--mini-accent); background: var(--mini-soft); }
+.mini-primary { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; border-radius: .8rem; padding: .7rem 1rem; font-weight: 600; text-align: center; }
+.mini-shell .mini-primary { background: #0f766e; color: #fff; border: 1px solid #0f766e; }
+.mini-empty { display: grid; justify-items: center; gap: 1rem; padding: 2rem 1rem; text-align: center; }
+.mini-empty > svg { width: 2rem; height: 2rem; color: var(--mini-accent); }
+.mini-detail-rows { display: grid; gap: .8rem; }
+.mini-detail-rows > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem 1rem; }
+.mini-detail-rows dt { color: var(--mini-muted); font-size: .875rem; }
+.mini-detail-rows dd { font-size: .875rem; font-weight: 600; }
+@media (min-width: 768px) {
+  .mini-navigation { position: static; max-width: 50rem; margin: auto; border: 1px solid var(--mini-line); border-radius: 1rem; padding: .5rem; }
+  .mini-navigation a { flex-direction: row; gap: .6rem; min-height: 3rem; font-size: .875rem; }
+  .mini-shell { padding-bottom: 2rem; }
+  .mini-shell main { padding-block: 2rem; }
+}
+@media (hover: hover) and (pointer: fine) {
+  .mini-store:hover { border-color: var(--mini-accent); }
+}
+.mini-shell a:focus-visible { outline: 3px solid var(--mini-accent); outline-offset: 2px; }
