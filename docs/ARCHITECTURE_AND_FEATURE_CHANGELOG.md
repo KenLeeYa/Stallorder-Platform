@@ -1,3 +1,10 @@
+## 2026-12-24 - Candidate: PR #485 responsive login and storefront ordering (P1-1 through P1-4, P2-1 through P2-6)
+
+- Affected surfaces: [Merchant and Staff login](LOGIN_BRAND_SCENE_20260909.md) use an auto-height card and document scrolling below 1000 CSS px. Wider screens retain the tablet display and internal scrolling. Updated `LOGIN-001` and `QA-LOGIN-01`, toolbar safe-area spacing and the Staff Google hint in six locales.
+- Storefront and shared UI: QR product rows adapt to card width and wrap long names. The product dialog sits outside the query container so the overlay covers the viewport. At heights up to 30rem the header and options scroll together above the cart action. Cart and checkout offsets account for sticky navigation. Also adjusted category and theme touch targets, sold-out contrast, mode guidance, fulfillment time choices and the public 404 home link.
+- Verification: Changed-file ESLint, typecheck, UI audit (353 TSX files) and 139 focused Vitest tests across 10 files passed locally. The 667×320 Chromium regression simulated layout containment, reproduced the card-sized overlay before the fix and verified viewport coverage, last-option visibility and cart button actionability afterward. Native iOS Safari and authenticated login E2E remain unverified.
+- Release evidence: local review fixes on `codex/ui-p1p2-20261224` based on `e6ee3010`. No push, merge, Preview or Production deployment for this revision. No backend, database, payment or printing changes.
+
 ## 2026-12-23 - Candidate: Staff delivery contact validation P0
 
 - Affected surfaces: Staff order composer, staff create contract/API, six-locale error mapping, and [delivery order flow](DELIVERY_PLATFORM_ORDER_FLOW.md). Staff-owned DELIVERY requires a trimmed, valid 6–30-character phone and 1–300-character address before transaction for ASAP/scheduled and pay-now/pay-later. Invalid contacts return HTTP 400 with a specific safe code and request ID; no raw customer input is logged. Keep takeout/dine-in and provider-imported contact-free behavior; no migrations, permission, provider, payment or printing changes.
@@ -609,3 +616,26 @@ Next.js 限流器縮小 scope 鎖使用範圍，成員 PATCH 在交易內撤銷�
 本機相關 Vitest 19 檔 83 例通過。獨立 PostgreSQL 17.12 簡化資料表驗證 20 次競爭放行 5 次、
 8 次租約競爭取得 2 筆、9,999 筆下 8 個新 key 僅新增 1 筆、有效 key 不等待 scope 鎖及清理上限。
 尚未驗證完整 Supabase、實機離線與正式連線角色。無 migration、遠端異動或發布。
+
+## 2026-12-25 — Candidate · StallOrder batch 1 UX
+
+- UX4-01：列印中心改用遮罩欄位。取消或按 Esc 不送授權請求。詳見 [手動開錢櫃](INTEGRATED_PRINT_CENTER.md)。
+- UX4-02：共用登出按鈕先確認，保留離線待同步檢查。網路例外或非成功回應顯示本地化錯誤並允許重試。
+- UX2-01：KDS 完成品項或整單前先核對單號，取消不送 PATCH。背景讀取失敗保留原畫面並顯示警示，讀取成功後清除。開始製作及原有狀態轉換不變。
+- 本機驗證通過。變更檔 ESLint、typecheck、ui:audit（353 個 TSX 檔）、相關 Vitest（12 檔 96 例）。Chromium 元件測試使用模擬 API 和印表機，涵蓋取消、重試及輪詢恢復。尚未執行資料庫整合 E2E 或實體錢櫃驗證。
+- 發布狀態僅限本機候選，基準為 1077ef30。未推送、合併或部署。
+
+## 2026-12-25 — Candidate · PR 488 操作確認
+
+- UX4-02、UX2-01：登出、[KDS 品項及整單完成](KDS_PRODUCTION_BOARD.md) 共用 ExperienceDialog。兩個操作鍵最小高度為 56 px，取消預設取得焦點，保留鍵盤循環、關閉後焦點返回、離線檢查及原有請求內容。
+- 本機驗證：變更檔 ESLint、typecheck、ui:audit（354 個 TSX 檔）及 diff 檢查通過。Vitest 首輪 4,072 例通過、9 例跳過，3 個檔案在關閉瀏覽器時逾時，原逾時設定下以單一 worker 重跑這 3 檔，93 例全部通過。
+- Chromium 元件測試使用模擬 API，在 320、390、768、1440 px 驗證按鈕尺寸、焦點、取消及確認請求，另驗證離線阻擋、登出失敗及重試。已更新 Playwright 案例，未跑資料庫整合或 Staging E2E。
+- 僅限本機候選，基準 54084967。未推送、合併或部署。
+
+## 2026-12-25 — 店員取消訂單與 POS 發票偏好（S1-02、UX1-01、UX1-02）
+
+狀態為本機候選版，基線為 1077ef30。已完成訂單如有已付款或待對帳紀錄，查詢面板和 API 均阻擋直接取消。具現金交班權限的店員可從現金付款訂單前往交班頁，核對原付款後另行退款。進行中訂單的取消視窗提醒退款與發票處理，必填欄位只限制確認，不妨礙返回。
+
+線上 POS 建單沿用電子發票設定、選項驗證及載具加密。買受人偏好與訂單一起寫入，不存入草稿，已選填時禁止轉成離線單。詳見 [付款操作手冊](PAYMENT_RUNBOOK.md)。
+
+本機驗證涵蓋 QA-ORD-03 與 QA-INV-01 的相關案例。Vitest 分批通過 311 例，含 Chromium 模擬操作、付款競爭更新及發票偏好測試。型別與 UI 控制項稽核通過。全專案 ESLint 有 8 個警告、0 個錯誤。未驗證真實資料庫交易、金流退款或發票開立、作廢與折讓。未推送、合併或部署。
