@@ -285,7 +285,8 @@ test("內用桌位從 QR 點餐連動廚房、出餐與折扣結帳", async ({
     "Deep-Fried Chicken Cutlet",
     "Increase Deep-Fried Chicken Cutlet",
   ).click();
-  await chickenCutlet
+  await page
+    .getByTestId("qr-product-configuration")
     .getByRole("button", { name: "Add to cart", exact: true })
     .click();
   const cartLines = page
@@ -300,7 +301,8 @@ test("內用桌位從 QR 點餐連動廚房、出餐與折扣結帳", async ({
     "Sweet Potato Fries",
     "Increase Sweet Potato Fries",
   ).click();
-  await sweetPotatoFries
+  await page
+    .getByTestId("qr-product-configuration")
     .getByRole("button", { name: "Add to cart", exact: true })
     .click();
   await expect(cartLines).toHaveCount(2);
