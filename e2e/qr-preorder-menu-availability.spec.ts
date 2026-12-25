@@ -224,11 +224,14 @@ test("分享外帶連結依取餐時段更新商品與套餐選項並清除失�
 
   const bundle = page.locator("article#qr-product-slot-bundle");
   await qrProductSelectionControl(bundle, "時段限定套餐").click();
-  await expect(bundle.getByRole("radio", { name: /晨間紅茶/ })).toBeVisible();
-  await expect(bundle.getByRole("radio", { name: /晚場綠茶/ })).toHaveCount(0);
-  await bundle.getByRole("radio", { name: /晨間紅茶/ }).check();
+  const configuration = page
+    .getByTestId("qr-product-configuration")
+    .and(page.getByRole("dialog", { name: "時段限定套餐" }));
+  await expect(configuration.getByRole("radio", { name: /晨間紅茶/ })).toBeVisible();
+  await expect(configuration.getByRole("radio", { name: /晚場綠茶/ })).toHaveCount(0);
+  await configuration.getByRole("radio", { name: /晨間紅茶/ }).check();
   await expect(bundle).toContainText("$170");
-  await bundle.getByRole("button", { name: "加入購物車" }).click();
+  await configuration.getByRole("button", { name: "加入購物車" }).click();
 
   const morningItem = page.locator("article#qr-product-morning-item");
   await qrProductSelectionControl(morningItem, "早鳥飯糰").click();
@@ -276,10 +279,10 @@ test("分享外帶連結依取餐時段更新商品與套餐選項並清除失�
   await expect(
     page.getByRole("article").filter({ hasText: "晚場便當" }),
   ).toBeVisible();
-  await expect(bundle.getByRole("radio", { name: /晨間紅茶/ })).toHaveCount(0);
-  await expect(bundle.getByRole("radio", { name: /晚場綠茶/ })).toBeVisible();
+  await expect(configuration.getByRole("radio", { name: /晨間紅茶/ })).toHaveCount(0);
+  await expect(configuration.getByRole("radio", { name: /晚場綠茶/ })).toBeVisible();
   await expect(
-    bundle.getByRole("radio", { name: /晚場綠茶/ }),
+    configuration.getByRole("radio", { name: /晚場綠茶/ }),
   ).not.toBeChecked();
   await expect(bundle).toContainText("$150");
   await expect(cart).toContainText("共 1 份");
@@ -289,8 +292,7 @@ test("分享外帶連結依取餐時段更新商品與套餐選項並清除失�
   );
   await expect(submitOrder).toBeDisabled();
   await expect(page.getByRole("region", { name: "抽抽樂推薦" })).toHaveCount(0);
-  await bundle
-    .getByRole("dialog", { name: "時段限定套餐" })
+  await configuration
     .getByRole("button", { name: "關閉" })
     .click();
 
@@ -305,14 +307,13 @@ test("分享外帶連結依取餐時段更新商品與套餐選項並清除失�
   );
   await page.getByRole("button", { name: "套用這個時間", exact: true }).click();
 
-  await expect(bundle.getByRole("radio", { name: /晨間紅茶/ })).toBeVisible();
+  await expect(configuration.getByRole("radio", { name: /晨間紅茶/ })).toBeVisible();
   await expect(
-    bundle.getByRole("radio", { name: /晨間紅茶/ }),
+    configuration.getByRole("radio", { name: /晨間紅茶/ }),
   ).not.toBeChecked();
   await expect(cart).toContainText("共 1 份");
   await expect(cart).toContainText("$150");
-  await bundle
-    .getByRole("dialog", { name: "時段限定套餐" })
+  await configuration
     .getByRole("button", { name: "關閉" })
     .click();
 
@@ -326,8 +327,7 @@ test("分享外帶連結依取餐時段更新商品與套餐選項並清除失�
     secondPickupSlot,
   );
   await page.getByRole("button", { name: "套用這個時間", exact: true }).click();
-  await bundle
-    .getByRole("dialog", { name: "時段限定套餐" })
+  await configuration
     .getByRole("button", { name: "關閉" })
     .click();
   const bundleCartLine = page

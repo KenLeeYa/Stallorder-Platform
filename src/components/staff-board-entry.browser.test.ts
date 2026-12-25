@@ -264,10 +264,10 @@ describe.each([390, 1440])("staff entry at %i px", { timeout: 30000 }, width => 
       expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     }
   });
-  it.each([["zh-TW", "回到我的工作頁"], ["en", "Go to my workspace"]] as const)("links the %s 404 to the session-aware workspace", async (locale, label) => {
+  it.each([["zh-TW", "返回首頁"], ["en", "Go to home"]] as const)("links the %s 404 to the public home page", async (locale, label) => {
     await mount(width, { locale });
     await screenshot(locale === "zh-TW" ? "not-found" : "not-found-en", width);
-    expect(await page.getByRole("link").getAttribute("href")).toBe("/launch");
+    expect(await page.getByRole("link").getAttribute("href")).toBe("/");
     expect(await page.getByRole("link").innerText()).toBe(label);
   });
 });
