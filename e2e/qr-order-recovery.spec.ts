@@ -94,7 +94,8 @@ test("重掃同一 QR 找回原訂單，遺失三位數取餐碼時可人工核�
     "Deep-Fried Chicken Cutlet",
     "Increase Deep-Fried Chicken Cutlet",
   ).click();
-  await chickenCutlet
+  await page
+    .getByTestId("qr-product-configuration")
     .getByRole("button", { name: "Add to cart", exact: true })
     .click();
   await expect(page.getByLabel("Customer name")).toHaveCount(0);
