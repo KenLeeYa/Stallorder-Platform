@@ -606,3 +606,18 @@ Implemented locally. Each review action owns its draft. Approval, rejection, pla
 狀態為本機候選版，基線為 4abd5365。店員平板以精簡摘要更新佇列，偵測新待印單後喚醒列印。每批最多接續五張，逐張領取與確認。商戶功能列標示切換進度，商品編輯並行載入程式和資料，供應狀態共用計時器。報表總覽按日及週分組，先傳送已授權的總計，再補上時段與取消分析。詳見 [整合列印中心](INTEGRATED_PRINT_CENTER.md) 與 [效能預算](PERFORMANCE_BUDGETS.md)。
 
 本機驗證涵蓋列印 API、前景及背景狀態、成功回報遺失、連續出單、選單回饋、商品供應狀態與報表串流。WebPRNT 模擬測試在 Chromium 和 WebKit 共通過 28 例。Next.js 建置通過。Vitest 首輪有失敗，分批重跑失敗檔案後通過，另有兩個跳過的測試檔。本機結果不包含實體出紙、兩台平板的現場聯測或受保護環境驗收。未推送或發布。
+
+## 2026-12-25 — Candidate · StallOrder batch 1 UX
+
+- UX4-01：列印中心改用遮罩欄位。取消或按 Esc 不送授權請求。詳見 [手動開錢櫃](INTEGRATED_PRINT_CENTER.md)。
+- UX4-02：共用登出按鈕先確認，保留離線待同步檢查。網路例外或非成功回應顯示本地化錯誤並允許重試。
+- UX2-01：KDS 完成品項或整單前先核對單號，取消不送 PATCH。背景讀取失敗保留原畫面並顯示警示，讀取成功後清除。開始製作及原有狀態轉換不變。
+- 本機驗證通過。變更檔 ESLint、typecheck、ui:audit（353 個 TSX 檔）、相關 Vitest（12 檔 96 例）。Chromium 元件測試使用模擬 API 和印表機，涵蓋取消、重試及輪詢恢復。尚未執行資料庫整合 E2E 或實體錢櫃驗證。
+- 發布狀態僅限本機候選，基準為 1077ef30。未推送、合併或部署。
+
+## 2026-12-25 — Candidate · PR 488 操作確認
+
+- UX4-02、UX2-01：登出、[KDS 品項及整單完成](KDS_PRODUCTION_BOARD.md) 共用 ExperienceDialog。兩個操作鍵最小高度為 56 px，取消預設取得焦點，保留鍵盤循環、關閉後焦點返回、離線檢查及原有請求內容。
+- 本機驗證：變更檔 ESLint、typecheck、ui:audit（354 個 TSX 檔）及 diff 檢查通過。Vitest 首輪 4,072 例通過、9 例跳過，3 個檔案在關閉瀏覽器時逾時，原逾時設定下以單一 worker 重跑這 3 檔，93 例全部通過。
+- Chromium 元件測試使用模擬 API，在 320、390、768、1440 px 驗證按鈕尺寸、焦點、取消及確認請求，另驗證離線阻擋、登出失敗及重試。已更新 Playwright 案例，未跑資料庫整合或 Staging E2E。
+- 僅限本機候選，基準 54084967。未推送、合併或部署。

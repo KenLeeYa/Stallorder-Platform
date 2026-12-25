@@ -489,9 +489,13 @@ test("內用桌位從 QR 點餐連動廚房、出餐與折扣結帳", async ({
   await expect(
     kitchenOrder.getByText("製作中", { exact: true }).first(),
   ).toBeVisible();
-  await kitchenOrder
-    .getByRole("button", { name: "整單完成", exact: true })
-    .click();
+  const completeOrder = kitchenOrder.getByRole("button", { name: "整單完成", exact: true });
+  await completeOrder.click();
+  const confirmation = kitchenPage.getByRole("dialog", { name: /整單完成 #/u });
+  await confirmation.getByRole("button", { name: "取消", exact: true }).click();
+  await expect(completeOrder).toBeFocused();
+  await completeOrder.click();
+  await confirmation.getByRole("button", { name: "整單完成", exact: true }).click();
   await expect(
     kitchenOrder
       .getByTestId("kitchen-order-item-list")
