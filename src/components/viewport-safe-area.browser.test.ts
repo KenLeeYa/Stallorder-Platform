@@ -220,6 +220,66 @@ it("keeps the QR product options header and pinned footer in the safe area", asy
   } finally { await page.close(); }
 });
 
+it.each([[568, 320], [667, 320], [1440, 844]])("keeps QR options and add-to-cart reachable at %i×%i", async (width, height) => {
+  const page = await mount("customize", "light", width);
+  try {
+    await page.setViewportSize({ width, height });
+    // Reproduce browsers where inline-size query containers imply layout containment.
+    await page.addStyleTag({ content: '[class~="@container"] { contain: layout }' });
+    const sheet = page.getByTestId("qr-product-configuration");
+    const overlay = await sheet.locator("..").boundingBox();
+    expect(overlay).toMatchObject({ x: 0, y: 0, width, height });
+    const footer = sheet.locator("footer");
+    const add = footer.locator("button").last();
+    const initial = (await add.boundingBox())!;
+    const option = sheet.getByTestId("qr-configurator-option").last();
+    await option.scrollIntoViewIfNeeded();
+    const last = (await option.boundingBox())!;
+    expect(last.y).toBeGreaterThanOrEqual(width >= 1024 ? 0 : insets.top);
+    expect(last.y + last.height).toBeLessThanOrEqual((await footer.boundingBox())!.y);
+    const bounds = (await add.boundingBox())!;
+    expect(bounds.y).toBeCloseTo(initial.y);
+    expect(bounds.y).toBeGreaterThanOrEqual(0);
+    expect(bounds.y + bounds.height).toBeLessThanOrEqual(height);
+    await add.click({ trial: true });
+  } finally { await page.close(); }
+});
+
+it.each([320, 390, 768, 844])("keeps QR names and controls readable at %ipx", async width => {
+  const page = await mount("storefront", "light", width);
+  try {
+    if (width === 844) await page.setViewportSize({ width, height: 390 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    expect((await page.locator("#qr-product-rice h3").first().boundingBox())!.width).toBeGreaterThanOrEqual(120);
+    expect((await page.getByTestId("qr-category-navigation").locator("a").first().boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    const toggle = (await page.getByTestId("theme-toggle").boundingBox())!;
+    expect(Math.min(toggle.width, toggle.height)).toBeGreaterThanOrEqual(44);
+    if (width >= 768) {
+      await page.addStyleTag({ content: "body { padding-bottom: 120vh }" });
+      const heading = page.getByTestId("qr-checkout-panel").locator("h3").first();
+      await heading.evaluate(el => el.scrollIntoView());
+      const nav = (await page.getByTestId("storefront-mode-nav").boundingBox())!;
+      expect((await heading.boundingBox())!.y).toBeGreaterThanOrEqual(nav.y + nav.height);
+    }
+  } finally { await page.close(); }
+});
+
+it.each([320, 390, 768, 844, 1440])("fits the staff delivery time choices at %ipx", async width => {
+  const page = await mount("composer", "light", width);
+  try {
+    await page.getByRole("button", { name: "外送", exact: true }).click();
+    const scheduled = page.getByText("指定送達時間", { exact: true });
+    expect(await scheduled.evaluate(label => {
+      const range = document.createRange();
+      range.selectNodeContents(label.lastChild!);
+      return range.getClientRects().length;
+    })).toBe(1);
+    await scheduled.click();
+    await page.getByTestId("staff-delivery-fulfillment-time-fields").waitFor();
+    expect(await page.getByTestId("staff-order-menu-panel").evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  } finally { await page.close(); }
+});
+
 it("positions the standalone QR category row and anchors below the notch", async () => {
   const page = await mount("consumer", "light");
   try {

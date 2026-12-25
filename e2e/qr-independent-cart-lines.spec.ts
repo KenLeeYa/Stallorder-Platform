@@ -187,31 +187,33 @@ test("QR 同商品可加入兩個不同註記列，報價低頻更新且返回�
   const product = page.getByRole("article").filter({ hasText: "測試雞排" });
 
   await qrProductSelectionControl(product, "測試雞排").click();
-  const firstConfiguration = product.getByRole("dialog", { name: "測試雞排" });
-  const addFirstLine = firstConfiguration.getByRole("button", {
+  const configuration = page
+    .getByTestId("qr-product-configuration")
+    .and(page.getByRole("dialog", { name: "測試雞排" }));
+  const addFirstLine = configuration.getByRole("button", {
     name: "加入購物車",
     exact: true,
   });
   await expect(addFirstLine).toBeDisabled();
-  await expect(firstConfiguration.getByRole("status")).toHaveText(
+  await expect(configuration.getByRole("status")).toHaveText(
     "請完成「測試雞排」的必選註記。",
   );
   for (const width of [360, 390]) {
     await page.setViewportSize({ width, height: 500 });
     await expectMobileSheetActionAvailable(
       page,
-      firstConfiguration,
+      configuration,
       addFirstLine,
     );
   }
-  await product.getByRole("radio", { name: /加蛋/ }).check();
+  await configuration.getByRole("radio", { name: /加蛋/ }).check();
   await expect(addFirstLine).toBeEnabled();
   await addFirstLine.click();
   await expect(product).toContainText("購物車已有 1 份");
   await expect(qrProductSelectionControl(product, "測試雞排")).toBeVisible();
   await qrProductSelectionControl(product, "測試雞排").click();
-  await product.getByRole("radio", { name: /加起司/ }).check();
-  const addSecondLine = product.getByRole("button", { name: "加入購物車" });
+  await configuration.getByRole("radio", { name: /加起司/ }).check();
+  const addSecondLine = configuration.getByRole("button", { name: "加入購物車" });
   await addSecondLine.click();
 
   const mobileSummary = page.getByTestId("qr-mobile-cart-summary");
@@ -240,8 +242,8 @@ test("QR 同商品可加入兩個不同註記列，報價低頻更新且返回�
   const firstLineId = await cartLines.nth(0).getAttribute("data-cart-line-id");
   await cartLines.nth(0).getByRole("button", { name: "修改客製" }).click();
   await expect(page.getByTestId("qr-cart-panel")).toBeHidden();
-  await product.getByRole("radio", { name: /加辣/ }).check();
-  const finishEditing = product.getByRole("button", {
+  await configuration.getByRole("radio", { name: /加辣/ }).check();
+  const finishEditing = configuration.getByRole("button", {
     name: "修改完成",
     exact: true,
   });
@@ -273,12 +275,11 @@ test("QR 同商品可加入兩個不同註記列，報價低頻更新且返回�
     .click();
 
   await qrProductSelectionControl(product, "測試雞排").click();
-  await product.getByRole("radio", { name: /加蛋/ }).check();
+  await configuration.getByRole("radio", { name: /加蛋/ }).check();
   await expect(
-    product.getByRole("button", { name: "加入購物車", exact: true }),
+    configuration.getByRole("button", { name: "加入購物車", exact: true }),
   ).toBeVisible();
-  await product
-    .getByRole("dialog", { name: "測試雞排" })
+  await configuration
     .getByRole("button", { name: "關閉" })
     .click();
 
@@ -432,6 +433,6 @@ test("QR 同商品可加入兩個不同註記列，報價低頻更新且返回�
     "共 2 份",
   );
   await expect(
-    product.getByRole("button", { name: "加入購物車", exact: true }),
+    configuration.getByRole("button", { name: "加入購物車", exact: true }),
   ).toHaveCount(0);
 });

@@ -1,3 +1,10 @@
+## 2026-12-24 - Candidate: PR #485 responsive login and storefront ordering (P1-1 through P1-4, P2-1 through P2-6)
+
+- Affected surfaces: [Merchant and Staff login](LOGIN_BRAND_SCENE_20260909.md) use an auto-height card and document scrolling below 1000 CSS px. Wider screens retain the tablet display and internal scrolling. Updated `LOGIN-001` and `QA-LOGIN-01`, toolbar safe-area spacing and the Staff Google hint in six locales.
+- Storefront and shared UI: QR product rows adapt to card width and wrap long names. The product dialog sits outside the query container so the overlay covers the viewport. At heights up to 30rem the header and options scroll together above the cart action. Cart and checkout offsets account for sticky navigation. Also adjusted category and theme touch targets, sold-out contrast, mode guidance, fulfillment time choices and the public 404 home link.
+- Verification: Changed-file ESLint, typecheck, UI audit (353 TSX files) and 139 focused Vitest tests across 10 files passed locally. The 667×320 Chromium regression simulated layout containment, reproduced the card-sized overlay before the fix and verified viewport coverage, last-option visibility and cart button actionability afterward. Native iOS Safari and authenticated login E2E remain unverified.
+- Release evidence: local review fixes on `codex/ui-p1p2-20261224` based on `e6ee3010`. No push, merge, Preview or Production deployment for this revision. No backend, database, payment or printing changes.
+
 ## 2026-12-23 - Candidate: Staff delivery contact validation P0
 
 - Affected surfaces: Staff order composer, staff create contract/API, six-locale error mapping, and [delivery order flow](DELIVERY_PLATFORM_ORDER_FLOW.md). Staff-owned DELIVERY requires a trimmed, valid 6–30-character phone and 1–300-character address before transaction for ASAP/scheduled and pay-now/pay-later. Invalid contacts return HTTP 400 with a specific safe code and request ID; no raw customer input is logged. Keep takeout/dine-in and provider-imported contact-free behavior; no migrations, permission, provider, payment or printing changes.

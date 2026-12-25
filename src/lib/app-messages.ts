@@ -62,6 +62,7 @@ const zhTWMessages = {
   "login.oauth.error.accountConflict": "此登入身分已連結至其他帳號，請聯絡管理員。",
   "login.oauth.error.fallback": "第三方登入失敗。",
   "login.oauth.useProvider": "使用 {provider} 登入",
+  "login.staff.googleHint": "請使用已連結的 Google 帳號登入。",
   "login.oauth.legacyHint": "已註冊商家請優先使用 Google 帳號登入。",
   "login.oauth.linkedHint": "請使用帳號已連結的登入方式。",
   "login.otherMethods": "其他登入方式",
@@ -84,7 +85,6 @@ const zhTWMessages = {
   "login.application.apply": "使用已驗證帳號申請開通",
   "login.application.unavailable": "申請開通暫時無法使用",
   "login.application.description": "申請開通需具備已驗證的聯絡電子郵件；已受邀成為店員或廚房人員請直接登入。",
-  "notFound.homeByRole": "回到我的工作頁",
 } as const;
 
 export type AppMessageKey = keyof typeof zhTWMessages;
@@ -151,6 +151,7 @@ const appMessageCatalog = createMessageCatalog(zhTWMessages, {
     "login.oauth.error.accountConflict": "This sign-in identity is linked to another account. Contact an administrator.",
     "login.oauth.error.fallback": "Third-party sign-in failed.",
     "login.oauth.useProvider": "Continue with {provider}",
+    "login.staff.googleHint": "Sign in with your linked Google account.",
     "login.oauth.legacyHint": "Registered merchants should use their Google account when possible.",
     "login.oauth.linkedHint": "Use a sign-in method already linked to your account.",
     "login.otherMethods": "Other sign-in methods",
@@ -173,7 +174,6 @@ const appMessageCatalog = createMessageCatalog(zhTWMessages, {
     "login.application.apply": "Apply with a verified account",
     "login.application.unavailable": "Applications are temporarily unavailable",
     "login.application.description": "Applications require a verified contact email. Invited staff and kitchen users can sign in directly.",
-    "notFound.homeByRole": "Go to my workspace",
   },
   ja: {
     "shell.skipToMain": "メインコンテンツへ移動",
@@ -236,6 +236,7 @@ const appMessageCatalog = createMessageCatalog(zhTWMessages, {
     "login.oauth.error.accountConflict": "このログイン情報は別のアカウントに連携されています。管理者にお問い合わせください。",
     "login.oauth.error.fallback": "外部サービスでのログインに失敗しました。",
     "login.oauth.useProvider": "{provider} でログイン",
+    "login.staff.googleHint": "連携済みの Google アカウントでログインしてください。",
     "login.oauth.legacyHint": "登録済みの店舗は Google アカウントでのログインを優先してください。",
     "login.oauth.linkedHint": "アカウントに連携済みの方法でログインしてください。",
     "login.otherMethods": "その他のログイン方法",
@@ -258,7 +259,6 @@ const appMessageCatalog = createMessageCatalog(zhTWMessages, {
     "login.application.apply": "認証済みアカウントで利用申請",
     "login.application.unavailable": "利用申請は一時的に停止中です",
     "login.application.description": "利用申請には認証済みの連絡用メールアドレスが必要です。招待済みのスタッフとキッチン担当者はそのままログインできます。",
-    "notFound.homeByRole": "自分のワークスペースへ",
   },
   ko: {
     "shell.skipToMain": "본문으로 건너뛰기",
@@ -321,6 +321,7 @@ const appMessageCatalog = createMessageCatalog(zhTWMessages, {
     "login.oauth.error.accountConflict": "이 로그인 정보는 다른 계정에 연결되어 있습니다. 관리자에게 문의하세요.",
     "login.oauth.error.fallback": "외부 계정 로그인에 실패했습니다.",
     "login.oauth.useProvider": "{provider}(으)로 로그인",
+    "login.staff.googleHint": "연결된 Google 계정으로 로그인해 주세요.",
     "login.oauth.legacyHint": "등록된 점주는 가능하면 Google 계정으로 로그인해 주세요.",
     "login.oauth.linkedHint": "계정에 이미 연결된 로그인 방법을 사용해 주세요.",
     "login.otherMethods": "다른 로그인 방법",
@@ -343,7 +344,6 @@ const appMessageCatalog = createMessageCatalog(zhTWMessages, {
     "login.application.apply": "인증된 계정으로 신청",
     "login.application.unavailable": "현재 신청할 수 없습니다",
     "login.application.description": "신청에는 인증된 연락처 이메일이 필요합니다. 초대받은 직원과 주방 담당자는 바로 로그인할 수 있습니다.",
-    "notFound.homeByRole": "내 작업 공간으로",
   },
   vi: {
     "shell.skipToMain": "Chuyển đến nội dung chính",
@@ -406,6 +406,7 @@ const appMessageCatalog = createMessageCatalog(zhTWMessages, {
     "login.oauth.error.accountConflict": "Thông tin đăng nhập này đã liên kết với tài khoản khác. Hãy liên hệ quản trị viên.",
     "login.oauth.error.fallback": "Đăng nhập bằng dịch vụ bên thứ ba thất bại.",
     "login.oauth.useProvider": "Đăng nhập bằng {provider}",
+    "login.staff.googleHint": "Hãy đăng nhập bằng tài khoản Google đã liên kết.",
     "login.oauth.legacyHint": "Chủ quán đã đăng ký nên ưu tiên đăng nhập bằng tài khoản Google.",
     "login.oauth.linkedHint": "Hãy dùng phương thức đã liên kết với tài khoản của bạn.",
     "login.otherMethods": "Phương thức đăng nhập khác",
@@ -428,7 +429,6 @@ const appMessageCatalog = createMessageCatalog(zhTWMessages, {
     "login.application.apply": "Đăng ký bằng tài khoản đã xác minh",
     "login.application.unavailable": "Tạm thời chưa thể đăng ký",
     "login.application.description": "Đăng ký yêu cầu email liên hệ đã xác minh. Nhân viên và bộ phận bếp đã được mời có thể đăng nhập trực tiếp.",
-    "notFound.homeByRole": "Về không gian làm việc của tôi",
   },
   th: {
     "shell.skipToMain": "ข้ามไปยังเนื้อหาหลัก",
@@ -491,6 +491,7 @@ const appMessageCatalog = createMessageCatalog(zhTWMessages, {
     "login.oauth.error.accountConflict": "ข้อมูลเข้าสู่ระบบนี้เชื่อมกับบัญชีอื่นแล้ว โปรดติดต่อผู้ดูแลระบบ",
     "login.oauth.error.fallback": "การเข้าสู่ระบบผ่านผู้ให้บริการภายนอกล้มเหลว",
     "login.oauth.useProvider": "เข้าสู่ระบบด้วย {provider}",
+    "login.staff.googleHint": "โปรดลงชื่อเข้าใช้ด้วยบัญชี Google ที่เชื่อมโยงไว้",
     "login.oauth.legacyHint": "ร้านค้าที่ลงทะเบียนแล้วควรใช้บัญชี Google เมื่อทำได้",
     "login.oauth.linkedHint": "โปรดใช้วิธีเข้าสู่ระบบที่เชื่อมกับบัญชีของคุณแล้ว",
     "login.otherMethods": "วิธีเข้าสู่ระบบอื่น",
@@ -513,7 +514,6 @@ const appMessageCatalog = createMessageCatalog(zhTWMessages, {
     "login.application.apply": "สมัครด้วยบัญชีที่ยืนยันแล้ว",
     "login.application.unavailable": "ระงับการสมัครชั่วคราว",
     "login.application.description": "การสมัครต้องใช้อีเมลติดต่อที่ยืนยันแล้ว พนักงานและทีมครัวที่ได้รับเชิญสามารถเข้าสู่ระบบได้ทันที",
-    "notFound.homeByRole": "ไปยังพื้นที่ทำงานของฉัน",
   },
 });
 
