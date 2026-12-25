@@ -1,9 +1,11 @@
+import { StaffOrderComposer } from "@/components/staff-order-composer";
 import { createRoot } from "react-dom/client";
 import StaffPage from "@/app/staff/[stallSlug]/page";
 import NotFound from "@/app/not-found";
 import { MessageTestProvider } from "@/test/message-test-provider";
 
 export type Scenario = {
+  composer?: boolean;
   cash?: "closed" | "open" | "unavailable" | "offline" | "view";
   role?: "STAFF" | "STALL_MANAGER";
   kds?: boolean;
@@ -45,6 +47,13 @@ async function mount() {
     const method = init?.method ?? "GET";
     const body = init?.body ? JSON.parse(String(init.body)) : undefined;
     window.staffBoardCalls.push({ path, method, body });
+    if (window.scenario.composer && method === "POST") throw new TypeError("offline fixture");
+    if (path.includes("/completed-orders?")) return Response.json({
+      orders: [{
+        ...rawOrder, orderNo: "PAID-001", status: "COMPLETED", paymentStatus: "PAID",
+        completedAt: new Date(), payment: { method: "CASH", status: "PAID", methodLabel: "現金" },
+      }], paymentOptions: [],
+    });
     if (path.endsWith("/cash-shifts")) {
       if (window.scenario.cash === "offline") throw new TypeError("offline fixture");
       if (window.scenario.cash === "unavailable") return Response.json({}, { status: 403 });
@@ -67,6 +76,22 @@ async function mount() {
     return Response.json({}, { status: 404 });
   };
   const root = createRoot(document.getElementById("root")!);
+  if (window.scenario.composer) {
+    root.render(<MessageTestProvider initialLocale="zh-TW">
+      <StaffOrderComposer stall={stall} account={{ role }} modules={modules} discountOptions={[]}
+        paymentOptions={[{ id: "cash", kind: "CASH", name: "現金" }]}
+        onCreated={() => undefined} onClose={() => undefined}
+        catalog={{
+          invoiceCheckout: { enabled: true, testOnly: true, choices: {
+            cloud: false, mobileBarcode: true, memberCarrier: false, business: true, donation: false, paper: false,
+          } },
+          products: [{ id: "tea", name: "茶", price: 50, category: "飲料", description: "", imageUrl: null, isOrderDiscountEligible: true, noteGroups: [] }],
+          tables: [], fulfillmentSlots: [],
+          limits: { maxItemQuantity: 10, maxUniqueProducts: 10, maxTotalQuantity: 20, maxNoteLength: 100 },
+        }} />
+    </MessageTestProvider>);
+    return;
+  }
   if (window.scenario.locale) {
     root.render(await NotFound());
     return;

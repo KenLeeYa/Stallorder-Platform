@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { PaymentOptionKind, UserRole } from "@prisma/client";
 import { ArchiveRestore, ArrowLeft, ChevronDown, List, MessageSquareText, Minus, Package, Plus, Save, Send, ShoppingCart, Trash2, Truck, Utensils, X } from "lucide-react";
+import { CheckoutInvoiceSelector, defaultInvoiceBuyerSelection, invoiceBuyerSelectionIsValid } from "@/components/checkout-invoice-selector";
+import type { InvoiceBuyerSelection } from "@/lib/e-invoice-checkout-contract";
 import { FulfillmentTimePicker } from "@/components/fulfillment-time-picker";
 import { notifyStaffCashPayment, notifyStaffPrintQueueChanged } from "@/components/staff-auto-print-agent";
 import { printTimingFor } from "@/lib/print-timing-pilot-client";
@@ -96,6 +98,7 @@ export function StaffOrderComposer({
   const [noteSelections, setNoteSelections] = useState<Record<string, string[]>>({});
   const [bundleSelections, setBundleSelections] = useState<Record<string, string[]>>({});
   const [editingLineIds, setEditingLineIds] = useState<Record<string, string>>({});
+  const [invoiceBuyer, setInvoiceBuyer] = useState<InvoiceBuyerSelection | null>(null);
   const [paymentTiming, setPaymentTiming] = useState<"PAY_NOW" | "PAY_LATER">("PAY_NOW");
   const [paymentOptionId, setPaymentOptionId] = useState(defaultPayment?.id ?? null);
   const [discountOptionId, setDiscountOptionId] = useState<string | null>(null);
@@ -303,6 +306,7 @@ export function StaffOrderComposer({
     idempotencyKeyRef.current = createWebUuid();
     setFulfillmentType("TAKEOUT");
     setDiningTableId(catalog.tables[0]?.id ?? "");
+    setInvoiceBuyer(null);
     setCustomerName("");
     setCustomerPhone("");
     setDeliveryAddress("");
@@ -429,6 +433,7 @@ export function StaffOrderComposer({
     idempotencyKeyRef.current = createWebUuid();
     setFulfillmentType(nextFulfillmentType);
     setDiningTableId(nextDiningTableId);
+    setInvoiceBuyer(null);
     setCustomerName("");
     setCustomerPhone("");
     setDeliveryAddress("");
@@ -761,6 +766,7 @@ export function StaffOrderComposer({
         : { fulfillmentType, customerPhone, requestedFulfillmentAt: requestedFulfillmentAt || null };
     const idempotencyKey = idempotencyKeyRef.current;
     const requestBody = {
+      ...(invoiceBuyer ? { invoiceBuyer } : {}),
       ...fulfillment,
       idempotencyKey,
       customerName,
@@ -844,6 +850,7 @@ export function StaffOrderComposer({
           "ORDER_RESPONSE_MISSING",
         ].includes(cause.message));
       if (!canFallback) throw cause;
+      if (invoiceBuyer) throw new Error("STAFF_INVOICE_INVALID");
       if (fulfillmentType !== "TAKEOUT") {
         throw new Error("OFFLINE_TAKEOUT_ONLY");
       }
@@ -1165,9 +1172,25 @@ export function StaffOrderComposer({
               {usesCash ? <div className="mt-2 shrink-0"><div className="grid grid-cols-3 gap-2">{[200, 500, 1000].map((value) => <button key={value} type="button" disabled={value < total} onClick={() => setCashReceived(String(value))} className="h-11 rounded-md border border-stone-300 bg-white text-xs font-semibold disabled:opacity-40">{value}</button>)}</div><div className="mt-2 flex justify-between bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-900"><span>{t("composer.change")}</span><span>{formatMoney(change, stall.currency, locale)}</span></div></div> : null}
             </> : null}
 
+            {catalog.invoiceCheckout ? (
+              <div className="mt-3 shrink-0">
+                <label className="flex min-h-11 items-center gap-2 text-sm font-semibold">
+                  <input
+                    type="checkbox"
+                    disabled={busy}
+                    checked={invoiceBuyer !== null}
+                    onChange={(event) => setInvoiceBuyer(event.target.checked && catalog.invoiceCheckout
+                      ? defaultInvoiceBuyerSelection(catalog.invoiceCheckout) : null)}
+                  />
+                  {t("composer.invoice")}
+                </label>
+                {invoiceBuyer ? <CheckoutInvoiceSelector config={catalog.invoiceCheckout} locale={locale}
+                  value={invoiceBuyer} disabled={busy} onChange={setInvoiceBuyer} /> : null}
+              </div>
+            ) : null}
             <dl className="mt-3 shrink-0 space-y-1 border-y border-stone-200 py-3 text-sm lg:mt-5 lg:space-y-2 lg:py-4"><div className="flex justify-between"><dt>{t("composer.subtotal")}</dt><dd>{formatMoney(subtotal, stall.currency, locale)}</dd></div>{paymentTiming === "PAY_NOW" && discount ? <div className="flex justify-between text-emerald-800"><dt>{discount.name}</dt><dd>-{formatMoney(subtotal - total, stall.currency, locale)}</dd></div> : null}<div className="flex justify-between text-lg font-semibold"><dt>{paymentTiming === "PAY_NOW" ? t("composer.amountDue") : t("composer.orderAmount")}</dt><dd>{formatMoney(paymentTiming === "PAY_NOW" ? total : subtotal, stall.currency, locale)}</dd></div></dl>
             {message ? <p role="alert" className="mt-4 text-sm text-red-700">{message}</p> : null}
-              <button type="button" disabled={busy || selectedItems.length === 0} onClick={() => void submit()} className="sticky bottom-0 z-10 mt-3 inline-flex min-h-12 w-full shrink-0 items-center justify-center gap-2 rounded-md bg-teal-800 px-4 text-sm font-semibold text-white shadow-lg disabled:opacity-40 lg:mt-5"><Send className="h-4 w-4" />{busy ? t("composer.creating") : paymentTiming === "PAY_NOW" ? t("composer.createPaid") : t("composer.createKitchen")}</button>
+              <button type="button" disabled={busy || selectedItems.length === 0 || (invoiceBuyer !== null && !invoiceBuyerSelectionIsValid(invoiceBuyer))} onClick={() => void submit()} className="sticky bottom-0 z-10 mt-3 inline-flex min-h-12 w-full shrink-0 items-center justify-center gap-2 rounded-md bg-teal-800 px-4 text-sm font-semibold text-white shadow-lg disabled:opacity-40 lg:mt-5"><Send className="h-4 w-4" />{busy ? t("composer.creating") : paymentTiming === "PAY_NOW" ? t("composer.createPaid") : t("composer.createKitchen")}</button>
             </div>
           </aside>
         </div>
