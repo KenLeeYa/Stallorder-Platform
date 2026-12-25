@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import { requiresPaymentResolution } from "@/lib/completed-order-cancellation";
 import { useCallback, useState } from "react";
 import type { CancellationReason, PaymentOptionKind } from "@prisma/client";
 import { ChevronDown, ChevronUp, CircleX, CreditCard, History, Printer, Search, ShieldCheck } from "lucide-react";
@@ -67,11 +69,13 @@ export function CompletedOrdersPanel({
   stallSlug,
   currency,
   requiresAuthorizationCode,
+  canManageCashShift,
   canPrintReceipt,
 }: {
   stallSlug: string;
   currency: string;
   requiresAuthorizationCode: boolean;
+  canManageCashShift: boolean;
   canPrintReceipt: boolean;
 }) {
   const { locale, t } = useOperationsLocale();
@@ -235,7 +239,8 @@ export function CompletedOrdersPanel({
           <div className="mt-4 divide-y divide-stone-200 border-y border-stone-200">
             {orders.map((order) => {
               const expanded = expandedIds.has(order.id);
-              const action = pendingAction?.orderId === order.id ? pendingAction : null;
+              const blocked = requiresPaymentResolution(order);
+              const action = pendingAction?.orderId === order.id && !(blocked && pendingAction.type === "CANCEL") ? pendingAction : null;
               return (
                 <article key={order.id} className="py-4">
                   <div className="flex flex-wrap items-start justify-between gap-3">
@@ -285,9 +290,18 @@ export function CompletedOrdersPanel({
                           <button data-testid="completed-order-change-payment" type="button" title={t("completedOrders.changePayment")} aria-label={t("completedOrders.changePayment")} onClick={() => openAction(order, "PAYMENT")} className="grid h-11 w-11 place-items-center rounded-md border border-stone-300 bg-white text-sm font-semibold sm:inline-flex sm:w-auto sm:gap-2 sm:px-3">
                             <CreditCard className="h-5 w-5 sm:h-4 sm:w-4" /><span className="sr-only sm:not-sr-only">{t("completedOrders.changePayment")}</span>
                           </button>
-                          <button data-testid="completed-order-cancel" type="button" title={t("completedOrders.cancelOrder")} aria-label={t("completedOrders.cancelOrder")} onClick={() => openAction(order, "CANCEL")} className="grid h-11 w-11 place-items-center rounded-md border border-red-300 bg-white text-sm font-semibold text-red-700 sm:inline-flex sm:w-auto sm:gap-2 sm:px-3">
+                          {blocked ? (
+                            <div className="order-last w-full text-sm font-medium text-red-800">
+                              <p>{t("completedOrders.resolvePayment")}</p>
+                              {canManageCashShift && order.payment?.method === "CASH" && order.payment.status === "PAID" ? (
+                                <Link href={`/staff/${encodeURIComponent(stallSlug)}/cash`} className="inline-flex min-h-11 items-center underline">
+                                  {t("cash.metric.refund")}
+                                </Link>
+                              ) : null}
+                            </div>
+                          ) : <button data-testid="completed-order-cancel" type="button" title={t("completedOrders.cancelOrder")} aria-label={t("completedOrders.cancelOrder")} onClick={() => openAction(order, "CANCEL")} className="grid h-11 w-11 place-items-center rounded-md border border-red-300 bg-white text-sm font-semibold text-red-700 sm:inline-flex sm:w-auto sm:gap-2 sm:px-3">
                             <CircleX className="h-5 w-5 sm:h-4 sm:w-4" /><span className="sr-only sm:not-sr-only">{t("completedOrders.cancelOrder")}</span>
-                          </button>
+                          </button>}
                           {canPrintReceipt ? <button data-testid="completed-order-print" type="button" title={t("completedOrders.printReceipt")} aria-label={t("completedOrders.printReceipt")} disabled={loading} onClick={() => void printReceipt(order.id)} className="grid h-11 w-11 place-items-center rounded-md border border-stone-300 bg-white text-sm font-semibold disabled:opacity-50 sm:inline-flex sm:w-auto sm:gap-2 sm:px-3"><Printer className="h-5 w-5 sm:h-4 sm:w-4" /><span className="sr-only sm:not-sr-only">{t("completedOrders.printReceipt")}</span></button> : null}
                         </div>
                       ) : (

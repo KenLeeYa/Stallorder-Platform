@@ -1,6 +1,7 @@
 import type { OperationsMessageKey } from "@/lib/messages/operations";
 
 const errorCodeKeys: Partial<Record<string, OperationsMessageKey>> = {
+  STAFF_INVOICE_INVALID: "composer.invoiceError",
   PRODUCTION_NOT_DUE: "error.productionNotDue",
   NOT_FOUND: "error.notFound",
   TASK_NOT_FOUND: "error.notFound",

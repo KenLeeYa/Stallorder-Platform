@@ -35,7 +35,6 @@ const seams: Record<string, string> = {
   "@/components/staff-auto-print-agent": "export const StaffAutoPrintAgent=()=>null; export const notifyStaffPrintQueueChanged=()=>{}; export const notifyStaffCashPayment=()=>{};",
   "@/components/pwa-controls": "export const PwaControls=()=>null;",
   "@/components/logout-button": "export const LogoutButton=()=>null;",
-  "@/components/staff-order-composer": "export const StaffOrderComposer=()=>null;",
 };
 let browser: Browser;
 let javascript: string;
@@ -83,7 +82,8 @@ async function mount(width: number, scenario: Scenario = {}) {
     }, clearWatch() {} } });
   }, scenario);
   await page.addScriptTag({ content: javascript });
-  if (scenario.locale) await page.getByRole("link").waitFor();
+  if (scenario.composer) await page.getByTestId("staff-product-card").waitFor();
+  else if (scenario.locale) await page.getByRole("link").waitFor();
   else {
     await page.getByTestId("staff-sticky-header").waitFor();
     await page.waitForFunction(() => window.staffBoardCalls.some(call => call.path.endsWith("/cash-shifts")));
@@ -104,12 +104,56 @@ async function checkout() {
   await finish().waitFor();
 }
 const patches = () => page.evaluate(() => window.staffBoardCalls.filter(c => c.method === "PATCH"));
+it.each([320, 390, 768, 1440])("validates POS invoice input at %i px", async width => {
+  await mount(width, { composer: true });
+  page.setDefaultTimeout(3000);
+  await page.getByTitle("增加 茶").click();
+  await page.getByRole("button", { name: "加入購物車" }).click();
+  if (width < 768) await page.getByTestId("staff-mobile-cart-summary").click();
+  await page.getByTestId("staff-tablet-confirm-order").click();
+  await page.getByRole("button", { name: "200", exact: true }).click();
+  await page.getByRole("checkbox", { name: /電子發票/ }).check();
+  const submit = page.getByRole("button", { name: "建立訂單並收款" });
+  expect(await submit.isDisabled()).toBe(true);
+  await page.getByLabel("載具號碼").fill("/ABC1234");
+  expect(await submit.isEnabled()).toBe(true);
+  await page.getByLabel("統編發票").check();
+  expect(await submit.isDisabled()).toBe(true);
+  await page.getByLabel("統一編號").fill("12345678");
+  await page.getByLabel("公司抬頭").fill("測試公司");
+  await submit.click();
+  const body = await page.evaluate(() => window.staffBoardCalls.find(call => call.method === "POST")?.body);
+  expect(body?.invoiceBuyer).toEqual({ buyerType: "BUSINESS", buyerTaxId: "12345678", buyerName: "測試公司" });
+  expect(JSON.stringify(body)).not.toContain("/ABC1234");
+  await page.getByText(/請確認網路連線及電子發票資料/).waitFor();
+  expect(await page.getByLabel("統一編號").inputValue()).toBe("12345678");
+}, 15000);
+
 describe.each([390, 1440])("staff entry at %i px", { timeout: 30000 }, width => {
   it.each(["STAFF", "STALL_MANAGER"] as const)("loads without a dialog or input focus for %s", async role => {
     await mount(width, { role });
     if (role === "STAFF") await screenshot("board-load", width);
     expect(await dialog().count()).toBe(0);
     expect(await page.evaluate(() => document.activeElement instanceof HTMLInputElement)).toBe(false);
+  });
+  it("allows returning with an empty OTHER reason without sending a cancellation", async () => {
+    await mount(width, { cash: "open" });
+    page.setDefaultTimeout(3000);
+    await page.getByRole("button", { name: "確認取消訂單" }).click();
+    const modal = page.getByRole("alertdialog");
+    await modal.getByRole("combobox").selectOption("OTHER");
+    expect(await modal.getByRole("button", { name: "確認取消訂單" }).isDisabled()).toBe(true);
+    await modal.getByRole("button", { name: "返回訂單" }).click();
+    expect(await modal.count()).toBe(0);
+    expect(await patches()).toHaveLength(0);
+  });
+  it("routes paid cash orders to cash refunds instead of direct cancellation", async () => {
+    await mount(width, { cash: "open" });
+    await page.locator("#completed-orders-heading").click({ timeout: 3000 });
+    await page.getByText(/PAID-001/).click({ timeout: 3000 });
+    expect(await page.getByTestId("completed-order-cancel").count()).toBe(0);
+    expect(await page.getByRole("link", { name: "現金退款" }).getAttribute("href", { timeout: 3000 })).toBe("/staff/demo/cash");
+    expect(await page.getByText(/請先處理退款/).isVisible()).toBe(true);
   });
   it("places the cash banner below the header with a 44px action", async () => {
     await mount(width);

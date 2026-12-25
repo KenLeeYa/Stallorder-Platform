@@ -117,13 +117,13 @@ export function StaffOrderCancellationDialog({
   if (!pending) return null;
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/45 p-4">
+    <div className="fixed inset-0 z-50 grid grid-rows-[minmax(0,1fr)] place-items-center bg-black/45 p-4">
       <section
         role="alertdialog"
         aria-modal="true"
         aria-labelledby="cancel-order-title"
         aria-describedby="cancel-order-description"
-        className="w-full max-w-md rounded-lg bg-white p-5 shadow-xl"
+        className="max-h-full w-full max-w-md overflow-y-auto rounded-lg bg-white p-5 shadow-xl"
       >
         <div className="flex items-start gap-3">
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-red-50 text-red-700">
@@ -137,7 +137,7 @@ export function StaffOrderCancellationDialog({
           </div>
         </div>
         <p id="cancel-order-description" className="mt-4 text-sm leading-6 text-stone-600">
-          取消後無法恢復。請先確認尚未開始製作，或已經與顧客完成溝通。
+          取消後無法恢復，也不會自動退款。若已收款，請另行處理退款並核對發票。請先確認尚未開始製作，或已經與顧客完成溝通。
         </p>
         <label className="mt-4 block text-xs font-semibold text-stone-700">
           取消原因
@@ -179,17 +179,17 @@ export function StaffOrderCancellationDialog({
           <button
             type="button"
             autoFocus
-            disabled={updatingOrderId === pending.id || (pending.reason === "OTHER" && !pending.detail.trim())}
+            disabled={updatingOrderId === pending.id}
             onClick={controller.dismiss}
-            className="rounded-md border border-stone-300 px-3 py-2 text-sm font-medium hover:bg-stone-100 disabled:opacity-50"
+            className="min-h-11 rounded-md border border-stone-300 px-3 py-2 text-sm font-medium hover:bg-stone-100 disabled:opacity-50"
           >
             返回訂單
           </button>
           <button
             type="button"
-            disabled={updatingOrderId === pending.id || (controller.requiresAuthorizationCode && !/^\d{6,8}$/.test(pending.managerAuthorizationCode))}
+            disabled={updatingOrderId === pending.id || (pending.reason === "OTHER" && !pending.detail.trim()) || (controller.requiresAuthorizationCode && !/^\d{6,8}$/.test(pending.managerAuthorizationCode))}
             onClick={() => void controller.confirm()}
-            className="rounded-md bg-red-700 px-3 py-2 text-sm font-semibold text-white hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-50"
+            className="min-h-11 rounded-md bg-red-700 px-3 py-2 text-sm font-semibold text-white hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {updatingOrderId === pending.id ? "取消處理中…" : "確認取消訂單"}
           </button>

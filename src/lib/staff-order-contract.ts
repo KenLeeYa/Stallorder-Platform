@@ -1,3 +1,5 @@
+import { invoiceBuyerSelectionSchema } from "./e-invoice-checkout-contract";
+import type { PublicMenu } from "./public-menu-types";
 import { z } from "zod";
 import {
   multilineText,
@@ -30,6 +32,7 @@ const baseOrderFields = {
   customerNote: multilineText({ maximum: 1000 }).optional().default(""),
   paymentTiming: z.enum(["PAY_NOW", "PAY_LATER"]),
   checkout: checkoutSchema.optional(),
+  invoiceBuyer: invoiceBuyerSelectionSchema.optional(),
   items: z.array(itemSchema).min(1).max(100),
 };
 
@@ -92,6 +95,7 @@ export const createStaffOrderSchema = z.discriminatedUnion("fulfillmentType", [
 export type CreateStaffOrderInput = z.infer<typeof createStaffOrderSchema>;
 
 export type StaffOrderCatalog = {
+  invoiceCheckout?: PublicMenu["invoiceCheckout"];
   products: Array<{
     id: string;
     stockRemaining?: number | null;

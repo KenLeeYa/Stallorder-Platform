@@ -110,7 +110,7 @@ For responsive shell, modal, toolbar, dashboard, catalog, or reporting changes, 
 |---|---|---|
 | `QA-ORD-01` | `ORD-001`–`ORD-004` | Concurrent allocations never duplicate an active same-day code; rollover and completed reuse behave; Staff lookup opens the intended order. |
 | `QA-ORD-02` | `STAFF-003`,`STAFF-004` | Cash/tender/change and discount totals are recomputed server-side; excluded products remain undiscounted. |
-| `QA-ORD-03` | `STAFF-005`–`STAFF-007`,`X-002` | Payment correction success/failures are JSON, authorized, audited, and reports reconcile. |
+| `QA-ORD-03` | `STAFF-005`–`STAFF-007`,`X-002` | Payment correction success/failures are JSON, authorized, audited, and reports reconcile. Reject completed cancellation on either paid or pending payment status, including concurrent changes. Empty OTHER detail must allow dismissal and prevent confirmation. |
 | `QA-ORD-04` | `ORD-006` | Duplicate client requests/timeouts, including a lost response after commit, reuse one operation ID and result in one order with stable replay semantics. |
 | `QA-ORD-05` | `STAFF-009`,`STAFF-010` | Staff uses configured group/product order without duplicated category/group navigation; required pickup code is entered in the centered pre-checkout flow. |
 | `QA-ORD-06` | `STAFF-011`,`STAFF-012` | Completed orders default today, reprint is idempotent, manager code protects high-risk actions, and payment correction cannot mutate item lines. |
@@ -201,7 +201,7 @@ For responsive shell, modal, toolbar, dashboard, catalog, or reporting changes, 
 | `QA-INT-01` | `INT-001`,`INT-002` | Provider flags off fail closed; retries/dedup/reconciliation work in mock/Preview without external write. |
 | `QA-INT-02` | `INT-003` | Webhook signature/replay, ledger, refund, and secret redaction tests pass. |
 | `QA-INT-03` | `INT-004` | Translation is server-only, cached, budgeted, and secret-free in client bundles/logs. |
-| `QA-INV-01` | `INV-001`–`INV-003` | Merchant-order and platform-billing invoices remain separate; tenant FK/RLS, idempotent state transitions, disabled live flags, and mock/contract behavior pass. |
+| `QA-INV-01` | `INV-001`–`INV-003` | Merchant-order and platform-billing invoices remain separate; tenant FK/RLS, idempotent state transitions, disabled live flags, and mock/contract behavior pass. Staff POS invoice preferences must commit with the order, stay out of drafts and prevent offline fallback. |
 | `QA-MOB-01` | `MOB-001`–`MOB-004` | Native API/session boundaries are distinct from browser cookies; RBAC/tenant tests and feature flags pass. |
 
 ### Protected releases
