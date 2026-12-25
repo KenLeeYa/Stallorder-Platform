@@ -599,3 +599,13 @@ Implemented locally. Each review action owns its draft. Approval, rejection, pla
 狀態為本機候選版，基線為 4abd5365。店員平板以精簡摘要更新佇列，偵測新待印單後喚醒列印。每批最多接續五張，逐張領取與確認。商戶功能列標示切換進度，商品編輯並行載入程式和資料，供應狀態共用計時器。報表總覽按日及週分組，先傳送已授權的總計，再補上時段與取消分析。詳見 [整合列印中心](INTEGRATED_PRINT_CENTER.md) 與 [效能預算](PERFORMANCE_BUDGETS.md)。
 
 本機驗證涵蓋列印 API、前景及背景狀態、成功回報遺失、連續出單、選單回饋、商品供應狀態與報表串流。WebPRNT 模擬測試在 Chromium 和 WebKit 共通過 28 例。Next.js 建置通過。Vitest 首輪有失敗，分批重跑失敗檔案後通過，另有兩個跳過的測試檔。本機結果不包含實體出紙、兩台平板的現場聯測或受保護環境驗收。未推送或發布。
+
+## 2026-12-25 — Batch 3 限流、成員停權與後端角色
+
+基準為 1077ef30。[S2-01](SECURITY.md) 與 [S3-01](OFFLINE_SECURITY.md) 為本機候選版。
+Next.js 限流器縮小 scope 鎖使用範圍，成員 PATCH 在交易內撤銷相應 Permit，訂單與廚房 SSE 重新查核授權。
+[S1-01](MULTI_STALL_RLS.md) 狀態為 Proposed，僅記錄角色風險及驗收程序。
+
+本機相關 Vitest 19 檔 83 例通過。獨立 PostgreSQL 17.12 簡化資料表驗證 20 次競爭放行 5 次、
+8 次租約競爭取得 2 筆、9,999 筆下 8 個新 key 僅新增 1 筆、有效 key 不等待 scope 鎖及清理上限。
+尚未驗證完整 Supabase、實機離線與正式連線角色。無 migration、遠端異動或發布。

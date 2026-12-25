@@ -5,6 +5,7 @@ import { recordAuditEvent } from "@/lib/audit";
 import { validateCsrf } from "@/lib/csrf";
 import { readJson } from "@/lib/http";
 import { prisma } from "@/lib/prisma";
+import { revokeMembershipPermits } from "@/server/offline/revoke-membership-permits";
 import {
   getStallMembershipConflictFieldErrors,
   getStallMembershipFieldErrors,
@@ -56,10 +57,18 @@ export async function PATCH(request: Request, context: RouteContext) {
   }
 
   try {
-    const membership = await prisma.stallMembership.update({
-      where: { id: existing.id },
-      data: parsed.data,
-      include: { profile: { select: { id: true, email: true, displayName: true } } },
+    const membership = await prisma.$transaction(async (transaction) => {
+      const updated = await transaction.stallMembership.update({
+        where: { id: existing.id },
+        data: parsed.data,
+        include: { profile: { select: { id: true, email: true, displayName: true } } },
+      });
+      if (!updated.isActive || updated.role !== existing.role || !existing.isActive) {
+        await revokeMembershipPermits(transaction, {
+          organizationId: authorization.workspace.id, stallId, profileId: updated.profileId,
+        });
+      }
+      return updated;
     });
     await recordAuditEvent({
       organizationId: authorization.workspace.id,

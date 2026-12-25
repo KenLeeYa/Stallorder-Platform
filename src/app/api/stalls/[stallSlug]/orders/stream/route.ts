@@ -1,5 +1,5 @@
 import { logEvent } from "@/lib/audit";
-import { authorizeApiRequest } from "@/lib/authorization";
+import { authorizeApiRequest, canContinueStaffStream } from "@/lib/authorization";
 import { prisma } from "@/lib/prisma";
 import { acquireStaffSseLease } from "@/server/realtime/sse-admission";
 
@@ -43,6 +43,7 @@ export async function GET(request: Request, context: RouteContext) {
   const stream = new ReadableStream<Uint8Array>({
     start(controller) {
       let closed = false;
+      let checkedAt = Date.now();
       let latestEventId: string | null | undefined;
       let pollTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -67,10 +68,17 @@ export async function GET(request: Request, context: RouteContext) {
       const poll = async () => {
         try {
           const currentEventId = await getLatestOrderEventId(authorization.stall.id);
+          const changed = latestEventId !== undefined && currentEventId !== latestEventId;
+          if (changed || Date.now() - checkedAt >= heartbeatIntervalMs) {
+            if (!await canContinueStaffStream(
+              request, stallSlug, authorization.stall.id, authorization.principal.user.id, "VIEW_ORDERS",
+            )) return close();
+            checkedAt = Date.now();
+          }
           if (latestEventId === undefined) {
             latestEventId = currentEventId;
             send("event: ready\ndata: {}\n\n");
-          } else if (currentEventId !== latestEventId) {
+          } else if (changed) {
             latestEventId = currentEventId;
             send("event: orders\ndata: {}\n\n");
           }

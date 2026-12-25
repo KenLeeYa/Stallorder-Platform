@@ -10,6 +10,38 @@
 
 `anon` 無業務表直接寫入權限。authenticated 的資料庫政策以 read 為主；所有應用寫入都經可信後端，避免前端繞過驗證與稽核。
 
+## S1-01 後端角色與 BYPASSRLS（2026-12-25 評估）
+
+`src/lib/prisma.ts` 使用 `DATABASE_URL`。原始碼無法證明連線後的有效角色。
+歷史交付探針與複寫帳號各有用途，不能據此推斷目前應用程式的權限。
+若執行角色具有 `BYPASSRLS` 或 superuser，即使資料表設定 FORCE RLS，
+也不能依賴政策隔離租戶。一般表擁有者在未 FORCE 時也可能略過政策。
+
+下列唯讀查核應在獲授權的隔離環境透過實際應用連線執行。比對連線池與工作程序，
+只記錄角色屬性與表設定，勿輸出連線字串。這次未查詢遠端環境。
+
+```sql
+select session_user, current_user, rolsuper, rolbypassrls
+from pg_roles where rolname = current_user;
+
+select c.relname, pg_get_userbyid(c.relowner) as owner,
+       c.relrowsecurity, c.relforcerowsecurity
+from pg_class c join pg_namespace n on n.oid = c.relnamespace
+where n.nspname = 'public'
+  and c.relname in ('orders', 'stall_memberships', 'organization_memberships',
+                    'offline_permits', 'auth_sessions', 'rate_limit_buckets');
+```
+
+授權測試應分別覆蓋以下邊界。
+
+1. 在隔離資料庫跑 `supabase/tests/database/multi_stall_rls.test.sql`，分開驗證匿名、
+   authenticated 與應用角色。缺表、缺角色證據或非預期繞過權限都應停止角色切換。
+2. 以 A 組織成員提交 B 的 stall、membership、permit ID，驗證查詢不得回傳 B 的內容，
+   寫入遭拒且 B 的資料保持不變。同一組織的未授權攤位也須測試。保留合法跨攤管理者的正向案例。
+3. 審查 Prisma 與原生 SQL 的租戶條件、交易、SECURITY DEFINER 和固定 search_path。
+   先在隔離環境演練最小權限角色的登入、下單、同步、背景工作與回復。
+   未完成前保留現有角色、GRANT、RLS 政策和複寫設定。此次未執行角色遷移。
+
 ## Helper functions
 
 | Function | 含義 |

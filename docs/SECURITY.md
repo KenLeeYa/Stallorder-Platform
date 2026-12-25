@@ -8,6 +8,21 @@
 - 商戶／員工 Next.js API 使用伺服器端 Prisma、登入 session、RBAC、CSRF 與攤位範圍查詢。
 - 所有 32 張公開業務表均啟用並強制 RLS。政策以 `auth.uid()` 對應 profile、organization membership 與 stall membership，平台管理員另有明確政策。
 
+後端連線仍須檢查有效角色與租戶條件，查核方式見 [S1-01](MULTI_STALL_RLS.md)。
+
+## S2-01 伺服器限流
+
+`src/lib/rate-limit.ts` 以 key、scope 及有效期限限定原子更新。一般請求累加而不延長固定視窗。
+併發 lease 只在尚有額度時增加計數，續期不會縮短原到期時間。有效 bucket 成功更新時不取得 scope 鎖。
+未更新時進入交易，取得原有 scope advisory lock，再用 READ COMMITTED 的下一個敘述讀取最新計數。
+單一敘述中的鎖與計數會共用較早的快照。新增和過期重啟都受每 scope 10,000 筆有效 bucket 上限約束。
+沿用既有 scope、expires_at 複合索引與到期索引。清理跨 scope 最多 100 筆，略過鎖定列和本次 key。
+`current-key` 禁止掃除其他 key。新 key、過期 key 和已滿的 lease 仍可能等待 scope 鎖。
+
+隔離 PostgreSQL 回歸應同時驗證同 key 預算、lease 上限、持有 scope 鎖時有效 key 可更新、
+9,999 筆下併發新 key 只接受一筆，以及跨 scope 清理數量。上線前另測實際連線池的等待時間、
+交易逾時和大量新 key 的吞吐量。此變更只涵蓋 Next.js 共用限流器。
+
 ## QR 與公開訂單
 
 - QR 伺服器狀態：`ACTIVE`、`PAUSED`、`EXPIRED`、`REVOKED`。
