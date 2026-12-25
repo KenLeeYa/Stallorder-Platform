@@ -61,7 +61,7 @@ function Admin() {
 
 const noAction = () => {};
 const limits = { maxItemQuantity: 20, maxUniqueProducts: 20, maxTotalQuantity: 20, maxNoteLength: 100 };
-const catalog = { products: [product, configurable], tables: [], fulfillmentSlots: [], limits };
+const catalog = { products: [product, configurable], tables: [], fulfillmentSlots: ["2030-01-01T04:00:00Z"], limits };
 function StaffHeader() {
   const { t } = useOperationsLocale();
   return <StaffOrderBoardToolbar stall={stall} account={{ role: "STAFF", displayName: "店員" }} modules={{}}
@@ -70,7 +70,7 @@ function StaffHeader() {
 }
 const screens = {
   staff: <StaffHeader />,
-  composer: <StaffOrderComposer stall={stall} account={{ role: "STAFF" }} catalog={catalog} modules={{}} paymentOptions={[]} discountOptions={[]} />,
+  composer: <StaffOrderComposer stall={stall} account={{ role: "STAFF" }} catalog={catalog} modules={{ delivery: true }} paymentOptions={[]} discountOptions={[]} />,
   offline: <PwaRuntime><main /></PwaRuntime>,
   update: <PwaUpdateController activeMutationsRef={{ current: 0 }} />,
   expense: <ExpenseCorrectionDialog target={{ expenseDate: "2026-12-01", amount: 100 }} stalls={[]} fieldErrors={{}} />,

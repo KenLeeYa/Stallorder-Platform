@@ -77,7 +77,7 @@ export function PublicMenuView({ menu, locale, identifier }: { menu: PublicMenu;
               <a
                 key={section.category}
                 href={`#menu-category-${index + 1}`}
-                className="inline-flex min-h-10 shrink-0 items-center rounded-full border border-stone-300 bg-white px-4 text-sm font-semibold text-stone-800 shadow-sm hover:border-teal-600 hover:text-teal-800"
+                className="inline-flex min-h-11 shrink-0 items-center rounded-full border border-stone-300 bg-white px-4 text-sm font-semibold text-stone-800 shadow-sm hover:border-teal-600 hover:text-teal-800"
               >
                 {section.localizedCategory}
               </a>
@@ -184,7 +184,7 @@ function MenuProductCard({
         <div className="flex min-w-0 flex-col p-4">
           <div className="flex flex-wrap items-center gap-1.5">
             {product.kind === "BUNDLE" ? <span className="rounded-full bg-teal-50 px-2 py-1 text-[11px] font-bold text-teal-800">{publicMessages.get(locale, "menuBundleBadge")}</span> : null}
-            {soldOut ? <span data-testid="public-menu-sold-out-badge" className="rounded-full bg-stone-700 px-2 py-1 text-[11px] font-bold text-white">{publicMessages.get(locale, "menuSoldOut")}</span> : null}
+            {soldOut ? <span data-testid="public-menu-sold-out-badge" className="rounded-full bg-stone-700 px-2 py-1 text-xs font-bold text-white">{publicMessages.get(locale, "menuSoldOut")}</span> : null}
             {product.isBestSeller ? (
               <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-1 text-[11px] font-bold text-amber-900">
                 <Flame className="h-3 w-3" aria-hidden="true" />{publicMessages.get(locale, "menuBestSeller")}

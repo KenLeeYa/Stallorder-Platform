@@ -14,10 +14,10 @@ export default async function NotFound() {
         {getAppMessage(locale, "notFound.description")}
       </p>
       <Link
-        href="/launch"
+        href="/"
         className="mt-6 inline-flex min-h-11 items-center justify-center rounded-md bg-teal-700 px-5 font-semibold text-white hover:bg-teal-800"
       >
-        {getAppMessage(locale, "notFound.homeByRole")}
+        {getAppMessage(locale, "notFound.home")}
       </Link>
     </main>
   );

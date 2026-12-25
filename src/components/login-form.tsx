@@ -157,7 +157,7 @@ export function LoginForm({
           </div>
           <p className="mt-3 text-center text-xs leading-5 text-stone-600">
             {legacyGoogleEnabled && oauthProviders.length === 0
-              ? t("login.oauth.legacyHint")
+              ? t(audience === "STAFF" ? "login.staff.googleHint" : "login.oauth.legacyHint")
               : t("login.oauth.linkedHint")}
           </p>
         </>
