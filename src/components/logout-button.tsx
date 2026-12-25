@@ -12,25 +12,34 @@ export function LogoutButton({ offlineStallId }: { offlineStallId?: string } = {
   const router = useRouter();
   const { t } = useAppLocale();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   async function logout() {
-    if (offlineStallId) {
-      const { getOfflineQueueSummary } = await import("@/offline/offline-operations");
-      const summary = await getOfflineQueueSummary(offlineStallId).catch(() => null);
-      if ((summary?.pendingCount ?? 0) > 0) {
-        window.alert(t("logout.offlinePending", { count: summary?.pendingCount ?? 0 }));
+    if (isSubmitting || !window.confirm(t("logout.confirm"))) return;
+    setFailed(false);
+    setIsSubmitting(true);
+    try {
+      if (offlineStallId) {
+        const { getOfflineQueueSummary } = await import("@/offline/offline-operations");
+        const summary = await getOfflineQueueSummary(offlineStallId).catch(() => null);
+        if (summary && summary.pendingCount > 0) {
+          window.alert(t("logout.offlinePending", { count: summary.pendingCount }));
+          return;
+        }
+      }
+      invalidateOperationsAuthority();
+      const response = await fetch("/api/auth/logout", { method: "POST", headers: csrfHeaders() });
+      if (!response.ok) {
+        setFailed(true);
         return;
       }
-    }
-    invalidateOperationsAuthority();
-    setIsSubmitting(true);
-    const response = await fetch("/api/auth/logout", { method: "POST", headers: csrfHeaders() });
-    if (response.ok) {
       router.push("/login");
       router.refresh();
-      return;
+    } catch {
+      setFailed(true);
+    } finally {
+      setIsSubmitting(false);
     }
-    setIsSubmitting(false);
   }
 
   const label = isSubmitting ? t("logout.progress") : t("logout.action");
@@ -49,5 +58,6 @@ export function LogoutButton({ offlineStallId }: { offlineStallId?: string } = {
       <LogOut aria-hidden="true" className="h-4 w-4" />
       <span className="sr-only">{label}</span>
     </button>
+    {failed ? <p role="alert" className="fixed inset-x-4 bottom-4 z-50 mx-auto w-fit max-w-sm rounded-md bg-red-800 px-4 py-3 text-sm text-white shadow-lg">{t("logout.failed")}</p> : null}
   </>);
 }
