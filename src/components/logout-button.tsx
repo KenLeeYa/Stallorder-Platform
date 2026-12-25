@@ -1,5 +1,6 @@
 "use client";
 
+import { ConfirmActionButton } from "@/components/confirm-action-button";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { LogOut } from "lucide-react";
@@ -15,7 +16,7 @@ export function LogoutButton({ offlineStallId }: { offlineStallId?: string } = {
   const [failed, setFailed] = useState(false);
 
   async function logout() {
-    if (isSubmitting || !window.confirm(t("logout.confirm"))) return;
+    if (isSubmitting) return;
     setFailed(false);
     setIsSubmitting(true);
     try {
@@ -46,10 +47,11 @@ export function LogoutButton({ offlineStallId }: { offlineStallId?: string } = {
 
   return (<>
     <SessionKeepAlive />
-    <button
-      type="button"
+    <ConfirmActionButton
+      confirmation={t("logout.confirm")}
+      actionLabel={label}
       data-senior-action-tile="true"
-      onClick={logout}
+      onAction={logout}
       disabled={isSubmitting}
       title={label}
       aria-label={label}
@@ -57,7 +59,7 @@ export function LogoutButton({ offlineStallId }: { offlineStallId?: string } = {
     >
       <LogOut aria-hidden="true" className="h-4 w-4" />
       <span className="sr-only">{label}</span>
-    </button>
+    </ConfirmActionButton>
     {failed ? <p role="alert" className="fixed inset-x-4 bottom-4 z-50 mx-auto w-fit max-w-sm rounded-md bg-red-800 px-4 py-3 text-sm text-white shadow-lg">{t("logout.failed")}</p> : null}
   </>);
 }

@@ -607,3 +607,10 @@ Implemented locally. Each review action owns its draft. Approval, rejection, pla
 - UX2-01：KDS 完成品項或整單前先核對單號，取消不送 PATCH。背景讀取失敗保留原畫面並顯示警示，讀取成功後清除。開始製作及原有狀態轉換不變。
 - 本機驗證通過。變更檔 ESLint、typecheck、ui:audit（353 個 TSX 檔）、相關 Vitest（12 檔 96 例）。Chromium 元件測試使用模擬 API 和印表機，涵蓋取消、重試及輪詢恢復。尚未執行資料庫整合 E2E 或實體錢櫃驗證。
 - 發布狀態僅限本機候選，基準為 1077ef30。未推送、合併或部署。
+
+## 2026-12-25 — Candidate · PR 488 操作確認
+
+- UX4-02、UX2-01：登出、[KDS 品項及整單完成](KDS_PRODUCTION_BOARD.md) 共用 ExperienceDialog。兩個操作鍵最小高度為 56 px，取消預設取得焦點，保留鍵盤循環、關閉後焦點返回、離線檢查及原有請求內容。
+- 本機驗證：變更檔 ESLint、typecheck、ui:audit（354 個 TSX 檔）及 diff 檢查通過。Vitest 首輪 4,072 例通過、9 例跳過，3 個檔案在關閉瀏覽器時逾時，原逾時設定下以單一 worker 重跑這 3 檔，93 例全部通過。
+- Chromium 元件測試使用模擬 API，在 320、390、768、1440 px 驗證按鈕尺寸、焦點、取消及確認請求，另驗證離線阻擋、登出失敗及重試。已更新 Playwright 案例，未跑資料庫整合或 Staging E2E。
+- 僅限本機候選，基準 54084967。未推送、合併或部署。

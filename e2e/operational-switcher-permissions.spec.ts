@@ -23,8 +23,8 @@ test("純店員與純廚房帳號不顯示工作模式或攤位切換", async ({
   await expect(page.getByTestId("work-mode-icon-staff")).toHaveCount(0);
   await expect(page.getByRole("button", { name: /選擇攤位/u })).toHaveCount(0);
 
-  page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "登出", exact: true }).click();
+  await page.getByRole("dialog", { name: "確定要登出嗎？" }).getByRole("button", { name: "登出", exact: true }).click();
   await expect(page).toHaveURL(/\/login/u);
 
   await quickLogin(page, "廚房", /\/kitchen/u);

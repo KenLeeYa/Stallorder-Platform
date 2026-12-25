@@ -1,5 +1,6 @@
 "use client";
 
+import { ConfirmActionButton } from "@/components/confirm-action-button";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CancellationReason, UserRole } from "@prisma/client";
 import {
@@ -502,9 +503,13 @@ function KitchenOrderWorkspace({ orders, selectedOrderId, onSelectOrder, now, wa
           {selectedWait.effectiveFulfillmentAt ? <p className="rounded-md border border-teal-200 bg-white px-3 py-2 text-sm font-medium text-teal-800">{t("kitchen.reservation.time", { time: formatKitchenDateTime(locale, selectedWait.effectiveFulfillmentAt, timeZone) })}</p> : null}
           {selectedOrder.externalOrderNumber ? <p className="rounded-md bg-white px-3 py-2 text-sm text-stone-700">{t("kitchen.order.platformNo", { number: selectedOrder.externalOrderNumber })}</p> : null}
           {selectedOrder.externalProvider ? <p className="rounded-md bg-white px-3 py-2 text-sm text-stone-700">{selectedOrder.riderPickupAt ? t("kitchen.order.riderPickedUp", { time: formatKitchenTime(locale, selectedOrder.riderPickupAt, timeZone) }) : t("kitchen.order.awaitRider")}</p> : null}
-          {selectedOrder.tasks.some((task) => task.status !== "COMPLETED") ? <button type="button" disabled={busyId !== null} onClick={() => {
-            if (window.confirm(`${t("kitchen.order.complete")} #${selectedOrder.orderNo}?`)) void onComplete(selectedOrder.id);
-          }} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-md bg-teal-800 px-4 text-sm font-semibold text-white disabled:opacity-50"><CheckCheck className="h-5 w-5" />{t("kitchen.order.complete")}</button> : <p className="rounded-md bg-emerald-50 px-3 py-3 text-center text-sm font-semibold text-emerald-800"><PackageCheck className="mr-2 inline h-4 w-4" />{t("kitchen.status.ready")}</p>}
+          {selectedOrder.tasks.some((task) => task.status !== "COMPLETED") ? <ConfirmActionButton
+            key={selectedOrder.id}
+            disabled={busyId !== null}
+            confirmation={`${t("kitchen.order.complete")} #${selectedOrder.orderNo}?`}
+            actionLabel={t("kitchen.order.complete")}
+            onAction={() => onComplete(selectedOrder.id)}
+            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-md bg-teal-800 px-4 text-sm font-semibold text-white disabled:opacity-50"><CheckCheck className="h-5 w-5" />{t("kitchen.order.complete")}</ConfirmActionButton> : <p className="rounded-md bg-emerald-50 px-3 py-3 text-center text-sm font-semibold text-emerald-800"><PackageCheck className="mr-2 inline h-4 w-4" />{t("kitchen.status.ready")}</p>}
         </div>
         {canCancelOrder ? <div className="sticky bottom-0 border-t border-stone-200 bg-stone-50/95 p-4 backdrop-blur"><button type="button" disabled={busyId !== null} onClick={() => onCancel(selectedOrder.id, selectedOrder.orderNo)} className="min-h-11 w-full rounded-md border border-red-300 bg-white px-4 text-sm font-semibold text-red-700 disabled:opacity-50">{t("common.cancel")}</button></div> : null}
       </aside>
@@ -562,10 +567,13 @@ function TaskRow({ task, busy, locked, onTask }: { task: KitchenBoardTask; busy:
         <div className="min-w-0"><p className="font-semibold">{task.itemName} × {task.quantity}</p><p className="mt-1 text-xs font-medium text-teal-700">{task.station.name}</p>{task.modifiers.length > 0 ? <p className="mt-1 text-sm text-stone-600">{task.modifiers.join("、")}</p> : null}{task.itemNote ? <p className="mt-1 text-sm text-amber-800">{t("staff.order.note", { note: task.itemNote })}</p> : null}</div>
         <span className={`shrink-0 rounded-full px-2 py-1 text-xs font-semibold ${task.status === "COMPLETED" ? "bg-emerald-100 text-emerald-800" : task.status === "PREPARING" ? "bg-blue-100 text-blue-800" : "bg-stone-100 text-stone-700"}`}>{taskStatusLabel(t, task.status)}</span>
       </div>
-      {!locked ? <button type="button" disabled={busy} onClick={() => {
-        if (action.status === "COMPLETED" && !window.confirm(`${action.label} #${task.orderNo} · ${task.itemName}?`)) return;
-        void onTask(task.id, action.status);
-      }} className={`mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-md px-3 text-sm font-semibold disabled:opacity-50 ${task.status === "COMPLETED" ? "border border-stone-300 bg-white" : "bg-stone-900 text-white"}`}>{busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Icon className="h-4 w-4" />}{action.label}</button> : null}
+      {!locked ? <ConfirmActionButton
+        key={task.status}
+        disabled={busy}
+        confirmation={action.status === "COMPLETED" ? `${action.label} #${task.orderNo} · ${task.itemName}?` : undefined}
+        actionLabel={action.label}
+        onAction={() => onTask(task.id, action.status)}
+        className={`mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-md px-3 text-sm font-semibold disabled:opacity-50 ${task.status === "COMPLETED" ? "border border-stone-300 bg-white" : "bg-stone-900 text-white"}`}>{busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Icon className="h-4 w-4" />}{action.label}</ConfirmActionButton> : null}
     </div>
   );
 }

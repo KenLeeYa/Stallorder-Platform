@@ -182,8 +182,17 @@ test("廚房角色可在手機 KDS 操作且只取得安全欄位", async ({ pag
   expect((await taskResponse).status()).toBe(200);
   await expect(orderCard.getByText("製作中", { exact: true })).toBeVisible();
   const completeItem = orderCard.getByRole("button", { name: "完成品項", exact: true });
-  page.once("dialog", (dialog) => dialog.dismiss());
   await completeItem.click();
+  const itemDialog = page.getByRole("dialog", { name: /完成品項/u });
+  await expect(itemDialog).toContainText(orderNo);
+  await expect(itemDialog).toContainText(productName);
+  await expect(itemDialog.getByRole("button", { name: "取消" })).toBeFocused();
+  const itemAction = itemDialog.getByRole("button", { name: "完成品項", exact: true });
+  for (const button of [itemDialog.getByRole("button", { name: "取消" }), itemAction]) {
+    expect((await button.boundingBox())?.height).toBeGreaterThanOrEqual(56);
+  }
+  await page.keyboard.press("Escape");
+  await expect(completeItem).toBeFocused();
   await expect(completeItem).toBeEnabled();
 
   const boardUrl = "**/api/stalls/aming-chicken/kitchen/board";
@@ -200,16 +209,25 @@ test("廚房角色可在手機 KDS 操作且只取得安全欄位", async ({ pag
   await page.goto("/kitchen?stall=aming-chicken");
   const logout = page.locator("header:visible").filter({ has: page.locator('[data-testid="kitchen-primary-navigation"]:visible') }).last().getByTitle("登出");
   await waitForReactHydration(logout);
-  page.once("dialog", (dialog) => dialog.dismiss());
   await logout.click();
-  await expect(logout).toBeEnabled();
+  const logoutDialog = page.getByRole("dialog", { name: "確定要登出嗎？" });
+  const cancel = logoutDialog.getByRole("button", { name: "取消" });
+  const confirmLogout = logoutDialog.getByRole("button", { name: "登出", exact: true });
+  await expect(cancel).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Shift+Tab");
+  await expect(confirmLogout).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(logoutDialog.getByRole("button", { name: "關閉" })).toBeFocused();
+  await cancel.click();
+  await expect(logout).toBeFocused();
   await page.route("**/api/auth/logout", (route) => route.abort(), { times: 1 });
-  page.once("dialog", (dialog) => dialog.accept());
   await logout.click();
+  await confirmLogout.click();
   await expect(page.getByRole("alert").filter({ hasText: "登出失敗" })).toBeVisible();
   await expect(logout).toBeEnabled();
-  page.once("dialog", (dialog) => dialog.accept());
   await logout.click();
+  await confirmLogout.click();
   await expect(page).toHaveURL(/\/login$/);
 });
 
