@@ -25,12 +25,16 @@ select session_user, current_user, rolsuper, rolbypassrls
 from pg_roles where rolname = current_user;
 
 select c.relname, pg_get_userbyid(c.relowner) as owner,
-       c.relrowsecurity, c.relforcerowsecurity
+       c.relrowsecurity, c.relforcerowsecurity,
+       row_security_active(c.oid) as active_for_current_user
 from pg_class c join pg_namespace n on n.oid = c.relnamespace
 where n.nspname = 'public'
   and c.relname in ('orders', 'stall_memberships', 'organization_memberships',
                     'offline_permits', 'auth_sessions', 'rate_limit_buckets');
 ```
+
+逐一核對六張表。若預期受 RLS 保護的連線回傳 active_for_current_user = false，
+先釐清角色、表擁有權與政策啟用狀態。回傳 true 仍須測試政策是否正確隔離租戶。
 
 授權測試應分別覆蓋以下邊界。
 

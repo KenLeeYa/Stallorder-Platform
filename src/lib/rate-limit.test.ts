@@ -111,6 +111,22 @@ describe("public rate limiting", () => {
     expect(mocks.transaction).not.toHaveBeenCalled();
   });
 
+  it("rejects a saturated active lease without taking the scope lock", async () => {
+    mocks.queryRaw.mockResolvedValueOnce([{ count: 2, expiresAt: new Date(Date.now() + 60_000), acquired: false }]);
+    const { acquireRateLimitLease } = await import("./rate-limit");
+    const lease = await acquireRateLimitLease({
+      scope: "stream-test", identifier: "profile:stall", limit: 2, windowMs: 60_000,
+    });
+    expect(lease.allowed).toBe(false);
+    await lease.release();
+    expect(mocks.transaction).not.toHaveBeenCalled();
+    expect(mocks.executeRaw).not.toHaveBeenCalled();
+    const sql = mocks.queryRaw.mock.calls[0][0].join("?");
+    expect(sql).toContain("false as acquired");
+    expect(sql).toContain("count >= ?");
+    expect(sql).toContain("not exists (select 1 from acquired)");
+  });
+
   it("does not mutate or release a denied concurrency lease", async () => {
     const expiresAt = new Date(Date.now() + 60_000);
     mocks.queryRaw.mockResolvedValueOnce([]).mockResolvedValueOnce([{ count: 2, expiresAt, acquired: false }]);

@@ -14,10 +14,11 @@
 
 `src/lib/rate-limit.ts` 以 key、scope 及有效期限限定原子更新。一般請求累加而不延長固定視窗。
 併發 lease 只在尚有額度時增加計數，續期不會縮短原到期時間。有效 bucket 成功更新時不取得 scope 鎖。
-未更新時進入交易，取得原有 scope advisory lock，再用 READ COMMITTED 的下一個敘述讀取最新計數。
+若同一快照已確認該 key 在相同 scope 內有效且租約滿額，直接拒絕，不寫入或取得 scope 鎖。
+其餘未更新的情形進入交易，取得原有 scope advisory lock，再用 READ COMMITTED 的下一個敘述讀取最新計數。
 單一敘述中的鎖與計數會共用較早的快照。新增和過期重啟都受每 scope 10,000 筆有效 bucket 上限約束。
 沿用既有 scope、expires_at 複合索引與到期索引。清理跨 scope 最多 100 筆，略過鎖定列和本次 key。
-`current-key` 禁止掃除其他 key。新 key、過期 key 和已滿的 lease 仍可能等待 scope 鎖。
+`current-key` 禁止掃除其他 key。新 key、過期 key 或等待列鎖期間才滿額的 lease 仍可能等待 scope 鎖。
 
 隔離 PostgreSQL 回歸應同時驗證同 key 預算、lease 上限、持有 scope 鎖時有效 key 可更新、
 9,999 筆下併發新 key 只接受一筆，以及跨 scope 清理數量。上線前另測實際連線池的等待時間、

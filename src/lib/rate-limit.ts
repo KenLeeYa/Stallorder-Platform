@@ -27,13 +27,22 @@ async function incrementBucket(
   const expiresAt = new Date(now.getTime() + options.windowMs);
   // An active row cannot increase cardinality. PostgreSQL rechecks the predicate after a row wait.
   const [active] = await prisma.$queryRaw<Bucket[]>`
-    update public.rate_limit_buckets
-    set count = count + 1,
-        expires_at = case when ${lease} then greatest(expires_at, ${expiresAt}) else expires_at end,
-        updated_at = ${now}
-    where key = ${key} and scope = ${options.scope} and expires_at > ${now}
-      and (${!lease} or count < ${options.limit})
-    returning count, expires_at as "expiresAt", true as acquired
+    with acquired as (
+      update public.rate_limit_buckets
+      set count = count + 1,
+          expires_at = case when ${lease} then greatest(expires_at, ${expiresAt}) else expires_at end,
+          updated_at = ${now}
+      where key = ${key} and scope = ${options.scope} and expires_at > ${now}
+        and (${!lease} or count < ${options.limit})
+      returning count, expires_at as "expiresAt", true as acquired
+    )
+    select * from acquired
+    union all
+    select count, expires_at as "expiresAt", false as acquired
+    from public.rate_limit_buckets
+    where ${lease} and key = ${key} and scope = ${options.scope}
+      and expires_at > ${now} and count >= ${options.limit}
+      and not exists (select 1 from acquired)
   `;
   if (active) return active;
 
