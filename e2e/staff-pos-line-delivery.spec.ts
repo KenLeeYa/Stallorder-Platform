@@ -1217,7 +1217,8 @@ test("LINE 固定外送網址可指定送達時間，店家提議後由顧客確
         .check();
     }
   }
-  await deliveryProduct
+  await page
+    .getByTestId("qr-product-configuration")
     .getByRole("button", { name: "加入購物車", exact: true })
     .click();
   await page.getByTestId("qr-mobile-cart-summary").click();
@@ -1577,7 +1578,8 @@ test("外送頁依瀏覽器語系顯示英文欄位", async ({ browser, playwrig
       "Deep-Fried Chicken Cutlet",
       "Increase Deep-Fried Chicken Cutlet",
     ).click();
-    await deliveryProduct
+    await page
+      .getByTestId("qr-product-configuration")
       .getByRole("button", { name: "Add to cart", exact: true })
       .click();
     await page.getByTestId("qr-mobile-cart-summary").click();

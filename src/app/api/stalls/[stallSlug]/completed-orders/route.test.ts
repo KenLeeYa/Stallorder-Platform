@@ -89,6 +89,44 @@ describe("completed order protected corrections", () => {
     }));
   });
 
+  const cancel = {
+    operation: "CANCEL_COMPLETED_ORDER", orderId, confirmationOrderNo: "A023",
+    cancellationReason: "CUSTOMER_CANCELLED", managerAuthorizationCode: "246810",
+  };
+
+  it.each([["PAID", "PAID"], ["PAID", null], ["UNPAID", "PAID"], ["PENDING_RECONCILIATION", null]])(
+    "blocks cancellation with unresolved payment %s / %s", async (paymentStatus, status) => {
+      mocks.orderFindFirst.mockResolvedValueOnce({
+        id: orderId, orderNo: "A023", status: "COMPLETED", paymentStatus, payment: status ? { status } : null,
+      });
+      const response = await patch(cancel);
+      expect(response.status).toBe(409);
+      expect((await response.json()).error).toMatch(/退款.*發票/);
+      expect(mocks.transaction).not.toHaveBeenCalled();
+      expect(mocks.recordAuditEvent).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(["UNPAID", "REFUNDED"])("rechecks %s and its payment at cancellation", async (paymentStatus) => {
+    const payment = paymentStatus === "UNPAID" ? null : { id: paymentId, status: paymentStatus };
+    mocks.orderFindFirst.mockResolvedValueOnce({ id: orderId, orderNo: "A023", status: "COMPLETED", paymentStatus, payment });
+    expect((await patch(cancel)).status).toBe(200);
+    expect(mocks.orderUpdateMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ status: "COMPLETED", paymentStatus, payment }),
+    }));
+    expect(mocks.orderEventCreate).toHaveBeenCalledOnce();
+  });
+
+  it("does not record cancellation when the payment snapshot changes", async () => {
+    mocks.orderFindFirst.mockResolvedValueOnce({
+      id: orderId, orderNo: "A023", status: "COMPLETED", paymentStatus: "UNPAID", payment: null,
+    });
+    mocks.orderUpdateMany.mockResolvedValueOnce({ count: 0 });
+    expect((await patch(cancel)).status).toBe(409);
+    expect(mocks.orderEventCreate).not.toHaveBeenCalled();
+    expect(mocks.recordAuditEvent).not.toHaveBeenCalled();
+  });
+
   it("rejects attempts to include product or quantity changes", async () => {
     const response = await patch({
       operation: "CHANGE_COMPLETED_PAYMENT",

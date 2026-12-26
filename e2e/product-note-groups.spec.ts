@@ -1543,10 +1543,11 @@ test("QR 註記選擇會由後端驗價並顯示於店員訂單", async ({ brows
   await page.goto(`/q/${takeoutQrToken}`);
   const qrProduct = page.getByRole("article").filter({ hasText: "台式鹽酥雞" });
   await qrProductSelectionControl(qrProduct, "台式鹽酥雞").click();
-  await expect(page.getByRole("radiogroup", { name: /辣度/ })).toBeVisible();
-  await page.getByRole("radio", { name: "中辣", exact: true }).click();
-  await page.getByRole("checkbox", { name: /加蛋/ }).click();
-  await qrProduct.getByRole("button", { name: "加入購物車" }).click();
+  const configurator = page.getByTestId("qr-product-configuration");
+  await expect(configurator.getByRole("radiogroup", { name: /辣度/ })).toBeVisible();
+  await configurator.getByRole("radio", { name: "中辣", exact: true }).click();
+  await configurator.getByRole("checkbox", { name: /加蛋/ }).click();
+  await configurator.getByRole("button", { name: "加入購物車" }).click();
   const continueButton = page.getByRole("button", { name: "繼續填寫訂購資料", exact: true });
   if (await continueButton.isVisible()) await continueButton.click();
   await continueQrCheckout(page);
