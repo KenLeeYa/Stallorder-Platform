@@ -361,6 +361,7 @@ export function StaffOrderBoardPresentation(props: StaffOrderBoardPresentationPr
           stallSlug={stall.slug}
           currency={stall.currency}
           requiresAuthorizationCode={!hasPermission(account.role, "APPROVE_DISCOUNT")}
+          canManageCashShift={hasPermission(account.role, "MANAGE_CASH_SHIFT")}
           canPrintReceipt={props.modules.print && hasPermission(account.role, "MANAGE_PRINT_QUEUE")}
         />
       ) : null}

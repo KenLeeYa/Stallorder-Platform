@@ -106,7 +106,7 @@ describe("QrOrderMenu presentation", () => {
     expect(html).toContain('data-testid="best-seller-badge"');
     expect(html).toContain('data-testid="discount-ineligible-badge"');
     expect(html).toContain('grid-cols-[56px_minmax(0,1fr)]');
-    expect(html).toContain('sm:grid-cols-[80px_minmax(0,1fr)_auto]');
+    expect(html).toContain('@min-[26rem]:grid-cols-[80px_minmax(0,1fr)_auto]');
     expect(html).toContain('data-testid="qr-open-product-configurator"');
     expect(html).toContain("min-h-14 min-w-32");
     expect(html).toContain(baseProps.copy.upsellChooseOptions);

@@ -1,4 +1,5 @@
 import "server-only";
+import { prepareInvoiceCheckoutPreference } from "@/server/e-invoice/checkout-preference-service";
 import { isOrderStockError } from "@/lib/order-stock-error";
 
 import { Prisma, type PrismaClient, type ProductKind, type UserRole } from "@prisma/client";
@@ -110,6 +111,7 @@ export async function createStaffOrder(input: {
     select: staffOrderSelect,
   });
   if (existing) return { order: existing, idempotent: true };
+    const invoicePreference = creationMode === "STAFF_POS" && input.request.invoice ? await prepareInvoiceCheckoutPreference({ organizationId: input.organizationId, stallId: input.stallId, invoice: input.request.invoice }) : null;
 
   const checkoutInput = creationMode === "STAFF_POS" && input.request.paymentTiming === "PAY_NOW"
     ? {
@@ -260,6 +262,9 @@ export async function createStaffOrder(input: {
                 : {},
             },
           },
+          invoiceCheckoutPreference: invoicePreference
+            ? { create: { stallId: input.stallId, ...invoicePreference } }
+            : undefined,
           payment: checkout ? {
             create: {
               organizationId: input.organizationId,

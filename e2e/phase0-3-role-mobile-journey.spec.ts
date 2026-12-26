@@ -221,7 +221,8 @@ test.describe("Phase 0-3 跨角色手機旅程", () => {
     });
     await expect(product).toBeVisible();
     await qrProductSelectionControl(product, productName).click();
-    await product
+    await page
+      .getByTestId("qr-product-configuration")
       .getByRole("button", { name: "加入購物車", exact: true })
       .click();
 

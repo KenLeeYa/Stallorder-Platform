@@ -49,6 +49,9 @@ describe("PrintQueueBoard cancelled-job recovery", () => {
     );
 
     expect(html).toContain("A-001");
+    expect(html).toContain('type="password"');
+    expect(html).toContain("請輸入管理授權碼");
+    expect(html).not.toMatch(/<dialog[^>]* open/);
     expect(html).toContain("已取消");
     expect(html).toContain("補印");
     expect(html).toContain("今日");

@@ -189,7 +189,7 @@ export function QrOrderCartPanel({
       ) : null}
       <div data-testid="qr-checkout-panel" className={`${activeCartStep === "CHECKOUT" ? "block" : "hidden"} md:block`}>
         <div className="mt-4 flex items-center justify-between gap-3 border-t border-stone-200 pt-4">
-          <h3 ref={checkoutHeadingRef} tabIndex={-1} className="font-semibold outline-none">{copy.checkoutDetails}</h3>
+          <h3 ref={checkoutHeadingRef} tabIndex={-1} className="md:scroll-mt-[calc(var(--storefront-mode-nav-height,0px)+1rem)] font-semibold outline-none">{copy.checkoutDetails}</h3>
           <button type="button" onClick={onBackToCart} className="min-h-10 rounded-md px-2 text-xs font-semibold text-teal-800 md:hidden">{copy.backToCart}</button>
         </div>
         <div className="mt-4 space-y-3">

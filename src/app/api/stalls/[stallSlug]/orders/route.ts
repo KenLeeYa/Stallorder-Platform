@@ -1,4 +1,5 @@
 import { after, NextResponse } from "next/server";
+import { InvoiceCheckoutPreferenceError } from "@/server/e-invoice/checkout-preference-service";
 import { logEvent, recordAuditEvent } from "@/lib/audit";
 import { authorizeApiRequest } from "@/lib/authorization";
 import { validateCsrf } from "@/lib/csrf";
@@ -100,6 +101,12 @@ export async function POST(request: Request, context: RouteContext) {
       },
     );
   } catch (error) {
+    if (error instanceof InvoiceCheckoutPreferenceError) {
+      return NextResponse.json(
+        { error: "請確認電子發票設定和買受人資料。", code: "STAFF_INVOICE_INVALID" },
+        { status: error.status, headers: { "x-request-id": authorization.requestId } },
+      );
+    }
     const entitlementResponse = entitlementErrorResponse(error, authorization.requestId);
     if (entitlementResponse) return entitlementResponse;
     const response = staffOrderErrorResponse(error, authorization.requestId);

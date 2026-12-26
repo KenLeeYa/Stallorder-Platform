@@ -55,7 +55,7 @@
 .toolbar {
   position: absolute;
   z-index: 1;
-  bottom: max(16px, env(safe-area-inset-bottom));
+  top: max(16px, env(safe-area-inset-top));
   left: 50%;
   display: flex;
   gap: 8px;
@@ -88,18 +88,45 @@
   }
 
   .toolbar {
-    top: max(16px, env(safe-area-inset-top));
     right: max(16px, env(safe-area-inset-right));
-    bottom: auto;
     left: auto;
     transform: none;
   }
 }
 
-@media (min-aspect-ratio: 4/3) and (max-width: 999px) {
+@media (max-width: 999px) {
+  .root {
+    height: auto;
+    min-height: 100svh;
+    display: grid;
+    place-items: center;
+    padding: calc(5.25rem + max(16px, env(safe-area-inset-top))) 1rem max(1rem, env(safe-area-inset-bottom));
+  }
+
   .canvas {
-    left: 50%;
-    width: max(107.2vw, 177.68svh, 1000px);
-    transform: translate(-53.35%, -50%);
+    position: static;
+    width: min(100%, 29rem);
+    min-width: 0;
+    aspect-ratio: auto;
+    transform: none;
+  }
+
+  .image {
+    position: absolute;
+    inset: 0;
+    object-fit: cover;
+    z-index: -1;
+  }
+
+  .screen {
+    position: static;
+    width: 100%;
+    height: auto;
+  }
+
+  .screenScroll {
+    height: auto;
+    overflow: visible;
+    overscroll-behavior: auto;
   }
 }

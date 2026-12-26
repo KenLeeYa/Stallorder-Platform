@@ -25,6 +25,7 @@ const mocks = vi.hoisted(() => {
     stallProductFindMany,
     stallOrderCounterUpsert,
     transaction,
+    prepareInvoice: vi.fn(),
     calculateCapacitySnapshot: vi.fn(),
     requireOpenCashShift: vi.fn(),
     resolveStaffCheckout: vi.fn(),
@@ -38,6 +39,9 @@ const mocks = vi.hoisted(() => {
   };
 });
 
+vi.mock("@/server/e-invoice/checkout-preference-service", () => ({
+  prepareInvoiceCheckoutPreference: mocks.prepareInvoice,
+}));
 vi.mock("@/lib/prisma", () => ({ prisma: mocks.prisma }));
 vi.mock("@/lib/capacity", () => ({
   calculateCapacitySnapshot: mocks.calculateCapacitySnapshot,
@@ -56,6 +60,7 @@ vi.mock("@/lib/security", () => ({
   hashToken: () => "a".repeat(64),
 }));
 
+import { createStaffOrderSchema } from "./staff-order-contract";
 import { createStaffOrder } from "./staff-order-create";
 
 const organizationId = "10000000-0000-4000-8000-000000000001";
@@ -155,6 +160,44 @@ describe("staff order persistence lifecycle", () => {
     await expect(createStaffOrder(payNow)).rejects.toThrow("INSUFFICIENT_CASH");
     expect(mocks.orderCreate).not.toHaveBeenCalled();
     expect(mocks.orderUpdate).not.toHaveBeenCalled();
+  });
+  it.each([
+    { buyerType: "MOBILE_BARCODE", carrierValue: "/ABC1234" },
+    { buyerType: "BUSINESS", buyerTaxId: "12345678", buyerName: "測試公司" },
+  ])("creates the order and validated $buyerType preference together", async (invoiceBuyer) => {
+    const request = createStaffOrderSchema.parse({
+      idempotencyKey: "50000000-0000-4000-8000-000000000001",
+      fulfillmentType: "TAKEOUT", paymentTiming: "PAY_NOW", checkout: {}, invoiceBuyer,
+      items: [{ productId, quantity: 1 }],
+    });
+    mocks.resolveStaffCheckout.mockResolvedValue({ method: "OTHER", total: 35 });
+    const preference = { buyerType: invoiceBuyer.buyerType, selectionSnapshotJson: {} };
+    mocks.prepareInvoice.mockResolvedValue(preference);
+    const input = { organizationId, stallId, actorProfileId: "staff", actorRoles: ["STAFF"] as const, request };
+    await createStaffOrder(input);
+    expect(mocks.prepareInvoice).toHaveBeenCalledWith({
+      organizationId, stallId, buyer: invoiceBuyer, correlationId: request.idempotencyKey,
+    });
+    expect(mocks.orderCreate.mock.calls[0][0].data.invoiceCheckoutPreference).toEqual({
+      create: { stallId, ...preference },
+    });
+    mocks.orderFindFirst.mockResolvedValueOnce({ id: "order-1" });
+    expect((await createStaffOrder(input)).idempotent).toBe(true);
+    expect(mocks.prepareInvoice).toHaveBeenCalledOnce();
+  });
+
+  it("rejects unavailable invoice options before any order write", async () => {
+    mocks.prepareInvoice.mockRejectedValueOnce(new Error("EINVOICE_CHECKOUT_OPTION_DISABLED"));
+    await expect(createStaffOrder({
+      organizationId, stallId, actorProfileId: "staff", actorRoles: ["STAFF"],
+      request: createStaffOrderSchema.parse({
+        idempotencyKey: "50000000-0000-4000-8000-000000000001",
+        fulfillmentType: "TAKEOUT", paymentTiming: "PAY_LATER",
+        invoiceBuyer: { buyerType: "MOBILE_BARCODE", carrierValue: "/ABC1234" },
+        items: [{ productId, quantity: 1 }],
+      }),
+    })).rejects.toThrow("EINVOICE_CHECKOUT_OPTION_DISABLED");
+    expect(mocks.prisma.$transaction).not.toHaveBeenCalled();
   });
 
   it("persists items before confirming a staff order so scoped print rules can match", async () => {

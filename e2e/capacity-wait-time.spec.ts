@@ -335,7 +335,8 @@ test.describe.serial("產能與等候時間", () => {
     ).toBeVisible();
     const product = page.getByRole("article").filter({ hasText: "香酥雞排" });
     await qrProductSelectionControl(product, "香酥雞排").click();
-    await product
+    await page
+      .getByTestId("qr-product-configuration")
       .getByRole("button", { name: "加入購物車", exact: true })
       .click();
     await page.getByTestId("qr-mobile-cart-summary").click();

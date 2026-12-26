@@ -254,7 +254,8 @@ async function placeTakeoutOrder(
     const selectProduct = qrProductSelectionControl(product, "香酥雞排");
     await expect(selectProduct).toBeEnabled({ timeout: 20_000 });
     await selectProduct.click();
-    const addToCart = product.getByRole("button", {
+    const configurator = page.getByTestId("qr-product-configuration");
+    const addToCart = configurator.getByRole("button", {
       name: "加入購物車",
       exact: true,
     });

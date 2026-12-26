@@ -98,6 +98,20 @@ export async function requirePagePermission(stallSlug: string, permission: Permi
   return { principal, ...access };
 }
 
+// Reuse live session and membership checks without charging another API request per event.
+export async function canContinueStaffStream(
+  request: Request,
+  stallSlug: string,
+  stallId: string,
+  profileId: string,
+  permission: "VIEW_ORDERS" | "VIEW_KDS",
+) {
+  const principal = await getRequestPrincipal(request);
+  if (!principal || principal.user.id !== profileId) return false;
+  const access = await findStallAccess(principal, stallSlug);
+  return access?.stall.id === stallId && access.roles.some((role) => hasPermission(role, permission));
+}
+
 export async function authorizeApiRequest(
   request: Request,
   stallSlug: string,
