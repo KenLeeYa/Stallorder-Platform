@@ -9,13 +9,13 @@ import { RECOVERY, verifyRecoveryProvenance, recoveryPlanParameters, assertRecov
 
 test("requires the exact settled Vercel job for the current Primary deployment", () => {
   const deployment = {
-    id: "dpl_ANpL6AmKNQLQSKTQf25PEotHSxFS", projectId: "prj_uoG4FNJIgnF1LdKRiXnfRaieXnUP",
+    id: "dpl_8cnJ8P9WH9PhE1rYWesqqPXkZhg4", projectId: "prj_uoG4FNJIgnF1LdKRiXnfRaieXnUP",
     ownerId: "team_MMfsiG94K9Zy3e6w7Ccc9xY4", target: "production", readyState: "READY", source: "cli",
-    meta: { githubCommitSha: "2bb2023066ff5a256cd5aa2e02cad6efa06f17ae",
-      git_commit: "2bb2023066ff5a256cd5aa2e02cad6efa06f17ae",
-      approval_plan_run_id: "51293288620", release_mode: "application_only" },
+    meta: { githubCommitSha: "e81dfd6d3f9d541a7ba60b0fb3804de40f8f8157",
+      git_commit: "e81dfd6d3f9d541a7ba60b0fb3804de40f8f8157",
+      approval_plan_run_id: "51919076407", release_mode: "application_only" },
   };
-  const job = { type: "promote", jobStatus: "succeeded", toDeploymentId: deployment.id, requestedAt: 1798017915081 };
+  const job = { type: "promote", jobStatus: "succeeded", toDeploymentId: deployment.id, requestedAt: 1798273249235 };
   const owner = { targets: { production: { id: deployment.id } }, lastAliasRequest: job };
   assert.doesNotThrow(() => assertPlanPrimary(owner, deployment));
   const oldSha = "bdd968cf3fceb6d392e003e32d8f602f633f7541";
