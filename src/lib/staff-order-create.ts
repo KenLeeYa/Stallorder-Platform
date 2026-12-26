@@ -111,7 +111,7 @@ export async function createStaffOrder(input: {
     select: staffOrderSelect,
   });
   if (existing) return { order: existing, idempotent: true };
-    const invoicePreference = creationMode === "STAFF_POS" && input.request.invoice ? await prepareInvoiceCheckoutPreference({ organizationId: input.organizationId, stallId: input.stallId, invoice: input.request.invoice }) : null;
+    const invoicePreference = creationMode === "STAFF_POS" && input.request.invoiceBuyer ? await prepareInvoiceCheckoutPreference({ organizationId: input.organizationId, stallId: input.stallId, buyer: input.request.invoiceBuyer, correlationId: input.request.idempotencyKey }) : null;
 
   const checkoutInput = creationMode === "STAFF_POS" && input.request.paymentTiming === "PAY_NOW"
     ? {
