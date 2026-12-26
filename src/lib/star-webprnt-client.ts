@@ -162,7 +162,15 @@ function markBridgeTiming(timing: BridgeTiming | undefined, stage: Parameters<Br
 // Star's iOS bridge has one callback slot per URL and no native timeout.
 // Serialize callers, and never reuse that slot after an ambiguous timeout until
 // the actual callback arrives (or the page is reloaded). No ticket is replayed.
-const bridgeStates = new WeakMap<Window, { active: Promise<StarWebPrntResponse> | null; quarantined: boolean }>();
+const bridgeStates = new WeakMap<Window, { active: Promise<StarWebPrntResponse> | null; quarantined: boolean; health?: { at: number } }>();
+
+// Identity changes on every send, including manual operations on the same bridge.
+export function recentStarHealth() {
+  const bridge = bridgeStates.get(window);
+  if (!bridge?.health || bridge.active || bridge.quarantined || !isStarWebPrntSdkReady()) return null;
+  const age = performance.now() - bridge.health.at;
+  return age >= 0 && age < 5_000 ? bridge.health : null;
+}
 
 async function sendStarWebPrntRequest(request: string, timeout: number, timing?: BridgeTiming) {
   if (typeof window === "undefined"
@@ -179,6 +187,7 @@ async function sendStarWebPrntRequest(request: string, timeout: number, timing?:
   }
   while (bridge.active) await bridge.active.catch(() => undefined);
   if (bridge.quarantined) throw new StarWebPrntError("BRIDGE_UNRESPONSIVE");
+  bridge.health = undefined;
   markBridgeTiming(timing, "bridge_slot");
   const state = bridge;
 
@@ -238,7 +247,9 @@ async function sendStarWebPrntRequest(request: string, timeout: number, timing?:
   });
   state.active = pending;
   try {
-    return await pending;
+    const response = await pending;
+    state.health = { at: performance.now() };
+    return response;
   } finally {
     if (state.active === pending) state.active = null;
   }

@@ -30,6 +30,10 @@ test.beforeAll(async () => {
         if (payment === "CASH") notifyStaffCashPayment("qa", trace);
         notifyStaffPrintQueueChanged("qa", trace);
       };
+      window.qaPrintFirst = () => {
+        notifyStaffPrintQueueChanged("qa");
+        notifyStaffCashPayment("qa");
+      };
       const agent = location.pathname === '/agent';
       const state = ${JSON.stringify(state)};
       if (location.search === '?manual') state.printers[0].autoDetectEnabled = false;
@@ -82,7 +86,8 @@ async function setup(page: Page, initialMode = "READY", path = "/board", beforeR
     commands.push(command);
     await beforeReply?.(command);
     if (!["REFRESH", "HEARTBEAT", "CLAIM_NEXT", "WEBPRNT_DIAGNOSTIC", "TEST_PRINTER"].includes(command.operation)) throw new Error("UNEXPECTED_QA_COMMAND");
-    const current = path.endsWith("?manual") ? { ...state, printers: [{ ...printer, autoDetectEnabled: false }] } : state;
+    const current = path.endsWith("?drawer") ? { ...state, printers: [{ ...printer, openCashDrawerOnCashPayment: true }] }
+      : path.endsWith("?manual") ? { ...state, printers: [{ ...printer, autoDetectEnabled: false }] } : state;
     await route.fulfill({ json: { state: current, ...(command.operation === "TEST_PRINTER" ? { printPayload: { content: "QA", dataBase64: "G0BA" } } : {}) } });
   });
   // The controlled tests deliberately hold the first print-queue fetch.
@@ -204,6 +209,44 @@ test("one paid ticket reaches WebPRNT once without waiting for the next poll", a
   const sends = await page.evaluate(() => (window as unknown as { qaNativeSends: string[] }).qaNativeSends);
   expect(sends.filter(request => request.includes("G0BA"))).toHaveLength(1);
   expect(errors).toEqual([]);
+});
+
+for (const cashFirst of [true, false]) test("warm cash checkout prints before drawer, cashFirst=" + cashFirst, async ({ page }) => {
+  const { commands, errors } = await setup(page, "READY", "/agent?drawer");
+  await expect.poll(() => commands.some(c => c.operation === "HEARTBEAT")).toBe(true);
+  const operations: string[] = [];
+  await page.route("**/api/stalls/qa/print-jobs", async route => {
+    const { operation } = route.request().postDataJSON();
+    operations.push(operation);
+    await route.fulfill({ json: operation === "CLAIM_NEXT"
+      ? { entityId: "paid", printPayload: { dataBase64: "G0BA" } } : {} });
+  });
+  await page.evaluate(first => {
+    const qa = window as unknown as { qaCheckout: (id: string, method: string) => void; qaPrintFirst: () => void };
+    if (first) qa.qaCheckout("paid", "CASH");
+    else qa.qaPrintFirst();
+  }, cashFirst);
+  const sends = () => page.evaluate(() => (window as unknown as { qaNativeSends: string[] }).qaNativeSends
+    .map(raw => raw.includes("G0BA") ? "ticket" : raw.includes("peripheral") ? "drawer" : "probe"));
+  await expect.poll(() => operations.includes("SUCCESS")).toBe(true);
+  await expect.poll(async () => (await sends()).includes("drawer")).toBe(true);
+  expect(await sends()).toEqual(["probe", "ticket", "drawer"]);
+  expect(operations).toEqual(["CLAIM_NEXT", "SUCCESS"]);
+  expect(errors).toEqual([]);
+});
+
+for (const reason of ["visibilitychange", "offline", "switch"]) test("agent probes again after " + reason, async ({ page }) => {
+  const { commands } = await setup(page, "READY", "/agent");
+  await expect.poll(() => commands.some(c => c.operation === "HEARTBEAT")).toBe(true);
+  await page.evaluate(reason => {
+    (window as unknown as { qaMode: string }).qaMode = "OFFLINE";
+    if (reason === "switch") localStorage.setItem("stallorder_printer_qa", "another");
+    else if (reason === "offline") window.dispatchEvent(new Event(reason));
+    else document.dispatchEvent(new Event(reason));
+    window.dispatchEvent(new CustomEvent("stallorder:print-queue-changed", { detail: "qa" }));
+  }, reason);
+  await expect.poll(() => commands.some(c => c.operation === "WEBPRNT_DIAGNOSTIC")).toBe(true);
+  expect(commands.some(c => c.operation === "CLAIM_NEXT" || c.operation === "CLAIM")).toBe(false);
 });
 
 test("a warm checkout bypasses an outstanding status refresh", async ({ page }) => {

@@ -1,3 +1,8 @@
+## 2026-12-24 - Candidate: Staff checkout and WebPRNT latency
+
+- Affected surfaces include Staff order POST, checkout approval, WebPRNT agent and bridge. See [print timing pilot](PRINT_TIMING_PILOT.md). Prepare once inside the serializable transaction, avoid a duplicate read of order relations, retain capacity refresh and transactional payment before confirmation, and defer the best-effort success audit. Direct claims may reuse recent bridge health. Schedule the drawer behind printing while retaining FIFO claims, quarantine and manual recovery for unknown results.
+- Verification on local fixtures included delivery HTTP 400 before creation, cash payment, idempotency, confirmation failure, discount policy drift, competing claims, health expiry and invalidation, drawer ordering, lost ACK and native timeout. Focused Vitest passed 311 tests. Chromium and WebKit passed 38 component cases with simulated queue and native callbacks. TypeScript, ESLint and UI audit passed.
+- Release evidence is limited to local candidate work based on 1077ef30. No hosted change, database migration, live transaction test, physical printer test or measured Production latency improvement.
 ## 2026-12-24 - Candidate: PR #485 responsive login and storefront ordering (P1-1 through P1-4, P2-1 through P2-6)
 
 - Affected surfaces: [Merchant and Staff login](LOGIN_BRAND_SCENE_20260909.md) use an auto-height card and document scrolling below 1000 CSS px. Wider screens retain the tablet display and internal scrolling. Updated `LOGIN-001` and `QA-LOGIN-01`, toolbar safe-area spacing and the Staff Google hint in six locales.

@@ -1,5 +1,5 @@
+import { after, NextResponse } from "next/server";
 import { InvoiceCheckoutPreferenceError } from "@/server/e-invoice/checkout-preference-service";
-import { NextResponse } from "next/server";
 import { logEvent, recordAuditEvent } from "@/lib/audit";
 import { authorizeApiRequest } from "@/lib/authorization";
 import { validateCsrf } from "@/lib/csrf";
@@ -75,7 +75,7 @@ export async function POST(request: Request, context: RouteContext) {
       actorRoles: authorization.roles,
       request: parsed.data,
     });
-    await recordAuditEvent({
+    const audit = {
       organizationId: authorization.stall.organizationId,
       stallId: authorization.stall.id,
       actorProfileId: authorization.principal.user.id,
@@ -91,7 +91,8 @@ export async function POST(request: Request, context: RouteContext) {
         itemCount: result.order.items.length,
         total: result.order.total,
       },
-    });
+    } as const;
+    after(() => recordAuditEvent(audit));
     return NextResponse.json(
       { order: serializeStaffOrder(result.order), idempotent: result.idempotent },
       {

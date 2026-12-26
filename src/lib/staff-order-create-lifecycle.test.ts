@@ -67,6 +67,15 @@ const organizationId = "10000000-0000-4000-8000-000000000001";
 const stallId = "20000000-0000-4000-8000-000000000001";
 const productId = "30000000-0000-4000-8000-000000000001";
 
+const payNow: Parameters<typeof createStaffOrder>[0] = {
+  organizationId, stallId, actorProfileId: "staff", actorRoles: ["STAFF"],
+  request: {
+    idempotencyKey: "key", customerName: "", customerPhone: "", customerNote: "",
+    fulfillmentType: "TAKEOUT", requestedFulfillmentAt: null, paymentTiming: "PAY_NOW",
+    items: [{ productId, quantity: 1, note: "", noteOptionIds: [], bundleChoiceIds: [] }],
+  },
+};
+
 describe("staff order persistence lifecycle", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -95,13 +104,63 @@ describe("staff order persistence lifecycle", () => {
     }]);
     mocks.calculateCapacitySnapshot.mockResolvedValue({ quoteMaxMinutes: 10 });
     mocks.stallOrderCounterUpsert.mockResolvedValue({ nextValue: 2 });
-    mocks.queryRaw
+    mocks.queryRaw.mockReset()
       .mockResolvedValueOnce([{ business_date: new Date("2026-08-22T00:00:00.000Z") }])
       .mockResolvedValueOnce([]);
     mocks.orderCreate.mockResolvedValue({ id: "order-1", status: "WAITING_CONFIRMATION" });
     mocks.orderUpdate.mockResolvedValue({ id: "order-1", status: "CONFIRMED" });
   });
 
+  it("prices once in the transaction and writes cash before confirming paid", async () => {
+    mocks.resolveStaffCheckout.mockResolvedValueOnce({ method: "CASH", total: 35, cashReceived: 50, changeAmount: 15 });
+    mocks.requireOpenCashShift.mockResolvedValueOnce("shift");
+    await createStaffOrder(payNow);
+    expect(mocks.stallProductFindMany).toHaveBeenCalledTimes(1);
+    expect(mocks.resolveStaffCheckout).toHaveBeenCalledWith(expect.objectContaining({
+      subtotals: [35], discountEligibleSubtotals: [35],
+    }), mocks.transaction);
+    expect(mocks.orderCreate.mock.calls[0][0].data).toMatchObject({
+      paymentStatus: "UNPAID", payment: { create: {
+        amount: 35, status: "PAID", cashShiftId: "shift", cashReceived: 50, changeAmount: 15,
+      } },
+    });
+    expect(mocks.orderUpdate.mock.calls[0][0].select).toMatchObject({ orderNo: false, source: false });
+    expect(mocks.orderUpdate.mock.calls[0][0].data).toMatchObject({
+      status: "CONFIRMED", paymentStatus: "PAID", paidAt: expect.any(Date),
+    });
+  });
+
+  it("does not report a successful payment when confirmation fails", async () => {
+    mocks.resolveStaffCheckout.mockResolvedValueOnce({ method: "CASH", total: 35 });
+    mocks.requireOpenCashShift.mockResolvedValueOnce("shift");
+    mocks.orderUpdate.mockRejectedValueOnce(new Error("CONFIRM_FAILED"));
+    await expect(createStaffOrder(payNow)).rejects.toThrow("CONFIRM_FAILED");
+    expect(mocks.prisma.$transaction).toHaveBeenCalledWith(expect.any(Function), { isolationLevel: "Serializable" });
+    expect(mocks.queryRaw).toHaveBeenCalledTimes(1);
+  });
+
+  it("replays a committed order without charging or confirming again", async () => {
+    const order = { id: "paid-order", paymentStatus: "PAID" };
+    mocks.orderFindFirst.mockResolvedValueOnce(order);
+    await expect(createStaffOrder(payNow)).resolves.toEqual({ order, idempotent: true });
+    expect(mocks.prisma.$transaction).not.toHaveBeenCalled();
+    expect(mocks.resolveStaffCheckout).not.toHaveBeenCalled();
+  });
+
+  it("keeps setup test orders waiting and returns the original projection", async () => {
+    const result = await createStaffOrder({ ...payNow, creationMode: "SETUP_TEST" });
+    expect(result.order.status).toBe("WAITING_CONFIRMATION");
+    expect(mocks.orderCreate.mock.calls[0][0].select).toMatchObject({ status: true, items: expect.any(Object) });
+    expect(mocks.orderUpdate).not.toHaveBeenCalled();
+    expect(mocks.resolveStaffCheckout).not.toHaveBeenCalled();
+  });
+
+  it("never inserts an order when payment fails", async () => {
+    mocks.resolveStaffCheckout.mockRejectedValueOnce(new Error("INSUFFICIENT_CASH"));
+    await expect(createStaffOrder(payNow)).rejects.toThrow("INSUFFICIENT_CASH");
+    expect(mocks.orderCreate).not.toHaveBeenCalled();
+    expect(mocks.orderUpdate).not.toHaveBeenCalled();
+  });
   it.each([
     { buyerType: "MOBILE_BARCODE", carrierValue: "/ABC1234" },
     { buyerType: "BUSINESS", buyerTaxId: "12345678", buyerName: "測試公司" },
@@ -165,6 +224,8 @@ describe("staff order persistence lifecycle", () => {
       },
     });
 
+    expect(mocks.stallProductFindMany).toHaveBeenCalledTimes(1);
+    expect(mocks.orderCreate.mock.calls[0][0].select).toEqual({ id: true });
     expect(mocks.orderCreate).toHaveBeenCalledWith(expect.objectContaining({
       data: expect.objectContaining({
         status: "WAITING_CONFIRMATION",

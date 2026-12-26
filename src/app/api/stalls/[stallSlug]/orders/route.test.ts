@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
+  after: vi.fn(),
   createStaffOrder: vi.fn(), assertLimitAvailable: vi.fn(), recordAuditEvent: vi.fn(), logEvent: vi.fn(),
 }));
+vi.mock("next/server", async (original) => ({ ...await original<typeof import("next/server")>(), after: mocks.after }));
 vi.mock("@/lib/authorization", () => ({ authorizeApiRequest: async () => ({
   ok: true, requestId: "test-request-id", roles: ["STAFF"],
   principal: { user: { id: "staff" } }, stall: { id: "stall", organizationId: "org" },
@@ -59,9 +61,19 @@ describe("staff delivery POST", () => {
         });
       }
     }
+    expect(mocks.after).not.toHaveBeenCalled();
     expect(mocks.assertLimitAvailable).not.toHaveBeenCalled();
     expect(mocks.createStaffOrder).not.toHaveBeenCalled();
     expect(mocks.recordAuditEvent).not.toHaveBeenCalledWith(expect.objectContaining({ action: "STAFF_ORDER_CREATED" }));
+  });
+
+  it("schedules the success audit only after creation", async () => {
+    expect((await post(input({}))).status).toBe(201);
+    expect(mocks.recordAuditEvent).not.toHaveBeenCalled();
+    await mocks.after.mock.calls[0][0]();
+    expect(mocks.recordAuditEvent).toHaveBeenCalledWith(expect.objectContaining({
+      entityId: "test-order", action: "STAFF_ORDER_CREATED", requestId: "test-request-id",
+    }));
   });
 
   it.each(["PAY_NOW", "PAY_LATER"])("accepts immediate and scheduled delivery %s", async (paymentTiming) => {
