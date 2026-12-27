@@ -1,3 +1,9 @@
+## 2026-12-27 - Draft: Merchant dashboard refresh and immediate report presets
+
+- The [dashboard and reporting guide](MULTI_STALL_DASHBOARD.md) covers the compact mobile refresh control, the last successful overview timestamp and immediate GET submission across six reports and operating profit. Presets use Asia/Taipei and retain the selected stalls. Custom dates still require confirmation.
+- Local verification passed changed-file ESLint, typecheck, UI audit (355 TSX files) and 42 focused Vitest cases. Isolated Chromium component checks with intercepted responses passed at 320 and 390 px, including the 45-second update across midnight, 44 px refresh control, date navigation and custom confirmation.
+- Playwright discovered nine cases in `e2e/merchant-dashboard-report-presets.spec.ts`. Authenticated E2E remains unverified because the local Supabase configuration and running Docker engine were unavailable. Worktree draft only. No hosted verification or deployment.
+
 ## 2026-12-24 - Candidate: Staff checkout and WebPRNT latency
 
 - Affected surfaces include Staff order POST, checkout approval, WebPRNT agent and bridge. See [print timing pilot](PRINT_TIMING_PILOT.md). Prepare once inside the serializable transaction, avoid a duplicate read of order relations, retain capacity refresh and transactional payment before confirmation, and defer the best-effort success audit. Direct claims may reuse recent bridge health. Schedule the drawer behind printing while retaining FIFO claims, quarantine and manual recovery for unknown results.

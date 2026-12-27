@@ -2,14 +2,15 @@
 
 import Link from "next/link";
 import { Banknote, ChartNoAxesCombined, ClipboardList, PackageSearch, SlidersHorizontal, Store, WalletCards } from "lucide-react";
-import { useState } from "react";
+import { presetRange, taipeiToday, type DatePreset } from "@/lib/merchant-date-presets";
+import { flushSync } from "react-dom";
+import { useRef, useState } from "react";
 import { ReportExportButton } from "@/components/report-export-button";
 import { useAppLocale } from "@/components/locale-provider";
 import { createReportTranslator } from "@/lib/messages/reports";
 import type { OperationsPageSize } from "@/lib/operations-pagination";
 
 type Stall = { id: string; name: string };
-type DatePreset = "TODAY" | "YESTERDAY" | "WEEK" | "MONTH" | "CUSTOM";
 type ReportFiltersProps = {
   organizationId: string;
   stalls: Stall[];
@@ -43,22 +44,27 @@ export function ReportFilters(props: ReportFiltersProps) {
 function ReportFiltersForm({ organizationId, stalls, selectedStallIds, dateFrom, dateTo, multiStallMode, pageSize, showExport = true }: ReportFiltersProps) {
   const { locale } = useAppLocale();
   const t = createReportTranslator(locale);
+  const form = useRef<HTMLFormElement>(null);
   const [from, setFrom] = useState(dateFrom);
   const [to, setTo] = useState(dateTo);
   const [selectedIds, setSelectedIds] = useState(selectedStallIds);
   const [preset, setPreset] = useState<DatePreset>(() => inferDatePreset(dateFrom, dateTo));
 
   function applyPreset(nextPreset: Exclude<DatePreset, "CUSTOM">) {
-    const range = dateRangeForPreset(nextPreset);
-    setPreset(nextPreset);
-    setFrom(range.dateFrom);
-    setTo(range.dateTo);
+    const range = presetRange(nextPreset);
+    // Commit the new hidden dates before the browser serializes the GET form.
+    flushSync(() => {
+      setPreset(nextPreset);
+      setFrom(range.dateFrom);
+      setTo(range.dateTo);
+    });
+    form.current?.requestSubmit();
   }
 
-  return <form method="get" className={`grid min-w-0 gap-3 border-b border-stone-200 py-3 sm:gap-4 sm:py-5 lg:items-end ${multiStallMode ? "lg:grid-cols-[minmax(0,1.4fr)_minmax(260px,1fr)]" : ""}`}>
+  return <form ref={form} method="get" className={`grid min-w-0 gap-3 border-b border-stone-200 py-3 sm:gap-4 sm:py-5 lg:items-end ${multiStallMode ? "lg:grid-cols-[minmax(0,1.4fr)_minmax(260px,1fr)]" : ""}`}>
     <input type="hidden" name="organizationId" value={organizationId} />
     {pageSize ? <input type="hidden" name="pageSize" value={pageSize} /> : null}
-    {!multiStallMode && selectedStallIds.length < stalls.length ? selectedStallIds.map((id) => <input key={id} type="hidden" name="stallId" value={id} />) : null}
+    {!multiStallMode && (stalls.length === 1 || selectedStallIds.length < stalls.length) ? selectedStallIds.map((id) => <input key={id} type="hidden" name="stallId" value={id} />) : null}
     <div className="min-w-0 max-w-full overflow-x-hidden">
       <span className="text-sm font-medium text-stone-700">{t("reports.filter.dateRange")}</span>
       <div data-testid="report-date-action-scroll" className="relative mt-2 w-full min-w-0 max-w-full overflow-x-auto overscroll-x-contain">
@@ -83,28 +89,10 @@ function ReportFiltersForm({ organizationId, stalls, selectedStallIds, dateFrom,
   </form>;
 }
 
-function formatLocalDate(date: Date) {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
-
-function dateRangeForPreset(preset: Exclude<DatePreset, "CUSTOM">, now = new Date()) {
-  const end = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const start = new Date(end);
-  if (preset === "YESTERDAY") {
-    start.setDate(start.getDate() - 1);
-    end.setDate(end.getDate() - 1);
-  }
-  if (preset === "WEEK") start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
-  if (preset === "MONTH") start.setDate(1);
-  return { dateFrom: formatLocalDate(start), dateTo: formatLocalDate(end) };
-}
-
 function inferDatePreset(dateFrom: string, dateTo: string): DatePreset {
+  const today = taipeiToday();
   for (const preset of ["TODAY", "YESTERDAY", "WEEK", "MONTH"] as const) {
-    const range = dateRangeForPreset(preset);
+    const range = presetRange(preset, today);
     if (range.dateFrom === dateFrom && range.dateTo === dateTo) return preset;
   }
   return "CUSTOM";
