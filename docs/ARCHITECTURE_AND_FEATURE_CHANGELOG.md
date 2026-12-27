@@ -1,3 +1,10 @@
+## 2026-12-27 - Candidate: CJ P1-01 through P1-03, localized sets and QR layout
+
+- P1-01: Public menu and QR session catalogs carry translated component names. The [catalog rules](AI_CATALOG_TRANSLATION.md) exclude locales missing side names. Foreign-language set headings use localized numbered labels because groups have no translation field. Traditional Chinese retains merchant headings.
+- P1-02 and P1-03: The tablet menu gives names more space and keeps amounts intact. Narrow configurators put the full cart action below quantity controls.
+- Local verification: Changed-file ESLint, typecheck and UI audit (355 TSX files) passed. Focused Vitest passed 144 tests, including five foreign locales. All 43 Chromium viewport fixture tests passed, including 768px names and prices and the 320×568 set action in six locales.
+- Release evidence: Local candidate only. No live QR order, hosted Edge verification, merge or deployment.
+
 ## 2026-12-24 - Candidate: Staff checkout and WebPRNT latency
 
 - Affected surfaces include Staff order POST, checkout approval, WebPRNT agent and bridge. See [print timing pilot](PRINT_TIMING_PILOT.md). Prepare once inside the serializable transaction, avoid a duplicate read of order relations, retain capacity refresh and transactional payment before confirmation, and defer the best-effort success audit. Direct claims may reuse recent bridge health. Schedule the drawer behind printing while retaining FIFO claims, quarantine and manual recovery for unknown results.
