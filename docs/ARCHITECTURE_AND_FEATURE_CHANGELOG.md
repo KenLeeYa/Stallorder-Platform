@@ -1,3 +1,10 @@
+## 2026-12-27 - Candidate: Shared catalog mobile controls (Batch C)
+
+- The [catalog manager](CATALOG_HIERARCHY_TEST_ORDERS_20260907.md) groups translation, CSV and version tools under More on mobile. The batch board displays a single stall as text. Editor switches expose stable names, checked states and visible state labels.
+- Local verification covered 27 focused Vitest cases and a Chromium component fixture with synthetic stalls. At 320, 375 and 390 CSS px the five controls fit one row. Keyboard checks covered disclosure dismissal, focus return and switch state changes.
+- Authenticated Playwright tests remain drafts. No local database was configured for this run. No hosted verification or deployment.
+- PR #496 follow-up: the navigation test opens More when needed and clicks the visible catalog versions link. An isolated Chromium toolbar fixture reproduced the hidden desktop link at 390 px and verified navigation at 320, 375, 390, 768 and 1440 px. The authenticated spec was blocked by missing local Supabase configuration.
+
 ## 2026-12-27 - Proposed: Batch A mobile login overflow
 
 - Merchant and Staff [login](LOGIN_BRAND_SCENE_20260909.md) retain document scrolling on short screens. Mobile controls gain scroll margins and the password form uses responsive horizontal padding.

@@ -73,11 +73,13 @@ export function SharedCatalogBoard({ currency, categories, groups, products, sta
   const button = "min-h-11 rounded-md border border-stone-300 bg-white px-3 text-sm font-semibold disabled:opacity-40";
   return <section aria-label="商品批次管理" className="mt-5 min-w-0">
     <div className="flex flex-wrap items-center gap-2 rounded-t-lg border border-stone-200 bg-stone-50 p-3">
-      <label className="flex min-w-0 items-center gap-2 text-sm font-semibold">管理攤位
+      {stalls.length === 1 ? (
+        <p className="min-w-0 break-words text-sm font-semibold">管理攤位：<span>{stalls[0].name}</span></p>
+      ) : stalls.length > 1 ? <label className="flex min-w-0 items-center gap-2 text-sm font-semibold">管理攤位
         <select aria-label="管理攤位" value={stallId} onChange={(e) => { setStallId(e.target.value); resetSelection(); }} className="h-11 min-w-0 max-w-52 rounded-md border border-stone-300 bg-white px-2">
           {stalls.map((stall) => <option key={stall.id} value={stall.id}>{stall.name}</option>)}
         </select>
-      </label>
+      </label> : null}
       <button type="button" aria-pressed={soldOutOnly} onClick={() => { setSoldOutOnly(!soldOutOnly); setCategoryId(""); setGroupId(null); resetSelection(); }} className={button + (soldOutOnly ? " border-red-500 text-red-800" : "")}>已售完（{soldCount}）</button>
       <button type="button" disabled={!assigned.length} onClick={() => setStockProducts(stockRows(assigned))} className={button}>全部商品庫存</button>
       <input type="search" maxLength={80} aria-label="搜尋管理商品" placeholder="搜尋商品" value={search} onChange={(e) => { setSearch(e.target.value); resetSelection(); }} className="h-11 w-full rounded-md border border-stone-300 bg-white px-3 md:w-48" />

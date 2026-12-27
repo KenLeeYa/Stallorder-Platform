@@ -941,6 +941,7 @@ const merchantMessageRows = {
   "只補齊已啟用語系的缺漏內容": { "zh-TW": "只補齊已啟用語系的缺漏內容", en: "Only fill in missing content for enabled languages", ja: "有効な言語の不足しているコンテンツのみを入力してください", ko: "활성화된 언어에 대해 누락된 콘텐츠만 입력하세요.", vi: "Chỉ điền nội dung còn thiếu cho các ngôn ngữ được kích hoạt", th: "กรอกเนื้อหาที่ขาดหายไปสำหรับภาษาที่เปิดใช้งานเท่านั้น" },
   "AI 翻譯尚未完成伺服器設定": { "zh-TW": "AI 翻譯尚未完成伺服器設定", en: "AI Translation has not completed server configuration", ja: "AI Translation はサーバー構成を完了していません", ko: "AI Translation이 서버 구성을 완료하지 않았습니다.", vi: "AI Translation chưa hoàn tất cấu hình server", th: "AI Translation กำหนดค่าเซิร์ฟเวอร์ไม่เสร็จสมบูรณ์" },
   "翻譯中…": { "zh-TW": "翻譯中…", en: "Translating…", ja: "翻訳中…", ko: "번역 중…", vi: "Đang dịch…", th: "กำลังแปล..." },
+  "更多": { "zh-TW": "更多", en: "More", ja: "その他", ko: "더보기", vi: "Thêm", th: "เพิ่มเติม" },
   "一鍵補齊翻譯": { "zh-TW": "一鍵補齊翻譯", en: "Complete translation with one click", ja: "ワンクリックで翻訳を完了", ko: "한 번의 클릭으로 완전한 번역", vi: "Hoàn thành bản dịch chỉ bằng một cú nhấp chuột", th: "แปลเสร็จได้ด้วยคลิกเดียว" },
   "匯出 CSV": { "zh-TW": "匯出 CSV", en: "Export CSV", ja: "CSVのエクスポート", ko: "CSV 내보내기", vi: "Xuất CSV", th: "ส่งออก CSV" },
   "匯入 CSV": { "zh-TW": "匯入 CSV", en: "Import CSV", ja: "CSVのインポート", ko: "CSV 가져오기", vi: "Nhập CSV", th: "นำเข้า CSV" },
