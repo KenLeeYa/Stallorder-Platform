@@ -479,7 +479,7 @@ for (const mode of ["batch", "lost-ack", "hidden", "limit"] as const) {
   });
 }
 
-for (const mode of ["old-first", "cold", "offline", "no-ticket", "reprint", "hidden", "switch", "print-error", "print-timeout", "drawer-error", "drawer-timeout", "lost-success"]) {
+for (const mode of ["old-first", "cold", "offline", "no-ticket", "reprint", "hidden", "switch", "print-error", "print-timeout", "drawer-error", "drawer-timeout", "lost-success", "wrong-job", "no-claim"]) {
   test("cash drawer safety: " + mode, async ({ page }) => {
     const { commands, errors } = await setup(page, "READY", "/agent?drawer");
     await expect.poll(() => commands.some(c => c.operation === "HEARTBEAT")).toBe(true);
@@ -510,6 +510,8 @@ for (const mode of ["old-first", "cold", "offline", "no-ticket", "reprint", "hid
       }
       if (operation === "SUCCESS") {
         if (mode === "lost-success") return route.abort();
+        if (mode === "wrong-job") return route.fulfill({ json: { entityId: "other", drawerClaimId: "claim" } });
+        if (mode === "no-claim") return route.fulfill({ json: { entityId: jobId } });
         await page.evaluate(reason => {
           if (reason === "hidden") document.dispatchEvent(new Event("visibilitychange"));
           if (reason === "switch") window.dispatchEvent(new StorageEvent("storage", { key: "stallorder_printer_qa" }));
@@ -542,6 +544,9 @@ for (const mode of ["old-first", "cold", "offline", "no-ticket", "reprint", "hid
       mode === "no-ticket" ? "CLAIM_NEXT" : printFailed ? "FAIL" : "SUCCESS");
     if (mode === "old-first") expect(seen.filter(c => c.operation === "SUCCESS").map(c => c.drawerOrderId)).toEqual([undefined, "paid"]);
     if (["reprint", "offline"].includes(mode)) expect(seen.some(c => c.drawerOrderId)).toBe(false);
+    if (["wrong-job", "no-claim"].includes(mode)) {
+      expect(seen.find(c => c.operation === "SUCCESS")?.drawerOrderId).toBe("paid");
+    }
     await page.clock.fastForward(5_100);
     const actual = await sends();
     expect(actual.filter(op => op !== "probe")).toEqual(mode === "no-ticket" ? [] : mode === "old-first"

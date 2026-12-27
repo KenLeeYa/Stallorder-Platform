@@ -406,6 +406,39 @@ describe("print queue capability enforcement", () => {
     expect((await postCommand(result)).status).toBe(409);
   });
 
+  it("withholds the drawer claim when commit fails after staging SUCCESS and the claim", async () => {
+    mocks.printJobFindFirst.mockResolvedValue({ id: jobId, orderId, printerId, status: "PRINTING", attemptCount: 1 });
+    mocks.findPayment.mockResolvedValue({ id: orderId, checkoutGroupId: null });
+    mocks.findAudit.mockResolvedValue({ entityId: orderId, afterJson: { paymentId: orderId, jobId, printerId } });
+    mocks.writeAudit.mockResolvedValue({ count: 1 });
+    const runTransaction = mocks.transaction.getMockImplementation()!;
+    mocks.transaction.mockImplementationOnce(async operation => {
+      await runTransaction(operation);
+      throw new Error("commit failed");
+    });
+    const response = await postCommand(
+      { operation: "SUCCESS", jobId, drawerOrderId: orderId }, { "x-print-response": "ack" },
+    );
+    expect(mocks.printJobUpdateMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { id: jobId, status: "PRINTING" },
+      data: expect.objectContaining({ status: "SUCCEEDED", printedAt: expect.any(Date) }),
+    }));
+    expect(mocks.writeAudit).toHaveBeenCalledAfter(mocks.printJobUpdateMany);
+    expect(response.status).toBe(500);
+    expect(await response.json()).not.toHaveProperty("drawerClaimId");
+  });
+
+  it.each(["PRINT_RESULT_UNKNOWN", "printer busy"])("leaves the drawer unclaimed on FAIL (%s)", async error => {
+    mocks.printJobFindFirst.mockResolvedValue({ id: jobId, orderId, printerId, status: "PRINTING", attemptCount: 1, maxAttempts: 3 });
+    const response = await postCommand({ operation: "FAIL", jobId, error }, { "x-print-response": "ack" });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ entityId: jobId });
+    expect(mocks.printJobUpdateMany).toHaveBeenCalledWith(expect.objectContaining({
+      data: { status: "FAILED", lastError: error, nextRetryAt: error === "PRINT_RESULT_UNKNOWN" ? null : expect.any(Date) },
+    }));
+    expect(mocks.writeAudit).not.toHaveBeenCalled();
+  });
+
   it("allows an in-flight job to report success after entitlement or module changes", async () => {
     mocks.printJobFindFirst.mockResolvedValue({
       id: jobId,
