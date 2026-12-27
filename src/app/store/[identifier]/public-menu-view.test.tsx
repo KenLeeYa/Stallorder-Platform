@@ -115,6 +115,15 @@ describe("PublicMenuView category navigation", () => {
 
   it("renders translated categories and product groups without Chinese taxonomy fallback", () => {
     const translatedProduct = product("product-1", "湯河粉", "牛肉湯底");
+    translatedProduct.kind = "BUNDLE";
+    translatedProduct.bundleChoiceGroups = [{
+      id: "side", name: "必選配餐", minSelections: 1, maxSelections: 1, sortOrder: 0,
+      options: [{
+        id: "egg", componentProductId: "egg-product", componentProductName: "荷包蛋",
+        translations: [{ locale: "vi", name: "Trứng ốp la" }],
+        quantity: 2, priceDelta: 0, sortOrder: 0,
+      }],
+    }];
     translatedProduct.categoryTranslations = [{ locale: "vi", name: "Phở nước" }];
     translatedProduct.groupTranslations = [{ locale: "vi", name: "Nước dùng bò" }];
     translatedProduct.translations = [{ locale: "vi", name: "Phở bò", description: "" }];
@@ -149,6 +158,9 @@ describe("PublicMenuView category navigation", () => {
 
     const html = renderToStaticMarkup(<PublicMenuView identifier="demo" menu={menu} locale="vi" />);
 
+    expect(html).toContain("Combo 1 (1): Trứng ốp la × 2");
+    expect(html).not.toContain("必選配餐");
+    expect(html).not.toContain("荷包蛋");
     expect(html).toContain("Phở nước");
     expect(html).toContain("Nước dùng bò");
     expect(html).toContain("Phở bò");

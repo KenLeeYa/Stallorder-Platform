@@ -89,6 +89,7 @@ describe("public bundle menu", () => {
         sortOrder: 1,
         product: {
           ...baseProduct,
+          translations: [{ locale: "en", name: "Fries", description: "Fresh" }],
           id: component.id,
           name: component.name,
           kind: "SINGLE",
@@ -178,6 +179,7 @@ describe("public bundle menu", () => {
           id: "choice-valid",
           componentProductId: "component-a",
           componentProductName: "薯條",
+          translations: [{ locale: "en", name: "Fries" }],
           quantity: 2,
           priceDelta: 20,
           sortOrder: 4,

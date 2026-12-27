@@ -1,3 +1,11 @@
+import type { PublicMenuBundleChoiceOption } from "./public-menu-types";
+
+export function localizedBundleChoiceLabel(option: PublicMenuBundleChoiceOption, locale: string) {
+  const name = option.translations?.find((item) => item.locale === locale)?.name.trim()
+    || option.componentProductName;
+  return option.quantity > 1 ? `${name} × ${option.quantity}` : name;
+}
+
 export type SelectableBundleChoiceGroup = {
   minSelections: number;
   maxSelections: number;

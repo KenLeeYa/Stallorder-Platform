@@ -74,14 +74,14 @@ beforeAll(async () => {
 }, 60_000);
 afterAll(async () => { await browser?.close(); });
 
-async function mount(screen: string, theme: string, width = 390) {
+async function mount(screen: string, theme: string, width = 390, locale = "zh-TW") {
   const page = await browser.newPage({ viewport: { width, height: 844 }, locale: "zh-TW", colorScheme: theme as "light" | "dark" });
   page.setDefaultTimeout(4000);
   page.on("pageerror", error => console.error(error.message));
   await page.context().route("**/*", r => r.abort());
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: width >= 1024 ? {} : insets });
-  await page.setContent('<!doctype html><html lang="zh-TW" data-theme="' + theme + '" data-interface-mode="' +
+  await page.setContent('<!doctype html><html lang="' + locale + '" data-theme="' + theme + '" data-interface-mode="' +
     (screen === "merchant" ? "senior" : "standard") + '"><body data-screen="' + screen +
     '" class="bg-stone-50 text-stone-950"><div id="root"></div></body></html>');
   await page.addStyleTag({ content: css });
@@ -220,6 +220,17 @@ it("keeps the QR product options header and pinned footer in the safe area", asy
   } finally { await page.close(); }
 });
 
+it.each(Object.keys(qrOrderMessages))("shows the full set action at 320px in %s", async locale => {
+  const page = await mount("meal", "light", 320, locale);
+  try {
+    await page.setViewportSize({ width: 320, height: 568 });
+    const action = page.locator("#qr-product-action-set");
+    expect(await action.textContent()).toBe(qrOrderMessages[locale as keyof typeof qrOrderMessages].addToCart);
+    expect(await action.locator("span").evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await action.click({ trial: true });
+  } finally { await page.close(); }
+});
+
 it.each([[568, 320], [667, 320], [1440, 844]])("keeps QR options and add-to-cart reachable at %i×%i", async (width, height) => {
   const page = await mount("customize", "light", width);
   try {
@@ -254,6 +265,18 @@ it.each([320, 390, 768, 844])("keeps QR names and controls readable at %ipx", as
     expect((await page.getByTestId("qr-category-navigation").locator("a").first().boundingBox())!.height).toBeGreaterThanOrEqual(44);
     const toggle = (await page.getByTestId("theme-toggle").boundingBox())!;
     expect(Math.min(toggle.width, toggle.height)).toBeGreaterThanOrEqual(44);
+    if (width === 768) {
+      const title = page.locator("#qr-product-rice h3").first();
+      await title.evaluate(el => { el.textContent = "招牌炭烤雞腿便當搭配季節限定蔬菜"; });
+      expect(await title.evaluate(el => el.clientHeight <= parseFloat(getComputedStyle(el).lineHeight))).toBe(true);
+      const line = page.getByTestId("qr-cart-line").first();
+      const name = line.locator("h3");
+      await name.evaluate(el => { el.textContent = "ExtraLongSignatureChickenSandwichWithFries"; });
+      expect(await name.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+      const amount = line.locator("strong");
+      await amount.evaluate(el => { el.textContent = "NT$ 1,234,567"; });
+      expect(await amount.evaluate(el => el.clientHeight <= parseFloat(getComputedStyle(el).lineHeight))).toBe(true);
+    }
     if (width >= 768) {
       await page.addStyleTag({ content: "body { padding-bottom: 120vh }" });
       const heading = page.getByTestId("qr-checkout-panel").locator("h3").first();

@@ -3,6 +3,7 @@ import { ProductImage } from "@/components/product-image";
 import { PublicMenuLiveContent } from "@/components/public-menu-live-content";
 import type { AppLocale } from "@/lib/app-locale";
 import { publicMessages } from "@/lib/messages/public";
+import { localizedBundleChoiceLabel } from "@/lib/product-bundle-selection";
 import { formatMoney } from "@/lib/money";
 import type { PublicMenu, PublicMenuProduct } from "@/lib/public-menu-types";
 import { LocationGuideDialog } from "./location-guide-dialog";
@@ -143,11 +144,12 @@ function MenuProductCard({
     priceDelta === 0 ? "" : ` (${priceDelta > 0 ? "+" : ""}${formatMoney(priceDelta, currency, locale)})`
   );
   const bundleSummary = product.kind === "BUNDLE"
-    ? product.bundleChoiceGroups.map((group) => {
+    ? product.bundleChoiceGroups.map((group, index) => {
+      const groupName = locale === "zh-TW" ? group.name : `${publicMessages.get(locale, "menuBundleBadge")} ${index + 1}`;
       const choices = group.options.map((option) => (
-        `${option.componentProductName}${option.quantity > 1 ? ` × ${option.quantity}` : ""}${formatPriceDelta(option.priceDelta)}`
+        `${localizedBundleChoiceLabel(option, locale)}${formatPriceDelta(option.priceDelta)}`
       ));
-      return `${group.name} (${group.minSelections}${group.maxSelections !== group.minSelections ? `–${group.maxSelections}` : ""}): ${choices.join(", ")}`;
+      return `${groupName} (${group.minSelections}${group.maxSelections !== group.minSelections ? `–${group.maxSelections}` : ""}): ${choices.join(", ")}`;
     }).join("; ")
     : "";
   const notePriceSummary = product.noteGroups.flatMap((group) => {

@@ -56,7 +56,7 @@ export function QrLanguageSelector({
         <ChevronDown aria-hidden="true" className={`h-4 w-4 shrink-0 transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
       {open ? (
-        <div id={menuId} role="listbox" aria-label={menuLabel} className="absolute right-0 z-30 mt-1 min-w-full overflow-hidden rounded-md border border-stone-200 bg-white py-1 shadow-lg">
+        <div id={menuId} role="listbox" aria-label={menuLabel} className="absolute right-0 z-[35] mt-1 min-w-full overflow-hidden rounded-md border border-stone-200 bg-white py-1 shadow-lg">
           {locales.map((candidate) => (
             <button
               key={candidate}
