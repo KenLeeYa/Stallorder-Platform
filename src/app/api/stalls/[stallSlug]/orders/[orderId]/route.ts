@@ -1,4 +1,6 @@
-import { NextResponse } from "next/server";
+import { prepareDrawerTicket } from "@/server/printing/prepare-drawer-ticket";
+import { recordCashCheckout } from "@/server/printing/cash-drawer";
+import { after, NextResponse } from "next/server";
 import { recordAuditEvent } from "@/lib/audit";
 import { authorizeApiRequest } from "@/lib/authorization";
 import { CashShiftOperationError, requireOpenCashShift } from "@/lib/cash-shifts";
@@ -404,7 +406,8 @@ async function handlePatch(
     && order.source === "QR_MENU"
     && order.fulfillmentType !== "DINE_IN";
   try {
-    const updatedOrder = await timing.measureDb(() => prisma.$transaction(async (transaction) => {
+    const { updatedOrder, drawerTicket } = await timing.measureDb(() => prisma.$transaction(async (transaction) => {
+      let drawerTicket: string | null = null;
       const cashShiftId = checkout?.method === "CASH"
         ? await requireOpenCashShift(transaction, order.organizationId, order.stallId)
         : null;
@@ -498,6 +501,12 @@ async function handlePatch(
             paidAt: now,
           },
         });
+        if (checkout.method === "CASH") {
+          drawerTicket = await recordCashCheckout(transaction, {
+            organizationId: authorization.stall.organizationId, stallId: authorization.stall.id,
+            actorProfileId: authorization.principal.user.id, requestId: authorization.requestId,
+          }, [order.id]);
+        }
       }
 
       await transaction.orderEvent.create({
@@ -522,11 +531,13 @@ async function handlePatch(
         externalTransition,
         persistedStatus,
       );
-      return transaction.order.findUniqueOrThrow({
+      const updatedOrder = await transaction.order.findUniqueOrThrow({
         where: { id: order.id },
         select: staffOrderSelect,
       });
+      return { updatedOrder, drawerTicket };
     }), nextStatus === "COMPLETED" && order.paymentStatus === "UNPAID" ? 4 : 3);
+    if (drawerTicket) after(() => prepareDrawerTicket(authorization.stall, drawerTicket));
 
     await timing.measureDb(() => recordAuditEvent({
       action: nextStatus === "COMPLETED"

@@ -21,18 +21,22 @@ test.beforeAll(async () => {
       import { createRoot } from "react-dom/client";
       import { MessageTestProvider } from "./src/test/message-test-provider";
       import { PrintQueueBoard } from "./src/components/print-queue-board";
-      import { StaffAutoPrintAgent, notifyStaffCashPayment, notifyStaffPrintQueueChanged } from "./src/components/staff-auto-print-agent";
+      import { beginDrawerCheckout, StaffAutoPrintAgent, notifyStaffCashPayment, notifyStaffPrintQueueChanged } from "./src/components/staff-auto-print-agent";
       import { printTimingFor } from "./src/lib/print-timing-pilot-client";
       window.qaCheckout = (order, payment) => {
         const pilot = printTimingFor("qa");
         const trace = pilot?.begin(payment);
         pilot?.success(trace, [order]);
-        if (payment === "CASH") notifyStaffCashPayment("qa", trace);
+        if (payment === "CASH") notifyStaffCashPayment("qa", trace, [order], beginDrawerCheckout("qa"));
         notifyStaffPrintQueueChanged("qa", trace);
+      };
+      window.qaOffline = () => {
+        notifyStaffCashPayment("qa", undefined, [], beginDrawerCheckout("qa"));
+        notifyStaffPrintQueueChanged("qa");
       };
       window.qaPrintFirst = () => {
         notifyStaffPrintQueueChanged("qa");
-        notifyStaffCashPayment("qa");
+        notifyStaffCashPayment("qa", undefined, ["paid","merged"], beginDrawerCheckout("qa"));
       };
       const agent = location.pathname === '/agent';
       const state = ${JSON.stringify(state)};
@@ -216,10 +220,13 @@ for (const cashFirst of [true, false]) test("warm cash checkout prints before dr
   await expect.poll(() => commands.some(c => c.operation === "HEARTBEAT")).toBe(true);
   const operations: string[] = [];
   await page.route("**/api/stalls/qa/print-jobs", async route => {
-    const { operation } = route.request().postDataJSON();
+    const { operation, jobId, drawerOrderId } = route.request().postDataJSON();
     operations.push(operation);
+    const index = operations.filter(op => op === "CLAIM_NEXT").length;
     await route.fulfill({ json: operation === "CLAIM_NEXT"
-      ? { entityId: "paid", printPayload: { dataBase64: "G0BA" } } : {} });
+      ? { entityId: "job-" + index, orderId: index === 1 ? "paid" : "merged", hasMore: index === 1, printPayload: { dataBase64: "G0BA" } }
+      : operation === "SUCCESS" && jobId === "job-1" && drawerOrderId === "paid"
+        ? { entityId: jobId, drawerClaimId: "claim" } : { entityId: jobId } });
   });
   await page.evaluate(first => {
     const qa = window as unknown as { qaCheckout: (id: string, method: string) => void; qaPrintFirst: () => void };
@@ -230,8 +237,8 @@ for (const cashFirst of [true, false]) test("warm cash checkout prints before dr
     .map(raw => raw.includes("G0BA") ? "ticket" : raw.includes("peripheral") ? "drawer" : "probe"));
   await expect.poll(() => operations.includes("SUCCESS")).toBe(true);
   await expect.poll(async () => (await sends()).includes("drawer")).toBe(true);
-  expect(await sends()).toEqual(["probe", "ticket", "drawer"]);
-  expect(operations).toEqual(["CLAIM_NEXT", "SUCCESS"]);
+  await expect.poll(sends).toEqual(["probe", "ticket", "drawer", "ticket"]);
+  await expect.poll(() => operations).toEqual(["CLAIM_NEXT", "SUCCESS", "DRAWER_RESULT", "CLAIM_NEXT", "SUCCESS"]);
   expect(errors).toEqual([]);
 });
 
@@ -364,6 +371,7 @@ test("pageshow wake and native ticket timeout produce a failed ACK without an au
   await page.route("**/api/stalls/qa/print-jobs", async route => {
     const { operation } = route.request().postDataJSON();
     operations.push(operation);
+    if (operation === "FAIL") expect(route.request().postDataJSON().error).toBe("PRINT_RESULT_UNKNOWN");
     if (operation === "CLAIM") {
       const nonce = route.request().headers()["x-print-timing-nonce"];
       expect(nonce).toBeTruthy();
@@ -418,6 +426,73 @@ for (const mode of ["batch", "lost-ack", "hidden", "limit"] as const) {
     await page.clock.runFor(250);
     expect(operations).toEqual(Array.from({length:expected}, () => ["CLAIM_NEXT","SUCCESS"]).flat());
     expect(await page.evaluate(() => (window as unknown as {qaNativeSends:string[]}).qaNativeSends.filter(s=>s.includes("G0BA")).length)).toBe(expected);
+    expect(errors).toEqual([]);
+  });
+}
+
+for (const mode of ["old-first", "cold", "offline", "no-ticket", "reprint", "hidden", "switch", "print-error", "drawer-error", "drawer-timeout", "lost-success"]) {
+  test("cash drawer safety: " + mode, async ({ page }) => {
+    const { commands, errors } = await setup(page, "READY", "/agent?drawer");
+    await expect.poll(() => commands.some(c => c.operation === "HEARTBEAT")).toBe(true);
+    const seen: { operation: string; drawerOrderId?: string; result?: string }[] = [];
+    const sends = () => page.evaluate(() => (window as unknown as { qaNativeSends: string[] }).qaNativeSends
+      .map(raw => raw.includes("G0BA") ? "ticket" : raw.includes("peripheral") ? "drawer" : "probe"));
+    const pendingJob = { id: "current", status: "PENDING", printRule: { autoPrint: true }, printer };
+    let claimed = 0;
+    await page.route("**/api/stalls/qa/print-jobs", async route => {
+      const body = route.request().postDataJSON();
+      const { operation, jobId, drawerOrderId } = body;
+      seen.push(body);
+      if (operation === "REFRESH") {
+        await route.fulfill({ json: { state: { ...state, printers: [{ ...printer, openCashDrawerOnCashPayment: true }],
+          rules: [{ printerId: printer.id, autoPrint: true, isEnabled: true }], jobs: claimed ? [] : [pendingJob] } } });
+        return;
+      }
+      if (operation === "CLAIM_NEXT" || operation === "CLAIM") {
+        const old = mode === "old-first" && claimed === 0;
+        claimed++;
+        if (mode === "print-error") await page.evaluate(() => { Object.assign(window, { qaMode: "BUSY" }); });
+        await route.fulfill({ json: mode === "no-ticket" ? { entityId: null } : {
+          entityId: old ? "old" : "current", orderId: old ? "unrelated" : mode === "reprint" ? undefined : "paid",
+          hasMore: old, printPayload: { dataBase64: "G0BA" },
+        } });
+        return;
+      }
+      if (operation === "SUCCESS") {
+        if (mode === "lost-success") return route.abort();
+        await page.evaluate(reason => {
+          if (reason === "hidden") document.dispatchEvent(new Event("visibilitychange"));
+          if (reason === "switch") window.dispatchEvent(new StorageEvent("storage", { key: "stallorder_printer_qa" }));
+          if (reason === "drawer-error" || reason === "drawer-timeout") {
+            Object.assign(window, { qaMode: reason === "drawer-error" ? "BUSY" : "SILENT" });
+          }
+        }, mode);
+        await route.fulfill({ json: { entityId: jobId, drawerClaimId: drawerOrderId ? "claim" : undefined } });
+        return;
+      }
+      await route.fulfill({ json: {} });
+    });
+    if (mode === "cold") await page.evaluate(() => window.dispatchEvent(new StorageEvent("storage", { key: "stallorder_printer_qa" })));
+    if (mode === "offline") await page.evaluate(() => (window as unknown as { qaOffline: () => void }).qaOffline());
+    else await checkout(page, "paid", "CASH");
+    if (mode === "drawer-timeout") {
+      await expect.poll(sends).toContain("drawer");
+      await page.clock.fastForward(10_100);
+    }
+    const outcome = { "old-first": "OPENED", cold: "OPENED", hidden: "NOT_SENT", switch: "NOT_SENT",
+      "drawer-error": "FAILED", "drawer-timeout": "UNKNOWN" }[mode];
+    if (outcome) await expect.poll(() => seen.find(c => c.operation === "DRAWER_RESULT")?.result).toBe(outcome);
+    else await expect.poll(() => seen.map(c => c.operation)).toContain(
+      mode === "no-ticket" ? "CLAIM_NEXT" : mode === "print-error" ? "FAIL" : "SUCCESS");
+    if (mode === "old-first") expect(seen.filter(c => c.operation === "SUCCESS").map(c => c.drawerOrderId)).toEqual([undefined, "paid"]);
+    if (["reprint", "offline"].includes(mode)) expect(seen.some(c => c.drawerOrderId)).toBe(false);
+    await page.clock.fastForward(5_100);
+    const actual = await sends();
+    expect(actual.filter(op => op !== "probe")).toEqual(mode === "no-ticket" ? [] : mode === "old-first"
+      ? ["ticket", "ticket", "drawer"] : outcome && outcome !== "NOT_SENT" ? ["ticket", "drawer"] : ["ticket"]);
+    if (mode === "cold") expect(actual.slice(1, 4)).toEqual(["probe", "ticket", "drawer"]);
+    expect(seen.filter(c => c.operation === "FAIL")).toHaveLength(mode === "print-error" ? 1 : 0);
+    expect(seen.filter(c => c.operation === "DRAWER_RESULT")).toHaveLength(outcome ? 1 : 0);
     expect(errors).toEqual([]);
   });
 }

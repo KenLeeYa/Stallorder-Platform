@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => {
   const stallOrderCounterUpsert = vi.fn();
   const transaction = {
     $queryRaw: queryRaw,
+    auditLog: { createMany: vi.fn() },
     stallOrderingSettings: { findUnique: stallOrderingSettingsFindUnique },
     stallProduct: { findMany: stallProductFindMany },
     diningTable: { findFirst: vi.fn() },
@@ -106,6 +107,7 @@ describe("staff order persistence lifecycle", () => {
     mocks.stallOrderCounterUpsert.mockResolvedValue({ nextValue: 2 });
     mocks.queryRaw.mockReset()
       .mockResolvedValueOnce([{ business_date: new Date("2026-08-22T00:00:00.000Z") }])
+      .mockResolvedValueOnce([{ paymentId: "payment", jobId: null, printerId: null, groupId: null, offline: false }])
       .mockResolvedValueOnce([]);
     mocks.orderCreate.mockResolvedValue({ id: "order-1", status: "WAITING_CONFIRMATION" });
     mocks.orderUpdate.mockResolvedValue({ id: "order-1", status: "CONFIRMED" });
@@ -115,6 +117,10 @@ describe("staff order persistence lifecycle", () => {
     mocks.resolveStaffCheckout.mockResolvedValueOnce({ method: "CASH", total: 35, cashReceived: 50, changeAmount: 15 });
     mocks.requireOpenCashShift.mockResolvedValueOnce("shift");
     await createStaffOrder(payNow);
+    expect(mocks.transaction.auditLog.createMany).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ entityId: "payment", action: "CASH_DRAWER_PENDING_MANUAL",
+        afterJson: expect.objectContaining({ reason: "NO_AUTO_TICKET", jobId: null }) }),
+    }));
     expect(mocks.stallProductFindMany).toHaveBeenCalledTimes(1);
     expect(mocks.resolveStaffCheckout).toHaveBeenCalledWith(expect.objectContaining({
       subtotals: [35], discountEligibleSubtotals: [35],

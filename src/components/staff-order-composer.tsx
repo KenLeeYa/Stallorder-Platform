@@ -7,7 +7,7 @@ import { ArchiveRestore, ArrowLeft, ChevronDown, List, MessageSquareText, Minus,
 import { CheckoutInvoiceSelector, defaultInvoiceBuyerSelection, invoiceBuyerSelectionIsValid } from "@/components/checkout-invoice-selector";
 import type { InvoiceBuyerSelection } from "@/lib/e-invoice-checkout-contract";
 import { FulfillmentTimePicker } from "@/components/fulfillment-time-picker";
-import { notifyStaffCashPayment, notifyStaffPrintQueueChanged } from "@/components/staff-auto-print-agent";
+import { beginDrawerCheckout, notifyStaffCashPayment, notifyStaffPrintQueueChanged } from "@/components/staff-auto-print-agent";
 import { printTimingFor } from "@/lib/print-timing-pilot-client";
 import { useOperationsLocale } from "@/components/operations-locale";
 import { StaffDiscountSelector } from "@/components/staff-discount-selector";
@@ -698,6 +698,7 @@ export function StaffOrderComposer({
 
   async function submit() {
     const pilot = paymentTiming === "PAY_NOW" && modules.print ? printTimingFor(stall.slug) : undefined;
+    const drawerContext = beginDrawerCheckout(stall.slug);
     const trace = pilot?.begin(usesCash ? "CASH" : "OTHER");
     if (selectedItems.length === 0) {
       showActionPrompt(Object.values(quantities).some((quantity) => quantity > 0)
@@ -801,9 +802,9 @@ export function StaffOrderComposer({
         return;
       }
       responseRequestId = response.headers.get("x-request-id");
-      let payload: { order?: StaffOrderDto; code?: string };
+      let payload: { order?: StaffOrderDto; code?: string; idempotent?: boolean };
       try {
-        payload = await response.json() as { order?: StaffOrderDto; code?: string };
+        payload = await response.json() as { order?: StaffOrderDto; code?: string; idempotent?: boolean };
       } catch (error) {
         if (response.ok || isTemporaryOrderFailure(response.status)) {
           await createOfflineFallback(error);
@@ -828,7 +829,7 @@ export function StaffOrderComposer({
       onCreated(payload.order);
       if (paymentTiming === "PAY_NOW" && modules.print) notifyStaffPrintQueueChanged(stall.slug, trace);
       if (paymentTiming === "PAY_NOW" && usesCash) {
-        notifyStaffCashPayment(stall.slug, trace);
+        notifyStaffCashPayment(stall.slug, trace, payload.idempotent ? [] : [payload.order.id], drawerContext);
       }
     } catch (error) {
       const message = t(getOperationsErrorMessageKey(error instanceof Error ? error.message : null, "composer.createFailed"));
@@ -884,7 +885,8 @@ export function StaffOrderComposer({
       consumeActiveDraft();
       onCreated(offlineOrderToStaffOrder(created.order));
       if (paymentTiming === "PAY_NOW" && usesCash) {
-        window.dispatchEvent(new Event("stallorder:cash-payment-completed"));
+        // Offline cash refreshes the shift reminder only. Never arm an automatic drawer.
+        notifyStaffCashPayment(stall.slug, undefined, [], drawerContext);
       }
     }
   }

@@ -673,3 +673,10 @@ Next.js 限流器縮小 scope 鎖使用範圍，成員 PATCH 在交易內撤銷�
 16b08792 等待 1.2 秒仍未返回，本版在解鎖前拒絕且計數不變。租約取得 2/8，
 請求放行 5/20，剩一個名額時新增 1/8，清理 100/120。相關 Vitest 14 檔 55 例通過。
 未驗證正式連線角色或實際負載。無 migration、遠端變更或發布。
+
+## 2026-12-27 - Candidate: print first, then one cash drawer command per checkout
+
+- KY's decision covers staff pay-now, single and merged-table cash checkout, WebPRNT claim and SUCCESS, offline import audit and [operator recovery](INTEGRATED_PRINT_CENTER.md). The first eligible ticket from this transaction now precedes the drawer and remaining tickets. Existing print jobs and append-only audit IDs scope one claim to the payment or checkout group. No schema change or migration. Offline, no-ticket and interrupted checkouts require manual handling. An uncertain send is never automatically replayed.
+- Local verification on base 55b28e0e reproduced the prior batch delay in both event orders. Changed-file ESLint, typecheck, UI audit (357 TSX files), git diff --check, 564 focused Vitest cases across 29 files including delivery HTTP 400 and 48 staff-entry browser cases passed. The isolated WebPRNT suite passed 60 Chromium/WebKit cases with simulated API and native callbacks. The suite and timing runbook were checked for obsolete batch-drain expectations.
+- Unverified: live PostgreSQL transaction and trigger binding, authenticated multi-device checkout, real Star/iPad/drawer behavior and Production latency. Proposed targets only: warm single click-to-paper p50 ≤ 2.0 s / p95 ≤ 3.0 s, recorded SUCCESS to drawer command ≤ 0.4 / 0.8 s, click-to-open ≤ 3.0 / 4.0 s, zero duplicate paper or drawer actions. Database idempotency cannot prove physical exactly-once behavior.
+- Local draft only. No migration applied, push, PR creation, merge, deployment or Production access.

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { UserRole } from "@prisma/client";
-import { notifyStaffCashPayment, notifyStaffPrintQueueChanged } from "@/components/staff-auto-print-agent";
+import { beginDrawerCheckout, notifyStaffCashPayment, notifyStaffPrintQueueChanged } from "@/components/staff-auto-print-agent";
 import { printTimingFor } from "@/lib/print-timing-pilot-client";
 import { useOperationsLocale } from "@/components/operations-locale";
 import { useStaffCashShift } from "@/components/staff-start-reminder";
@@ -619,10 +619,11 @@ export function useStaffOrderBoardController({
     checkoutRequest: StaffOrderCheckoutRequest,
   ) {
     const pilot = modules.print && order.source === "STAFF_POS" ? printTimingFor(stall.slug) : undefined;
+    const drawerContext = beginDrawerCheckout(stall.slug);
     const trace = pilot?.begin(checkoutUsesCash(checkoutRequest) ? "CASH" : "OTHER");
     const completed = await updateOrder(order.id, "COMPLETED", { checkout: checkoutRequest });
     if (completed && trace) pilot?.success(trace, [order.id]);
-    if (completed && checkoutUsesCash(checkoutRequest)) notifyStaffCashPayment(stall.slug, trace);
+    if (completed && checkoutUsesCash(checkoutRequest)) notifyStaffCashPayment(stall.slug, trace, order.source === "OFFLINE_POS" ? [] : [order.id], drawerContext);
     if (completed && modules.print && order.source !== "OFFLINE_POS") notifyStaffPrintQueueChanged(stall.slug, trace);
     return completed;
   }
@@ -638,6 +639,7 @@ export function useStaffOrderBoardController({
   }) {
     const pilot = modules.print && checkoutOrders.every((order) => order.source === "STAFF_POS")
       ? printTimingFor(stall.slug) : undefined;
+    const drawerContext = beginDrawerCheckout(stall.slug);
     const trace = pilot?.begin(checkoutUsesCash(checkoutRequest) ? "CASH" : "OTHER");
     setUpdatingOrderId(checkoutOrders[0].id);
     setMessage("");
@@ -652,7 +654,8 @@ export function useStaffOrderBoardController({
       setMessage(t("staff.message.mergeDone", { count: completedIds.size }));
       if (completedIds.size > 0 && trace) pilot?.success(trace, [...completedIds]);
       if (completedIds.size > 0 && modules.print) notifyStaffPrintQueueChanged(stall.slug, trace);
-      if (completedIds.size > 0 && checkoutUsesCash(checkoutRequest)) notifyStaffCashPayment(stall.slug, trace);
+      if (completedIds.size > 0 && checkoutUsesCash(checkoutRequest)) notifyStaffCashPayment(stall.slug, trace,
+        checkoutOrders.some(order => order.source === "OFFLINE_POS") ? [] : [...completedIds], drawerContext);
       return true;
     } catch (error) {
       setMessage(error instanceof Error ? error.message : t("staff.error.network"), error instanceof StaffOrderRequestError ? error.code : undefined);

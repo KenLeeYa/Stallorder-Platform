@@ -1,3 +1,4 @@
+import { recordCashCheckout } from "@/server/printing/cash-drawer";
 import "server-only";
 import { prepareInvoiceCheckoutPreference } from "@/server/e-invoice/checkout-preference-service";
 import { isOrderStockError } from "@/lib/order-stock-error";
@@ -132,7 +133,8 @@ export async function createStaffOrder(input: {
   const createdAt = new Date();
 
   try {
-    const order = await prisma.$transaction(async (transaction) => {
+    const { order, drawerTicket } = await prisma.$transaction(async (transaction) => {
+      let drawerTicket: string | null = null;
       const prepared = await prepareOrder(
         transaction,
         input.organizationId,
@@ -301,6 +303,12 @@ export async function createStaffOrder(input: {
       const finalizedOrder = isSetupTest
         ? await transaction.order.create({ ...createArgs, select: staffOrderSelect })
         : await createAndConfirm();
+      if (checkout?.method === "CASH") {
+        drawerTicket = await recordCashCheckout(transaction, {
+          organizationId: input.organizationId, stallId: input.stallId, actorProfileId: input.actorProfileId,
+          requestId: input.request.idempotencyKey,
+        }, [finalizedOrder.id]);
+      }
       await transaction.$queryRaw`
         select public.refresh_stall_capacity(
           ${input.stallId}::uuid,
@@ -308,10 +316,10 @@ export async function createStaffOrder(input: {
           'STAFF_ORDER_CREATED'
         )
       `;
-      return finalizedOrder;
+      return { order: finalizedOrder, drawerTicket };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 
-    return { order, idempotent: false };
+    return { order, idempotent: false, drawerTicket };
   } catch (error) {
     if (error instanceof StaffOrderCreateError) throw error;
     if (isOrderStockError(error)) throw new StaffOrderCreateError("PRODUCT_STOCK_INSUFFICIENT");

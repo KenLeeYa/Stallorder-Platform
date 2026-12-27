@@ -32,7 +32,7 @@ const seams: Record<string, string> = {
   // Exclude unrelated device services and subscriptions from the isolated board.
   "@/components/staff-order-board-live": "export const browserStaffOrderLiveEnvironment=()=>({}); export const startStaffOrderLiveLifecycle=()=>({stop(){}});",
   "@/components/staff-order-board-offline": "export const startStaffOrderOfflineIntake=()=>()=>{}; export const loadOfflineStaffOrders=async()=>[]; export const refreshStaffOrdersAfterOfflineSync=()=>{};",
-  "@/components/staff-auto-print-agent": "export const StaffAutoPrintAgent=()=>null; export const notifyStaffPrintQueueChanged=()=>{}; export const notifyStaffCashPayment=()=>{};",
+  "@/components/staff-auto-print-agent": "export const StaffAutoPrintAgent=()=>null; export const notifyStaffPrintQueueChanged=()=>{}; export const notifyStaffCashPayment=()=>{}; export const beginDrawerCheckout=()=>null;",
   "@/components/pwa-controls": "export const PwaControls=()=>null;",
   "@/components/logout-button": "export const LogoutButton=()=>null;",
 };

@@ -11,6 +11,7 @@ import {
   classifyStarWebPrntResponse,
   printWithStarWebPrnt,
   StarWebPrntError,
+  withStarCheckout,
   withStarWebPrntDiagnostics,
 } from "./star-webprnt-client";
 
@@ -161,5 +162,14 @@ describe("Star WebPRNT client", () => {
       '<text encoding="utf-8"></text>',
       '<peripheral channel="1" on="200" off="200"></peripheral>',
     ]);
+    requests.length = 0;
+    const checkout = withStarCheckout(async slot => {
+      await slot.ticket("G0BA");
+      await Promise.resolve(); // SUCCESS in flight
+      await slot.drawer();
+    });
+    const competingProbe = probeStarWebPrnt();
+    await Promise.all([checkout, competingProbe]);
+    expect(requests.map(request => request.split(/[ >]/)[0])).toEqual(["<rawdata", "<peripheral", "<text"]);
   });
 });

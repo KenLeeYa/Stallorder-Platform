@@ -1,5 +1,6 @@
+import { claimCashDrawer, recordDrawerResult } from "@/server/printing/cash-drawer";
 import { Prisma } from "@prisma/client";
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { recordAuditEvent } from "@/lib/audit";
 import { authorizeApiRequest } from "@/lib/authorization";
 import { validateCsrf } from "@/lib/csrf";
@@ -232,6 +233,14 @@ export async function POST(request: Request, context: RouteContext) {
       );
     }
 
+    const drawerScope = { organizationId, stallId, actorProfileId: authorization.principal.user.id, requestId: authorization.requestId };
+    if (command.operation === "DRAWER_RESULT") {
+      const recorded = await prisma.$transaction(tx => recordDrawerResult(tx, drawerScope, command.claimId, command.result));
+      return NextResponse.json({ recorded }, { status: recorded ? 200 : 409, headers: { "cache-control": "no-store" } });
+    }
+
+    let orderId: string | undefined;
+    let drawerClaimId: string | undefined;
     let printPayload: PrintTicketPayload | undefined;
     let hasMore = false;
     let cloudPrntSetup: CloudPrntSetup | undefined;
@@ -558,7 +567,10 @@ export async function POST(request: Request, context: RouteContext) {
         });
         if (changed.count !== 1) throw new PrintQueueConflictError();
         pilot?.job(job);
-        if (command.operation === "CLAIM_NEXT") {
+        if (ticketOnly && printer.openCashDrawerOnCashPayment && !job.attemptCount && (!job.reprintOfId || job.isRoutingCopy)) {
+          orderId = job.orderId;
+        }
+        if (ticketOnly) {
           const stored = printTicketPayloadSchema.safeParse(job.payload);
           if (stored.success) printPayload = stored.data;
         }
@@ -572,13 +584,16 @@ export async function POST(request: Request, context: RouteContext) {
         });
         if (changed.count !== 1) throw new PrintQueueConflictError();
         await completeStreamlinedOrderAfterPrint(transaction, job.id);
+        if (command.drawerOrderId) {
+          drawerClaimId = await claimCashDrawer(transaction, drawerScope, job, command.drawerOrderId);
+        }
       } else if (command.operation === "FAIL") {
         const changed = await transaction.printJob.updateMany({
           where: { id: job.id, status: "PRINTING" },
           data: {
             status: "FAILED",
             lastError: command.error,
-            nextRetryAt: job.attemptCount < job.maxAttempts ? new Date(Date.now() + 30_000) : null,
+            nextRetryAt: command.error !== "PRINT_RESULT_UNKNOWN" && job.attemptCount < job.maxAttempts ? new Date(Date.now() + 30_000) : null,
           },
         });
         if (changed.count !== 1) throw new PrintQueueConflictError();
@@ -675,7 +690,7 @@ export async function POST(request: Request, context: RouteContext) {
 
     if (command.operation !== "HEARTBEAT") {
       const auditStart = pilot && performance.now();
-      await recordAuditEvent({
+      const audit = () => recordAuditEvent({
         organizationId,
         stallId,
         actorProfileId: authorization.principal.user.id,
@@ -686,6 +701,8 @@ export async function POST(request: Request, context: RouteContext) {
         requestId: authorization.requestId,
         ipHash: hashClientIp(request),
       });
+      if (ticketOnly) after(audit);
+      else await audit();
       if (auditStart !== undefined) pilot?.since("audit", auditStart);
     }
     const acknowledgementOnly = request.headers.get("x-print-response") === "ack"
@@ -694,6 +711,8 @@ export async function POST(request: Request, context: RouteContext) {
       {
         ...(ticketOnly || acknowledgementOnly ? {} : { state: await getPrintQueueState(stallId, organizationId) }),
         entityId,
+        ...(orderId ? { orderId } : {}),
+        ...(drawerClaimId ? { drawerClaimId } : {}),
         ...(printPayload ? { printPayload } : {}),
         ...(hasMore ? { hasMore: true } : {}),
         ...(cloudPrntSetup ? { cloudPrntSetup } : {}),
