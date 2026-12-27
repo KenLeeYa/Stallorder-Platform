@@ -1,3 +1,9 @@
+## 2026-12-27 - Candidate: Shared catalog mobile controls (Batch C)
+
+- The [catalog manager](CATALOG_HIERARCHY_TEST_ORDERS_20260907.md) groups translation, CSV and version tools under More on mobile. The batch board displays a single stall as text. Editor switches expose stable names, checked states and visible state labels.
+- Local verification covered 27 focused Vitest cases and a Chromium component fixture with synthetic stalls. At 320, 375 and 390 CSS px the five controls fit one row. Keyboard checks covered disclosure dismissal, focus return and switch state changes.
+- Authenticated Playwright tests remain drafts. No local database was configured for this run. No hosted verification or deployment.
+
 ## 2026-12-24 - Candidate: Staff checkout and WebPRNT latency
 
 - Affected surfaces include Staff order POST, checkout approval, WebPRNT agent and bridge. See [print timing pilot](PRINT_TIMING_PILOT.md). Prepare once inside the serializable transaction, avoid a duplicate read of order relations, retain capacity refresh and transactional payment before confirmation, and defer the best-effort success audit. Direct claims may reuse recent bridge health. Schedule the drawer behind printing while retaining FIFO claims, quarantine and manual recovery for unknown results.
