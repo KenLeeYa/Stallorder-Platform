@@ -155,6 +155,7 @@ export function useStaffOrderBoardController({
   const [pickupLookupCode, setPickupLookupCode] = useState("");
   const [pickupLookupBusy, setPickupLookupBusy] = useState(false);
   const [pickupLookupMessage, setPickupLookupMessage] = useState("");
+  const [refreshFailed, setRefreshFailed] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [liveConnection, setLiveConnection] = useState<StaffOrderLiveConnectionState>("connecting");
   const [{ message, messageCode }, setNotice] = useState<{ message: string; messageCode?: string }>({ message: "" });
@@ -324,6 +325,7 @@ export function useStaffOrderBoardController({
     );
     snapshot.mergedOrders.forEach((order) => knownOrderIdsRef.current.add(order.id));
     notifyWaitingOrders(alerts);
+    setRefreshFailed(false);
     setOrders(snapshot.mergedOrders);
     reconcileProduction(snapshot.mergedOrders);
     reconcileCancellation(snapshot.onlineOrders);
@@ -333,24 +335,16 @@ export function useStaffOrderBoardController({
   }, [modules.print, stall.slug, notifyWaitingOrders, reconcileCancellation, reconcileCheckout, reconcileManualPickup, reconcileProduction, reconcileTimeProposal]);
 
   const liveControllerRef = useRef<LiveResourceController | null>(null);
-  const manualRefreshActiveRef = useRef(false);
   const refreshOrders = useCallback(
     async (silent = false) => {
-      if (!silent) {
-        manualRefreshActiveRef.current = true;
-        setMessage("");
-        setIsRefreshing(true);
-      }
+      if (!silent) setIsRefreshing(true);
       try {
         await liveControllerRef.current?.refresh();
       } finally {
-        if (!silent) {
-          manualRefreshActiveRef.current = false;
-          setIsRefreshing(false);
-        }
+        if (!silent) setIsRefreshing(false);
       }
     },
-    [setMessage],
+    [],
   );
 
   useEffect(() => startStaffOrderOfflineIntake({
@@ -826,10 +820,7 @@ export function useStaffOrderBoardController({
       environment: browserStaffOrderLiveEnvironment(),
       load: loadOrderSnapshot,
       onData: applyOrderSnapshot,
-      onError: (error) => {
-        if (!manualRefreshActiveRef.current) return;
-        setMessage(error instanceof Error ? error.message : t("staff.error.network"));
-      },
+      onError: () => setRefreshFailed(true),
       refreshBackendAvailability: () => {
         void fetch("/api/availability/config", { cache: "no-store" }).catch(() => undefined);
       },
@@ -840,7 +831,7 @@ export function useStaffOrderBoardController({
       controller.stop();
       if (liveControllerRef.current === controller) liveControllerRef.current = null;
     };
-  }, [applyOrderSnapshot, loadOrderSnapshot, setMessage, stall.id, stall.slug, t]);
+  }, [applyOrderSnapshot, loadOrderSnapshot, stall.id, stall.slug]);
 
   const filteredOrders = useMemo(
     () => filterStaffOrders(orders, query, locale),
@@ -954,6 +945,7 @@ export function useStaffOrderBoardController({
     liveConnection,
     alertsEnabled,
     isRefreshing,
+    refreshFailed,
     message,
     batchBusy,
     undoBatch,

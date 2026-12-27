@@ -22,6 +22,7 @@ export type PublicMenuBundleChoiceOption = {
   id: string;
   componentProductId: string;
   componentProductName: string;
+  translations?: Array<{ locale: string; name: string }>;
   quantity: number;
   priceDelta: number;
   sortOrder: number;

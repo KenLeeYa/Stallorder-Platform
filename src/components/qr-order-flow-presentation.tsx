@@ -347,7 +347,7 @@ export function QrOrderFlowPresentation({
   );
 
   return (
-    <main className="mx-auto grid min-h-screen max-w-5xl gap-6 px-4 py-5 pb-28 md:grid-cols-[minmax(0,1fr)_340px] md:px-8 md:pb-5">
+    <main className="mx-auto grid min-h-screen max-w-5xl gap-6 px-4 py-5 pb-28 md:grid-cols-[minmax(0,1fr)_340px] md:pb-5 lg:px-8">
       {session.specialClosure ? <SpecialClosureNoticeDialog closure={session.specialClosure} locale={locale} timeZone={session.stall.timezone} /> : null}
       <section className="min-w-0">
         <div className="flex min-w-0 flex-wrap items-end justify-between gap-3">
