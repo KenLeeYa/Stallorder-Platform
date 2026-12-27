@@ -322,7 +322,7 @@ async function getCachedStallMenu(stallId: string) {
   ]))).digest("hex");
   const getMenu = unstable_cache(
     () => loadStallMenu(stallId),
-    ["public-stall-menu", stallId, signature],
+    ["public-stall-menu", "bundle-locales-v1", stallId, signature],
     { revalidate: PUBLIC_MENU_TTL_SECONDS, tags: [tag] },
   );
   const menu = await getMenu();
@@ -785,6 +785,8 @@ async function loadStallMenu(
               id: choice.id,
               componentProductId: choice.componentProductId,
               componentProductName: choice.componentProduct.name,
+              translations: assignmentsByProductId.get(choice.componentProductId)?.product.translations
+                .map(({ locale, name }) => ({ locale, name })) ?? [],
               quantity: choice.quantity,
               priceDelta: choice.priceDelta,
               sortOrder: choice.sortOrder,

@@ -36,6 +36,7 @@ import { createQrOrderSessionController } from "@/components/qr-order-session-co
 import { deliveryOrderMessages, localizedDeliveryOrderError } from "@/lib/delivery-order-i18n";
 import {
   bundlePriceAdjustment,
+  localizedBundleChoiceLabel,
 } from "@/lib/product-bundle-selection";
 import { notePriceAdjustment } from "@/lib/product-note-selection";
 import {
@@ -724,10 +725,8 @@ export function useQrOrderFlowController({
   const localizedGroupName = useCallback((group: NoteGroup) => group.translations.find((item) => item.locale === catalogLocale)?.name ?? group.name, [catalogLocale]);
   const localizedOptionName = useCallback((option: NoteOption) => option.translations.find((item) => item.locale === catalogLocale)?.name ?? option.name, [catalogLocale]);
   const bundleChoiceLabel = useCallback((option: BundleChoiceOption) => (
-    option.quantity > 1
-      ? `${option.componentProductName} × ${option.quantity}`
-      : option.componentProductName
-  ), []);
+    localizedBundleChoiceLabel(option, catalogLocale)
+  ), [catalogLocale]);
   const lotteryResultProduct = lotteryDraw
     ? visibleProducts.find((product) => product.id === lotteryDraw.productId) ?? null
     : null;

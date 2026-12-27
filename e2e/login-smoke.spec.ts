@@ -74,6 +74,10 @@ test("滿版登入形象圖保留螢幕內操作與響應式可達性", async ({
         expect(screen.x).toBeGreaterThanOrEqual(0);
         expect(screen.x + screen.width).toBeLessThanOrEqual(width);
         if (width < 1000) {
+          if (await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight)) {
+            expect(screen.y).toBeGreaterThanOrEqual(0);
+            expect(screen.y + screen.height).toBeLessThanOrEqual(height);
+          }
           expect(await page.getByTestId("login-screen").evaluate(el => {
             const content = el.firstElementChild!;
             return content.scrollHeight <= content.clientHeight;
@@ -96,6 +100,44 @@ test("滿版登入形象圖保留螢幕內操作與響應式可達性", async ({
     }
   }
 });
+
+for (const route of ["/login", "/staff/login"]) {
+  test(`${route} 短視窗由整頁捲動，放大文字後登入控制項仍在畫面內`, async ({ page }) => {
+    for (const width of [320, 390, 768]) {
+      await page.setViewportSize({ width, height: 320 });
+      await page.goto(route);
+      const entry = page.getByRole("button", { name: "使用電子郵件與密碼登入", exact: true });
+      await expect(entry).toBeEnabled();
+      await entry.scrollIntoViewIfNeeded();
+      await expect(entry).toBeInViewport({ ratio: 1 });
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.addStyleTag({ content: "html { font-size: 200% !important }" });
+      const screen = page.getByTestId("login-screen");
+      for (const element of [screen, entry, page.getByTestId("theme-toggle")]) {
+        const box = (await element.boundingBox())!;
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width).toBeLessThanOrEqual(width);
+      }
+      await entry.evaluate(el => window.scrollBy(0, el.getBoundingClientRect().top - 16));
+      expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+      await expect(entry).toBeInViewport({ ratio: 1 });
+      await entry.press("Enter");
+      const dialog = page.getByRole("dialog");
+      await expect(dialog).toBeInViewport({ ratio: 1 });
+      const email = (await dialog.locator('input[name="email"]').boundingBox())!;
+      const close = (await dialog.locator('button[type="button"]').boundingBox())!;
+      expect(close.x + close.width).toBeLessThanOrEqual(email.x + email.width);
+      for (const element of [screen, dialog, page.locator("html")]) {
+        expect(await element.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+      }
+      const submit = dialog.locator('button[type="submit"]');
+      await submit.scrollIntoViewIfNeeded();
+      await expect(submit).toBeInViewport({ ratio: 1 });
+      await page.keyboard.press("Escape");
+      await expect(entry).toBeFocused();
+    }
+  });
+}
 
 test("示範 Owner 可登入並建立有效 session", async ({ page }) => {
   await page.goto("/login");

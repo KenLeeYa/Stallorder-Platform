@@ -4,6 +4,37 @@
 - Local verification passed changed-file ESLint, typecheck, UI audit (355 TSX files) and 42 focused Vitest cases. Isolated Chromium component checks with intercepted responses passed at 320 and 390 px, including the 45-second update across midnight, 44 px refresh control, date navigation and custom confirmation.
 - Playwright discovered nine cases in `e2e/merchant-dashboard-report-presets.spec.ts`. Authenticated E2E remains unverified because the local Supabase configuration and running Docker engine were unavailable. Worktree draft only. No hosted verification or deployment.
 
+## 2026-12-27 - Candidate: Shared catalog mobile controls (Batch C)
+
+- The [catalog manager](CATALOG_HIERARCHY_TEST_ORDERS_20260907.md) groups translation, CSV and version tools under More on mobile. The batch board displays a single stall as text. Editor switches expose stable names, checked states and visible state labels.
+- Local verification covered 27 focused Vitest cases and a Chromium component fixture with synthetic stalls. At 320, 375 and 390 CSS px the five controls fit one row. Keyboard checks covered disclosure dismissal, focus return and switch state changes.
+- Authenticated Playwright tests remain drafts. No local database was configured for this run. No hosted verification or deployment.
+- PR #496 follow-up: the navigation test opens More when needed and clicks the visible catalog versions link. An isolated Chromium toolbar fixture reproduced the hidden desktop link at 390 px and verified navigation at 320, 375, 390, 768 and 1440 px. The authenticated spec was blocked by missing local Supabase configuration.
+
+## 2026-12-27 - Proposed: Batch A mobile login overflow
+
+- Merchant and Staff [login](LOGIN_BRAND_SCENE_20260909.md) retain document scrolling on short screens. Mobile controls gain scroll margins and the password form uses responsive horizontal padding.
+- Local SSR component fixtures with Google and password enabled passed six Chromium and WebKit layout cases, including 320/390/768px widths and 200% text. Ten focused unit tests passed. A separate WebKit keyboard smoke test failed at the first Tab on the skip link.
+- Draft only. No authenticated session, hosted verification or deployment.
+
+## 2026-12-27 - Candidate: GJ P1 Staff POS and kitchen usability
+
+- [PR scope and exclusions](gj-p1-scope.md) cover held-order confirmations, pending-sync dialogs, 44px Staff POS/KDS actions and [board refresh recovery](KDS_PRODUCTION_BOARD.md). A failed read keeps the current orders visible and offers a read-only retry.
+- Local verification passed changed-file ESLint, typecheck, UI audit across 357 TSX files and 128 Vitest tests across 24 files. Chromium component fixtures covered cancellation of draft replacement, deletion and focus return, both offline guards, board errors and recovery, and sampled button sizes. Authenticated database E2E and physical devices remain unverified.
+- Local candidate based on 82a18dac. No push, merge, Preview or Production deployment. The Production login pages responded and Vercel reported Ready. Protected health required authentication. Backend identity and deployed commit were not verified.
+
+## 2026-12-27 - Candidate: CJ P1-01 through P1-03, localized sets and QR layout
+
+- P1-01: Public menu and QR session catalogs carry translated component names. The [catalog rules](AI_CATALOG_TRANSLATION.md) exclude locales missing side names. Foreign-language set headings use localized numbered labels because groups have no translation field. Traditional Chinese retains merchant headings.
+- P1-02 and P1-03: The tablet menu gives names more space and keeps amounts intact. Narrow configurators put the full cart action below quantity controls.
+- Local verification: Changed-file ESLint, typecheck and UI audit (355 TSX files) passed. Focused Vitest passed 144 tests, including five foreign locales. All 43 Chromium viewport fixture tests passed, including 768px names and prices and the 320×568 set action in six locales.
+- Release evidence: Local candidate only. No live QR order, hosted Edge verification, merge or deployment.
+## 2026-12-27 - Candidate: Delivery and QR language menu
+
+- The shared language listbox now opens above the sticky category row and below the storefront mode header. See [customer ordering UI](UI_UX_SYSTEM_AUDIT.md). The QR language test checks pointer access near the bottom of each available option.
+- Local browser checks reproduced blocked Thai clicks before the fix. With the shared components and simulated overlap, Chromium and WebKit at 320, 390 and 1024 CSS px passed Thai selection, Escape dismissal, stable category placement, sticky scrolling and horizontal overflow checks. Changed-file ESLint, UI audit (355 TSX files) and 60 focused Vitest tests passed.
+- Local only. The database-backed QR test and full delivery page were not run. No push, merge or deployment.
+
 ## 2026-12-24 - Candidate: Staff checkout and WebPRNT latency
 
 - Affected surfaces include Staff order POST, checkout approval, WebPRNT agent and bridge. See [print timing pilot](PRINT_TIMING_PILOT.md). Prepare once inside the serializable transaction, avoid a duplicate read of order relations, retain capacity refresh and transactional payment before confirmation, and defer the best-effort success audit. Direct claims may reuse recent bridge health. Schedule the drawer behind printing while retaining FIFO claims, quarantine and manual recovery for unknown results.

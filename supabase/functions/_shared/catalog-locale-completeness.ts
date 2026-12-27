@@ -13,6 +13,9 @@ type CatalogLocaleProduct = {
   categoryTranslations?: readonly NamedTranslation[];
   group?: string | null;
   groupTranslations?: readonly NamedTranslation[];
+  bundleChoiceGroups?: readonly {
+    options: readonly { translations?: readonly NamedTranslation[] }[];
+  }[];
   noteGroups?: readonly {
     translations?: readonly NamedTranslation[];
     options?: readonly {
@@ -39,6 +42,11 @@ export function completeCatalogLocales(
       if (product.group && !product.groupTranslations?.some((translation) => (
         translation.locale === locale && translation.name.trim()
       ))) return false;
+
+      // Set headings have localized numbered fallbacks. Each side needs a real name.
+      if (!(product.bundleChoiceGroups ?? []).every((group) => group.options.every((option) => (
+        option.translations?.some((translation) => translation.locale === locale && translation.name.trim())
+      )))) return false;
 
       return (product.noteGroups ?? []).every((group) => (
         group.translations?.some((translation) => (

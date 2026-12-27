@@ -55,7 +55,7 @@ async function login(page: Page) {
   await expect(page).toHaveURL(/\/merchant\/dashboard\?organizationId=/);
 }
 
-test("商品管理工具列依裝置寬度維持功能分列且不溢位", async ({ page }) => {
+test("商品管理工具列在手機維持單列，次要操作可由鍵盤開啟", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await login(page);
   await page.goto(`/merchant/catalog?organizationId=${organizationId}`);
@@ -96,7 +96,7 @@ test("商品管理工具列依裝置寬度維持功能分列且不溢位", async
     expect(bounds.height).toBeGreaterThanOrEqual(44);
 
   await page.setViewportSize({ width: 375, height: 812 });
-  await expect(sortAction).toBeHidden();
+  await expect(sortAction).toHaveCount(0);
   const actions = catalogRegion.getByTestId("shared-catalog-action-scroller");
   const toolbarControls = actions.locator(
     ":scope > div > button:visible, :scope > div > a:visible, :scope > div > label:visible",
@@ -107,8 +107,8 @@ test("商品管理工具列依裝置寬度維持功能分列且不溢位", async
       return { top: bounds.top, height: bounds.height };
     }),
   );
-  expect(mobileBounds).toHaveLength(8);
-  expect(new Set(mobileBounds.map(({ top }) => Math.round(top))).size).toBe(2);
+  expect(mobileBounds).toHaveLength(5);
+  expect(new Set(mobileBounds.map(({ top }) => Math.round(top))).size).toBe(1);
   for (const bounds of mobileBounds) {
     expect(bounds.height).toBeGreaterThanOrEqual(44);
   }
@@ -136,4 +136,22 @@ test("商品管理工具列依裝置寬度維持功能分列且不溢位", async
       () => document.documentElement.scrollWidth <= window.innerWidth + 1,
     ),
   ).toBe(true);
+  const more = actions.getByRole("button", { name: "更多", exact: true });
+  await more.press("Enter");
+  await expect(actions.getByRole("link", { name: "匯出 CSV" })).toBeVisible();
+  await expect(actions.getByRole("link", { name: "菜單版本與發布" })).toBeVisible();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Escape");
+  await expect(more).toBeFocused();
+  await expect(more).toHaveAttribute("aria-expanded", "false");
+
+  await createRow.getByRole("button", { name: "新增商品", exact: true }).click();
+  const discount = page.getByRole("switch", { name: "不適用訂單折扣", exact: true });
+  await expect(discount).toHaveAttribute("aria-checked", "false");
+  await expect(discount).toContainText("已停用");
+  await discount.press("Space");
+  await expect(discount).toHaveAttribute("aria-checked", "true");
+  await expect(discount).toContainText("已啟用");
+  await discount.press("Enter");
+  await expect(discount).toHaveAttribute("aria-checked", "false");
 });

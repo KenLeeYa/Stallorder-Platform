@@ -1,5 +1,7 @@
 "use client";
 
+import { createPortal } from "react-dom";
+import { SettingsFeedbackDialog } from "@/components/settings-feedback-dialog";
 import { ConfirmActionButton } from "@/components/confirm-action-button";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -11,6 +13,7 @@ import { csrfHeaders } from "@/lib/csrf-client";
 
 export function LogoutButton({ offlineStallId }: { offlineStallId?: string } = {}) {
   const router = useRouter();
+  const [offlineWarning, setOfflineWarning] = useState("");
   const { t } = useAppLocale();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -24,7 +27,7 @@ export function LogoutButton({ offlineStallId }: { offlineStallId?: string } = {
         const { getOfflineQueueSummary } = await import("@/offline/offline-operations");
         const summary = await getOfflineQueueSummary(offlineStallId).catch(() => null);
         if (summary && summary.pendingCount > 0) {
-          window.alert(t("logout.offlinePending", { count: summary.pendingCount }));
+          setOfflineWarning(t("logout.offlinePending", { count: summary.pendingCount }));
           return;
         }
       }
@@ -55,11 +58,12 @@ export function LogoutButton({ offlineStallId }: { offlineStallId?: string } = {
       disabled={isSubmitting}
       title={label}
       aria-label={label}
-      className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-stone-300 bg-white disabled:opacity-50"
+      className="inline-flex h-11 w-11 items-center justify-center rounded-md border border-stone-300 bg-white disabled:opacity-50"
     >
       <LogOut aria-hidden="true" className="h-4 w-4" />
       <span className="sr-only">{label}</span>
     </ConfirmActionButton>
     {failed ? <p role="alert" className="fixed inset-x-4 bottom-4 z-50 mx-auto w-fit max-w-sm rounded-md bg-red-800 px-4 py-3 text-sm text-white shadow-lg">{t("logout.failed")}</p> : null}
+    {offlineWarning ? createPortal(<SettingsFeedbackDialog kind="error" message={offlineWarning} onClose={() => setOfflineWarning("")} />, document.body) : null}
   </>);
 }

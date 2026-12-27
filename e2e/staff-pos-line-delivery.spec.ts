@@ -804,11 +804,18 @@ test("店員可在手機介面代客點餐並立即完成收款", async ({ page 
   await expect(dialog.getByTestId("staff-cart-line")).toHaveCount(1);
 
   await dialog.getByTestId("staff-open-drafts").click();
-  page.once("dialog", (confirmation) => confirmation.accept());
-  await page
-    .getByRole("dialog", { name: "此裝置的暫存訂單" })
-    .getByRole("button", { name: `刪除暫存單 ${storedDraft?.first?.label}` })
-    .click();
+  const deleteDraft = draftManager.getByRole("button", {
+    name: `刪除暫存單 ${storedDraft?.first?.label}`,
+  });
+  await deleteDraft.click();
+  const confirmation = page.getByRole("dialog", {
+    name: `確定刪除暫存單「${storedDraft?.first?.label}」？`,
+  });
+  await expect(confirmation.getByRole("button", { name: "取消" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(deleteDraft).toBeFocused();
+  await deleteDraft.click();
+  await confirmation.getByRole("button", { name: "刪除", exact: true }).click();
   await expect(
     page
       .getByRole("dialog", { name: "此裝置的暫存訂單" })

@@ -294,6 +294,21 @@ export function SharedCatalogManager({
 }) {
   const { locale, m, label } = useMerchantMessages();
   const authority = useOptionalOperationsAuthority();
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const toolsRef = useRef<HTMLDivElement>(null);
+  const moreRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!toolsOpen) return;
+    function dismiss(event: Event) {
+      if (event.target instanceof Node && !toolsRef.current?.contains(event.target)) setToolsOpen(false);
+    }
+    document.addEventListener("pointerdown", dismiss);
+    document.addEventListener("focusin", dismiss);
+    return () => {
+      document.removeEventListener("pointerdown", dismiss);
+      document.removeEventListener("focusin", dismiss);
+    };
+  }, [toolsOpen]);
   const live = useRef(true);
   useLayoutEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
   const captureAuthority = () => { const valid = authority?.capture(); return () => live.current && (valid?.() ?? true); };
@@ -1057,29 +1072,44 @@ export function SharedCatalogManager({
             : label("一次建立分類、群組與商品，再分派到一個或多個攤位。")}</p>
         </div>
         <div data-testid="shared-catalog-actions" className="w-full min-w-0 md:ml-auto md:w-auto md:flex-1">
-          <div data-testid="shared-catalog-action-scroller" className="flex w-full min-w-0 flex-wrap justify-end gap-2">
-            <div data-testid="shared-catalog-tools" className="flex min-w-0 flex-wrap justify-end gap-2">
-            <button
-              type="button"
-              disabled={!aiTranslationConfigured || translationOptions.length === 0 || busy || aiTranslating}
-              aria-label={aiTranslating ? label("翻譯中…") : label("一鍵補齊翻譯")}
-              title={aiTranslationConfigured ? label("只補齊已啟用語系的缺漏內容") : label("AI 翻譯尚未完成伺服器設定")}
-              onClick={() => void translateMissingContent()}
-              className="inline-grid h-12 w-12 shrink-0 place-items-center rounded-md border border-stone-300 text-sm font-semibold text-teal-800 disabled:cursor-not-allowed disabled:opacity-45 xl:inline-flex xl:w-auto xl:gap-2 xl:px-3"
+          <div data-testid="shared-catalog-action-scroller" className="flex w-full min-w-0 flex-nowrap justify-end gap-1 md:flex-wrap md:gap-2">
+            <div ref={toolsRef} data-testid="shared-catalog-tools" className="relative shrink-0"
+              onKeyDown={(event) => {
+                if (event.key === "Escape" && toolsOpen) {
+                  setToolsOpen(false);
+                  moreRef.current?.focus();
+                }
+              }}
             >
-              <Sparkles className="h-5 w-5" />
-              <span className="hidden xl:inline">{aiTranslating ? label("翻譯中…") : label("一鍵補齊翻譯")}</span>
-            </button>
-            <a title={label("匯出 CSV")} aria-label={label("匯出 CSV")} href={`/api/merchant/organizations/${organizationId}/catalog/export`} className="inline-grid h-12 w-12 shrink-0 place-items-center rounded-md border border-stone-300 text-sm font-semibold xl:inline-flex xl:w-auto xl:gap-2 xl:px-3"><Download className="h-5 w-5" /><span className="hidden xl:inline">{label("匯出 CSV")}</span></a>
-            <label title={label("匯入 CSV")} className="inline-grid h-12 w-12 shrink-0 cursor-pointer place-items-center rounded-md border border-stone-300 text-sm font-semibold xl:inline-flex xl:w-auto xl:gap-2 xl:px-3"><Upload className="h-5 w-5" /><span className="hidden xl:inline">{label("匯入 CSV")}</span><input type="file" aria-label={label("匯入 CSV")} accept=".csv,text/csv" className="sr-only" disabled={busy} onChange={(event) => { const file = event.target.files?.[0]; if (file) void previewCatalogImport(file); event.currentTarget.value = ""; }} /></label>
+              <button type="button" ref={moreRef} aria-expanded={toolsOpen} aria-controls="catalog-extra-tools"
+                onClick={() => setToolsOpen(!toolsOpen)}
+                className="grid h-12 w-12 place-items-center rounded-md border border-stone-300 text-xs font-semibold focus-visible:ring-2 focus-visible:ring-teal-700 md:hidden">
+                <MoreHorizontal aria-hidden="true" className="h-5 w-5" />{label("更多")}
+              </button>
+              <div id="catalog-extra-tools" className={`absolute left-0 top-full z-20 mt-1 w-56 md:mt-0 flex-col gap-2 rounded-lg border bg-white p-2 shadow-lg md:static md:flex md:w-auto md:flex-row md:border-0 md:bg-transparent md:p-0 md:shadow-none ${toolsOpen ? "flex" : "hidden"}`}>
+                <button
+                  type="button"
+                  disabled={!aiTranslationConfigured || translationOptions.length === 0 || busy || aiTranslating}
+                  aria-label={aiTranslating ? label("翻譯中…") : label("一鍵補齊翻譯")}
+                  title={aiTranslationConfigured ? label("只補齊已啟用語系的缺漏內容") : label("AI 翻譯尚未完成伺服器設定")}
+                  onClick={() => { setToolsOpen(false); void translateMissingContent(); }}
+                  className="inline-flex min-h-12 items-center gap-2 px-3 md:h-12 md:w-12 md:justify-center md:px-0 rounded-md border border-stone-300 text-sm font-semibold text-teal-800 disabled:cursor-not-allowed disabled:opacity-45 xl:inline-flex xl:w-auto xl:gap-2 xl:px-3"
+                >
+                  <Sparkles className="h-5 w-5" />
+                  <span className="md:hidden xl:inline">{aiTranslating ? label("翻譯中…") : label("一鍵補齊翻譯")}</span>
+                </button>
+                <a title={label("匯出 CSV")} aria-label={label("匯出 CSV")} onClick={() => setToolsOpen(false)} href={`/api/merchant/organizations/${organizationId}/catalog/export`} className="inline-flex min-h-12 items-center gap-2 px-3 md:h-12 md:w-12 md:justify-center md:px-0 rounded-md border border-stone-300 text-sm font-semibold xl:inline-flex xl:w-auto xl:gap-2 xl:px-3"><Download className="h-5 w-5" /><span className="md:hidden xl:inline">{label("匯出 CSV")}</span></a>
+                <label title={label("匯入 CSV")} className="inline-flex min-h-12 items-center gap-2 px-3 md:h-12 md:w-12 md:justify-center md:px-0 cursor-pointer focus-within:ring-2 focus-within:ring-teal-700 rounded-md border border-stone-300 text-sm font-semibold xl:inline-flex xl:w-auto xl:gap-2 xl:px-3"><Upload className="h-5 w-5" /><span className="md:hidden xl:inline">{label("匯入 CSV")}</span><input type="file" aria-label={label("匯入 CSV")} accept=".csv,text/csv" className="sr-only" disabled={busy} onChange={(event) => { const file = event.target.files?.[0]; if (file) { setToolsOpen(false); void previewCatalogImport(file); } event.currentTarget.value = ""; }} /></label>
+                {versionsHref ? <a href={versionsHref} className="inline-flex min-h-12 items-center gap-2 rounded-md border px-3 text-sm font-semibold md:hidden"><GitBranch className="h-5 w-5" />{label("菜單版本與發布")}</a> : null}
+              </div>
             </div>
-            <div data-testid="shared-catalog-create-actions" className="flex min-w-0 flex-wrap justify-end gap-2">
+            <div data-testid="shared-catalog-create-actions" className="flex min-w-0 flex-nowrap justify-end gap-1 md:flex-wrap md:gap-2">
               <button type="button" title="分類與群組排序" aria-label="分類與群組排序" onClick={() => { setCatalogNavigatorLevel({ kind: "CATEGORIES" }); setCatalogNavigatorAction(null); setCatalogSearch(""); setCatalogNavigatorOpen(true); }} className="hidden h-12 w-12 shrink-0 place-items-center rounded-md border border-stone-300 md:inline-grid"><Boxes className="h-5 w-5" /></button>
               <button type="button" title={label("新增分類")} aria-label={label("新增分類")} onClick={createCategory} className="inline-grid h-12 w-12 shrink-0 place-items-center rounded-md border border-stone-300 text-sm font-semibold xl:inline-flex xl:w-auto xl:gap-2 xl:px-3"><FolderPlus className="h-5 w-5" /><span className="hidden xl:inline">{label("分類")}</span></button>
               <button type="button" title={label("新增群組")} aria-label={label("新增群組")} disabled={sortedCategories.length === 0} onClick={() => createGroup()} className="inline-grid h-12 w-12 shrink-0 place-items-center rounded-md border border-stone-300 text-sm font-semibold disabled:opacity-40 xl:inline-flex xl:w-auto xl:gap-2 xl:px-3"><Layers3 className="h-5 w-5" /><span className="hidden xl:inline">{label("群組")}</span></button>
               <button type="button" title={label("新增商品")} aria-label={label("新增商品")} onClick={() => createProduct("SINGLE")} className="inline-grid h-12 w-12 shrink-0 place-items-center rounded-md bg-stone-900 text-sm font-semibold text-white xl:inline-flex xl:w-auto xl:gap-2 xl:px-3"><PackagePlus className="h-5 w-5" /><span className="hidden xl:inline">{label("商品")}</span></button>
               <button type="button" title={label("新增套餐")} aria-label={label("新增套餐")} onClick={() => createProduct("BUNDLE")} className="inline-grid h-12 w-12 shrink-0 place-items-center rounded-md border border-teal-700 bg-teal-50 text-sm font-semibold text-teal-900 xl:inline-flex xl:w-auto xl:gap-2 xl:px-3"><PackageOpen className="h-5 w-5" /><span className="hidden xl:inline">{label("新增套餐")}</span></button>
-              {versionsHref ? <a data-testid="catalog-versions-action" href={versionsHref} title={label("菜單版本與發布")} aria-label={label("菜單版本與發布")} className="inline-grid h-12 w-12 shrink-0 place-items-center rounded-md border border-teal-700 bg-teal-50 text-teal-900"><GitBranch className="h-5 w-5" /></a> : null}
+              {versionsHref ? <a data-testid="catalog-versions-action" href={versionsHref} title={label("菜單版本與發布")} aria-label={label("菜單版本與發布")} className="hidden h-12 w-12 shrink-0 place-items-center rounded-md border border-teal-700 bg-teal-50 text-teal-900 md:inline-grid"><GitBranch className="h-5 w-5" /></a> : null}
             </div>
           </div>
         </div>
@@ -1261,7 +1291,7 @@ export function SharedCatalogManager({
             <TextField label={label("分類名稱")} fieldKey="name" error={editorFieldErrors.name} value={categoryDraft.name} onChange={(name) => { clearEditorField("name"); setCategoryDraft({ ...categoryDraft, name }); }} />
             {translationOptions.map((option) => <TextField key={option.locale} label={m("{value0}名稱", { value0: option.label })} value={categoryDraft.translations.find((translation) => translation.locale === option.locale)?.name ?? ""} required={false} onChange={(name) => updateTaxonomyTranslation("CATEGORY", option.locale, name)} />)}
             <NumberField label={label("排序")} fieldKey="sortOrder" error={editorFieldErrors.sortOrder} value={categoryDraft.sortOrder} onChange={(sortOrder) => { clearEditorField("sortOrder"); setCategoryDraft({ ...categoryDraft, sortOrder }); }} />
-            {categoryDraft.id ? <CheckField label={label("啟用分類")} checked={categoryDraft.isActive} onChange={(isActive) => setCategoryDraft({ ...categoryDraft, isActive })} /> : null}
+            {categoryDraft.id ? <SettingSwitch label={label("啟用分類")} checked={categoryDraft.isActive} onChange={(isActive) => setCategoryDraft({ ...categoryDraft, isActive })} /> : null}
             <SubmitButton busy={busy} />
           </form>
         </Editor>
@@ -1279,7 +1309,7 @@ export function SharedCatalogManager({
             <TextField label={label("群組名稱")} fieldKey="name" error={editorFieldErrors.name} value={groupDraft.name} onChange={(name) => { clearEditorField("name"); setGroupDraft({ ...groupDraft, name }); }} />
             {translationOptions.map((option) => <TextField key={option.locale} label={m("{value0}名稱", { value0: option.label })} value={groupDraft.translations.find((translation) => translation.locale === option.locale)?.name ?? ""} required={false} onChange={(name) => updateTaxonomyTranslation("GROUP", option.locale, name)} />)}
             <NumberField label={label("排序")} fieldKey="sortOrder" error={editorFieldErrors.sortOrder} value={groupDraft.sortOrder} onChange={(sortOrder) => { clearEditorField("sortOrder"); setGroupDraft({ ...groupDraft, sortOrder }); }} />
-            {groupDraft.id ? <CheckField label={label("啟用群組")} checked={groupDraft.isActive} onChange={(isActive) => setGroupDraft({ ...groupDraft, isActive })} /> : null}
+            {groupDraft.id ? <SettingSwitch label={label("啟用群組")} checked={groupDraft.isActive} onChange={(isActive) => setGroupDraft({ ...groupDraft, isActive })} /> : null}
             <SubmitButton busy={busy} />
           </form>
         </Editor>
@@ -1303,7 +1333,7 @@ export function SharedCatalogManager({
             {imageFeedback ? <p role={imageFeedback.kind === "error" ? "alert" : "status"} className={`rounded-md px-3 py-2 text-sm font-semibold sm:col-span-2 ${imageFeedback.kind === "error" ? "bg-red-50 text-red-800" : "bg-emerald-50 text-emerald-800"}`}>{imageFeedback.text}</p> : null}
             {productDraft.imageUrl ? <div className="sm:col-span-2"><div className="flex min-h-48 max-h-72 items-center justify-center overflow-hidden rounded-md border border-stone-200 bg-stone-100 p-2"><ProductImage src={productDraft.imageUrl} alt={m("{value0}圖片預覽", { value0: productDraft.name || label("商品") })} width={800} height={800} sizes="(max-width: 640px) 100vw, 50vw" className="max-h-64 h-auto w-auto max-w-full object-contain" /></div><button type="button" disabled={busy} onClick={() => { if (window.confirm(label("確定移除商品圖片？"))) { setProductDraft({ ...productDraft, imageUrl: null }); setImageFeedback({ kind: "success", text: label("商品圖片已移除，儲存商品後生效。") }); } }} className="mt-2 inline-flex min-h-10 items-center gap-2 rounded-md border border-red-200 px-3 text-sm font-semibold text-red-700 disabled:opacity-50"><Trash2 className="h-4 w-4" />{label("移除商品圖片")}</button></div> : null}
             <div className="sm:col-span-2">
-              <CheckField label={label("不適用訂單折扣")} checked={!productDraft.isOrderDiscountEligible} onChange={(excluded) => setProductDraft({ ...productDraft, isOrderDiscountEligible: !excluded })} />
+              <SettingSwitch label={label("不適用訂單折扣")} checked={!productDraft.isOrderDiscountEligible} onChange={(excluded) => setProductDraft({ ...productDraft, isOrderDiscountEligible: !excluded })} />
               <p className="mt-1 text-xs text-stone-500">{label("開啟後，員工結帳折扣與 QR 抽抽樂折扣都不會套用此商品。套餐以套餐商品本身的設定為準。")}</p>
             </div>
             {productDraft.id && productDraft.kind === "SINGLE" ? (
@@ -1344,7 +1374,7 @@ export function SharedCatalogManager({
                             ? label("結帳前加點推薦商品")
                             : `${stall?.name ?? label("未命名攤位")}：${label("結帳前加點推薦")}`}
                         </span>
-                        <span className={`rounded-full px-3 py-1 text-sm ${assignment.checkoutUpsellSelected ? "bg-teal-700 text-white" : "bg-stone-200 text-stone-700"}`}>{assignment.checkoutUpsellSelected ? label("開啟") : label("關閉")}</span>
+                        <span aria-hidden="true" className={`shrink-0 rounded-full px-3 py-1 text-sm ${assignment.checkoutUpsellSelected ? "bg-teal-700 text-white" : "bg-stone-200 text-stone-700"}`}>{assignment.checkoutUpsellSelected ? label("開啟") : label("關閉")}</span>
                       </button>
                     );
                   })}
@@ -1554,7 +1584,7 @@ export function SharedCatalogManager({
                       <NumberField label={label("數量")} fieldKey="quantity" error={bundleFieldErrors.quantity} value={bundleChoiceDraft.quantity} min={1} max={99} onChange={(quantity) => { clearBundleField("quantity"); setBundleChoiceDraft({ ...bundleChoiceDraft, quantity }); }} />
                       <PriceField label={label("價差")} fieldKey="priceDelta" error={bundleFieldErrors.priceDelta} value={bundleChoiceDraft.priceDelta} min={-10_000_000} onChange={(priceDelta) => { clearBundleField("priceDelta"); setBundleChoiceDraft({ ...bundleChoiceDraft, priceDelta }); }} />
                       <NumberField label={label("排序")} fieldKey="sortOrder" error={bundleFieldErrors.sortOrder} value={bundleChoiceDraft.sortOrder} max={10_000} onChange={(sortOrder) => { clearBundleField("sortOrder"); setBundleChoiceDraft({ ...bundleChoiceDraft, sortOrder }); }} />
-                      <CheckField label={label("啟用選項")} checked={bundleChoiceDraft.isEnabled} onChange={(isEnabled) => setBundleChoiceDraft({ ...bundleChoiceDraft, isEnabled })} />
+                      <SettingSwitch label={label("啟用選項")} checked={bundleChoiceDraft.isEnabled} onChange={(isEnabled) => setBundleChoiceDraft({ ...bundleChoiceDraft, isEnabled })} />
                       <div className="flex items-end gap-2">
                         <button type="button" disabled={busy} onClick={() => { clearBundleFeedback(); setBundleChoiceDraft(null); }} className="min-h-10 flex-1 rounded-md border border-stone-300 px-3 text-sm font-semibold">{label("取消")}</button>
                         <SubmitButton busy={busy} />
@@ -1651,9 +1681,9 @@ function StallChecks({ stalls, selected, error, onChange }: { stalls: Stall[]; s
     <fieldset tabIndex={-1} data-field-key="stallIds" aria-invalid={Boolean(error)} aria-describedby={error ? errorId : undefined} className={`sm:col-span-2 rounded-lg ${error ? "border border-red-500 bg-red-50 p-2" : ""}`}>
       <legend className="text-sm font-medium text-stone-700">{label("分派攤位")}</legend>
       <div className="mt-2 grid gap-2">
-        <TouchSwitch label={label("全部授權攤位")} checked={allSelected} onChange={(checked) => onChange(checked ? stalls.map((stall) => stall.id) : [])} />
+        <StallCheckbox label={label("全部授權攤位")} checked={allSelected} onChange={(checked) => onChange(checked ? stalls.map((stall) => stall.id) : [])} />
         {stalls.map((stall) => (
-          <TouchSwitch
+          <StallCheckbox
             key={stall.id}
             label={<span>{stall.name}{!stall.isActive ? <span className="ml-2 text-xs text-stone-500">{label("（已停用）")}</span> : null}</span>}
             accessibleLabel={stall.name}
@@ -1891,11 +1921,21 @@ function SelectField({ label, fieldKey, error, value, options, onChange, require
   return <label className="text-sm font-medium text-stone-700">{label}<select aria-label={label} required={required} value={value} data-field-key={fieldKey} aria-invalid={Boolean(error)} aria-describedby={error && errorId ? errorId : undefined} onChange={(event) => onChange(event.target.value)} className={`mt-1 w-full rounded-md border bg-white px-3 py-2 ${error ? "border-red-500 bg-red-50" : "border-stone-300"}`}>{options.map((option) => <option key={option.value || "none"} value={option.value}>{option.label}</option>)}</select>{error && errorId ? <span id={errorId} role="alert" className="mt-1 block text-xs text-red-700">{error}</span> : null}</label>;
 }
 
-function CheckField({ label, checked, onChange }: { label: string; checked: boolean; onChange: (value: boolean) => void }) {
-  return <TouchSwitch label={label} checked={checked} onChange={onChange} />;
+function SettingSwitch({ label, checked, onChange }: { label: string; checked: boolean; onChange: (value: boolean) => void }) {
+  const { label: translate } = useMerchantMessages();
+  return (
+    <button type="button" role="switch" aria-checked={checked} onClick={() => onChange(!checked)}
+      className="flex min-h-12 w-full items-center gap-2 rounded-lg border border-stone-300 px-3 py-2 text-left text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700">
+      <span className="min-w-0 flex-1 break-words">{label}</span>
+      <span aria-hidden="true" className="shrink-0">{checked ? translate("已啟用") : translate("已停用")}</span>
+      <span aria-hidden="true" className={`flex h-6 w-11 shrink-0 rounded-full p-1 ${checked ? "justify-end bg-teal-700" : "bg-stone-500"}`}>
+        <span className="h-4 w-4 rounded-full bg-white" />
+      </span>
+    </button>
+  );
 }
 
-function TouchSwitch({ label, accessibleLabel, checked, onChange }: { label: ReactNode; accessibleLabel?: string; checked: boolean; onChange: (value: boolean) => void }) {
+function StallCheckbox({ label, accessibleLabel, checked, onChange }: { label: ReactNode; accessibleLabel?: string; checked: boolean; onChange: (value: boolean) => void }) {
   return (
     <button
       type="button"
