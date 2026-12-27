@@ -1,3 +1,9 @@
+## 2026-12-28 - Candidate: refresh the Production Plan for 82a18dac
+
+- [Plan 52133958748](https://github.com/KenLeeYa/Stallorder-Platform/actions/runs/52133958748) failed the source comparison before checking the stale e81dfd6 Primary. Bind the [serving Primary](PRODUCTION_ROLLBACK.md#current-serving-primary) to its settled promotion and require exact Git entries for the two bundle translation files from 9a4af27f. Keep the qualified recovery artifact, config, health and seed pins unchanged.
+- Local verification passed the Git source comparison against ded6d871, changed-file ESLint, typecheck and 288 release and menu tests with one worker after one parallel menu timeout. Regression cases reject the previous promotion and drift in either translation file.
+- Vercel and the live version endpoint confirmed 82a18dac. No new hosted Plan, Apply or Edge deployment. Live QR translation behavior remains unverified.
+
 ## 2026-12-27 - Draft: Merchant dashboard refresh and immediate report presets
 
 - The [dashboard and reporting guide](MULTI_STALL_DASHBOARD.md) covers the compact mobile refresh control, the last successful overview timestamp and immediate GET submission across six reports and operating profit. Presets use Asia/Taipei and retain the selected stalls. Custom dates still require confirmation.

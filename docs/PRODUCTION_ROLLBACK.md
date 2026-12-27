@@ -121,6 +121,12 @@ The verified serving Primary after the #455 promotion was `dpl_Q3ranmMfNe9uKiFUm
 
 On 2026-12-14, Vercel and the Production version endpoint confirmed the then-serving Primary `dpl_6uscac8dmgakPTyH3XFaF6qzEd9a` at revision `20556766`. Vercel recorded the successful promotion requested at `1797234604922` under [Plan 49236824074](https://github.com/KenLeeYa/Stallorder-Platform/actions/runs/49236824074). The qualified recovery deployment remains pinned to revision `4e95d2ea`.
 
-## Current serving Primary
+## Previous serving Primary (2026-12-16)
 
 On 2026-12-16, Vercel and the Production version endpoint confirmed the serving Primary `dpl_8ReVGAAZePsGod57wnh7fL52EcVK` at revision `7ca9ed27`. Vercel recorded the successful promotion requested at `1797394252717` under [Plan 49711371950](https://github.com/KenLeeYa/Stallorder-Platform/actions/runs/49711371950). The qualified recovery deployment remains pinned to revision `4e95d2ea`.
+
+## Current serving Primary
+
+On 2026-12-28, Vercel and the Production version endpoint confirmed app.qidaigo.com at `dpl_6UF9UBtDayp6QgBqhjAYwtwZcTj1`, revision `82a18dac9550ec019f7294dc51cff2388b786d52`. The successful promotion was requested at `1798294857734` under [Plan 51958963475](https://github.com/KenLeeYa/Stallorder-Platform/actions/runs/51958963475). The independently qualified recovery deployment remains `dpl_B7LAHBYDBE2gtZrmo3upDMFERZ6M` at `4e95d2ea`.
+
+The application-only Plan pins the exact catalog locale helper and create-order-session entries from `9a4af27f`. The web client falls back to the component name when older sessions omit translations. Promotion and rollback leave Edge unchanged. Verify QR locale availability and translated choices separately before claiming Edge parity.
