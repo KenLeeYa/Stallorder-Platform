@@ -1,3 +1,4 @@
+import { prepareDrawerTicket } from "@/server/printing/prepare-drawer-ticket";
 import { after, NextResponse } from "next/server";
 import { InvoiceCheckoutPreferenceError } from "@/server/e-invoice/checkout-preference-service";
 import { logEvent, recordAuditEvent } from "@/lib/audit";
@@ -93,6 +94,10 @@ export async function POST(request: Request, context: RouteContext) {
       },
     } as const;
     after(() => recordAuditEvent(audit));
+    if ("drawerTicket" in result && result.drawerTicket) {
+      const ticket = result.drawerTicket;
+      after(() => prepareDrawerTicket(authorization.stall, ticket));
+    }
     return NextResponse.json(
       { order: serializeStaffOrder(result.order), idempotent: result.idempotent },
       {

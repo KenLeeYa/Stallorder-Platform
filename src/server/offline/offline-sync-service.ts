@@ -1398,6 +1398,7 @@ async function importOfflineOrder(
           deviceId: context.device.id,
           offlineOrderId: order.offlineOrderId,
           localDisplayNumber: order.localDisplayNumber,
+          ...(paymentData?.method === "CASH" ? { drawer: "OFFLINE_PENDING_MANUAL" } : {}),
           conflictCount: conflictTypes.length,
         }),
       },

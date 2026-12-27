@@ -350,3 +350,12 @@ export async function openSharedCatalogManagement(page: Page) {
   await entry.click();
   await expect(page.getByRole("region", { name: "商品批次管理", exact: true })).toBeVisible();
 }
+
+export async function revealSharedCatalogTool(page: Page, target: Locator) {
+  const tools = page.getByTestId("shared-catalog-tools");
+  await expect(tools).toBeVisible();
+  if (!(await target.isVisible())) {
+    await tools.getByRole("button", { name: "更多", exact: true }).click();
+  }
+  await expect(target).toBeVisible();
+}
