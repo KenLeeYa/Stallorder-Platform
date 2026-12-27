@@ -1,3 +1,10 @@
+## 2026-12-27 - Draft: Merchant dashboard refresh and immediate report presets
+
+- The [dashboard and reporting guide](MULTI_STALL_DASHBOARD.md) covers the compact mobile refresh control, the last successful overview timestamp and immediate GET submission across six reports and operating profit. Presets use Asia/Taipei and retain the selected stalls. Custom dates still require confirmation.
+- Local verification passed changed-file ESLint, typecheck, UI audit (355 TSX files) and 42 focused Vitest cases. Isolated Chromium component checks with intercepted responses passed at 320 and 390 px, including the 45-second update across midnight, 44 px refresh control, date navigation and custom confirmation.
+- Playwright discovered nine cases in `e2e/merchant-dashboard-report-presets.spec.ts`. Authenticated E2E remains unverified because the local Supabase configuration and running Docker engine were unavailable. Worktree draft only. No hosted verification or deployment.
+- PR #497 follow-up: the mobile overview test now checks that the single-stall form has no visible stall selector and carries the same hidden stall ID in FormData as the CSV export request. Isolated Chromium checks passed at 320, 390 and 768 px for the form, intercepted export and immediate preset GET. ESLint, typecheck and 18 focused Vitest cases passed. Authenticated Playwright remains blocked by missing local Supabase configuration.
+
 ## 2026-12-27 - Candidate: Shared catalog mobile controls (Batch C)
 
 - The [catalog manager](CATALOG_HIERARCHY_TEST_ORDERS_20260907.md) groups translation, CSV and version tools under More on mobile. The batch board displays a single stall as text. Editor switches expose stable names, checked states and visible state labels.
