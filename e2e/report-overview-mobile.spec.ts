@@ -36,7 +36,8 @@ test("報表會依手機與平板寬度呈現緊密 Dashboard", async ({ page })
     await expect(hourlyCells).toHaveCount(24);
     await expect(hourly.getByText("00:00", { exact: true })).toBeVisible();
     await expect(hourly.getByText("23:00", { exact: true })).toBeVisible();
-    await expect(mainContent.locator('form input[name="stallId"]')).toHaveCount(0);
+    await expect(mainContent.locator('form [name="stallId"]:visible')).toHaveCount(0);
+    await expect(mainContent.locator('form input[type="hidden"][name="stallId"]')).toHaveValue(stallId);
 
     // A two-day range can match WEEK on Tuesdays; explicitly enter custom-date editing.
     await mainContent.getByRole("button", { name: "自訂", exact: true }).click();
@@ -83,7 +84,7 @@ test("報表會依手機與平板寬度呈現緊密 Dashboard", async ({ page })
         stallIds: new FormData(form as HTMLFormElement).getAll("stallId"),
         dateFrom: new FormData(form as HTMLFormElement).get("dateFrom"),
       }));
-      expect(appliedFilter).toEqual({ stallIds: [], dateFrom: "2026-01-01" });
+      expect(appliedFilter).toEqual({ stallIds: [stallId], dateFrom: "2026-01-01" });
       expect(exportCapture.payload).toMatchObject({ stallIds: [stallId], dateFrom: "2026-01-01" });
       await page.unroute("**/api/merchant/reports/export");
     }
