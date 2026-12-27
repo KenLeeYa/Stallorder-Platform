@@ -1,5 +1,6 @@
 "use client";
 
+import { BoardRefreshError } from "@/components/board-refresh-error";
 import { ConfirmActionButton } from "@/components/confirm-action-button";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CancellationReason, UserRole } from "@prisma/client";
@@ -310,7 +311,7 @@ export function KitchenBoard({ stall, canManage, workModeDestinations, initialDa
         </label>
       ) : null}
 
-      {refreshError ? <p role="alert" className="mt-4 border-l-4 border-red-600 bg-red-50 px-4 py-3 text-sm text-red-800">{refreshError}</p> : null}
+      <BoardRefreshError message={refreshError} busy={busyId !== null} onRetry={() => void refresh()} />
       {message ? <p role="alert" className="mt-4 border-l-4 border-red-600 bg-red-50 px-4 py-3 text-sm text-red-800">{message}</p> : null}
 
       {groupedFutureOrders.length > 0 ? (

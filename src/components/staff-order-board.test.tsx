@@ -150,7 +150,9 @@ describe("StaffOrderBoard ticket presentation", () => {
     })]);
 
     expect(html).toContain("待結帳");
-    expect(html).toContain("代結帳");
+    const checkout = html.match(/<button\b[^>]*>[\s\S]*?<\/button>/g)?.filter(button => button.includes("代結帳"));
+    expect(checkout?.length).toBeGreaterThan(0);
+    for (const button of checkout ?? []) expect(button).toContain("min-h-11");
     expect(html).toContain("1 × 測試餐點");
   });
 

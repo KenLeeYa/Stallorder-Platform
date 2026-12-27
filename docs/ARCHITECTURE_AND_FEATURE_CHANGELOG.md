@@ -1,3 +1,9 @@
+## 2026-12-27 - Candidate: GJ P1 Staff POS and kitchen usability
+
+- [PR scope and exclusions](gj-p1-scope.md) cover held-order confirmations, pending-sync dialogs, 44px Staff POS/KDS actions and [board refresh recovery](KDS_PRODUCTION_BOARD.md). A failed read keeps the current orders visible and offers a read-only retry.
+- Local verification passed changed-file ESLint, typecheck, UI audit across 357 TSX files and 128 Vitest tests across 24 files. Chromium component fixtures covered cancellation of draft replacement, deletion and focus return, both offline guards, board errors and recovery, and sampled button sizes. Authenticated database E2E and physical devices remain unverified.
+- Local candidate based on 82a18dac. No push, merge, Preview or Production deployment. The Production login pages responded and Vercel reported Ready. Protected health required authentication. Backend identity and deployed commit were not verified.
+
 ## 2026-12-27 - Candidate: CJ P1-01 through P1-03, localized sets and QR layout
 
 - P1-01: Public menu and QR session catalogs carry translated component names. The [catalog rules](AI_CATALOG_TRANSLATION.md) exclude locales missing side names. Foreign-language set headings use localized numbered labels because groups have no translation field. Traditional Chinese retains merchant headings.
