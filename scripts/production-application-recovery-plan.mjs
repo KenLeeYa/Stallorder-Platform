@@ -34,10 +34,10 @@ const SOURCE_SCOPES = ["prisma", "supabase", "src/server/resilience", "src/lib/d
   "next.config.ts", "src/server/database/read-router.ts", "src/app/auth/callback/route.ts", "src/server/auth/oauth/login-method-availability.ts"];
 
 const CURRENT_PRIMARY = Object.freeze({
-  id: "dpl_8cnJ8P9WH9PhE1rYWesqqPXkZhg4",
-  sha: "e81dfd6d3f9d541a7ba60b0fb3804de40f8f8157",
-  planRun: "51919076407",
-  requestedAt: 1798273249235,
+  id: "dpl_6UF9UBtDayp6QgBqhjAYwtwZcTj1",
+  sha: "82a18dac9550ec019f7294dc51cff2388b786d52",
+  planRun: "51958963475",
+  requestedAt: 1798294857734,
 });
 
 export function assertPlanPrimary(owner, deployment) {
@@ -165,9 +165,10 @@ async function main() {
     };
     const run = await read("https://api.github.com/repos/" + REPOSITORY + "/actions/runs/" + RUN, env.GITHUB_TOKEN);
     verifyRecoveryProvenance({ run, bytes: Buffer.from(originReceiptBase64, "base64") });
-    // The app-only recovery must have exactly the same database/schema/Edge/resilience contracts.
+    // Compare protected sources to recovery. Check each reviewed exception separately.
     try {
-      execFileSync("git", ["diff", "--quiet", RECOVERY.sha, env.GITHUB_SHA, "--", ...SOURCE_SCOPES.map(path => `:(literal)${path}`), ":(exclude,literal)src/server/resilience/health-authorization.ts", ":(exclude,literal)prisma/seed.ts"], { stdio: "pipe", timeout: 15000,
+      execFileSync("git", ["diff", "--quiet", RECOVERY.sha, env.GITHUB_SHA, "--", ...SOURCE_SCOPES.map(path => `:(literal)${path}`), ":(exclude,literal)src/server/resilience/health-authorization.ts", ":(exclude,literal)prisma/seed.ts",
+        ":(exclude,literal)supabase/functions/_shared/catalog-locale-completeness.ts", ":(exclude,literal)supabase/functions/create-order-session/index.ts"], { stdio: "pipe", timeout: 15000,
         env: { PATH: env.PATH, ...(env.SystemRoot ? { SystemRoot: env.SystemRoot } : {}) } });
       // Byte-identical to the recovery artifact, with Git deployment disabled only for main.
       const vercelEntry = execFileSync("git", ["ls-tree", env.GITHUB_SHA, "--", "vercel.json"],
@@ -181,6 +182,14 @@ async function main() {
       const seedBlob = execFileSync("git", ["rev-parse", env.GITHUB_SHA + ":prisma/seed.ts"],
         { encoding: "utf8", timeout: 15000, env: { PATH: env.PATH, ...(env.SystemRoot ? { SystemRoot: env.SystemRoot } : {}) } });
       if (seedBlob.trim() !== "3b994a2ce25e7c2ca8fba05f968e912a4209cb3a") fail("RELEASE_RECOVERY_SOURCE_INCOMPATIBLE");
+      // 9a4af27f adds optional bundle translations. App-only releases do not publish Edge.
+      const bundleEntries = execFileSync("git", ["ls-tree", env.GITHUB_SHA, "--",
+        "supabase/functions/_shared/catalog-locale-completeness.ts", "supabase/functions/create-order-session/index.ts"],
+        { encoding: "utf8", timeout: 15000, env: { PATH: env.PATH, ...(env.SystemRoot ? { SystemRoot: env.SystemRoot } : {}) } });
+      if (bundleEntries.trim() !== [
+        "100644 blob 95c90bda1aa2cd968fc506a21e77c6b476618761\tsupabase/functions/_shared/catalog-locale-completeness.ts",
+        "100644 blob a5f5b51f937fa56c2ad82506c95d818792224ca0\tsupabase/functions/create-order-session/index.ts",
+      ].join("\n")) fail("RELEASE_RECOVERY_SOURCE_INCOMPATIBLE");
     } catch { fail("RELEASE_RECOVERY_SOURCE_INCOMPATIBLE"); }
     const api = p => read(`https://api.vercel.com${p}`, vercelToken);
     const config = await readConfiguration(api);
