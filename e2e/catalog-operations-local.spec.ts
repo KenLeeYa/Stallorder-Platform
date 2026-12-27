@@ -210,7 +210,16 @@ test("catalog desktop/tablet group board and mobile stock editor render without 
   test.setTimeout(180000);await establishLocalTestSession(page,prisma,ownerId);
   await gotoLocalPath(page,`/merchant/catalog?organizationId=${organizationId}`);
   await openSharedCatalogManagement(page);
-  await page.getByRole("region",{name:"商品批次管理"}).getByRole("combobox",{name:"管理攤位"}).selectOption(stallId);
+  const management = page.getByRole("region", { name: "商品批次管理" });
+  const selector = management.getByRole("combobox", { name: "管理攤位" });
+  await expect(management).toBeVisible();
+  if (await selector.count()) {
+    expect(await selector.locator("option").count()).toBeGreaterThan(1);
+    await selector.selectOption(stallId);
+  } else {
+    const stall = await prisma.stall.findUniqueOrThrow({ where: { id: stallId }, select: { name: true } });
+    await expect(management.getByText(stall.name, { exact: true })).toBeVisible();
+  }
   for(const width of [1440,768,390,320]){
     await page.setViewportSize({width,height:900});
     const board=page.getByRole("region",{name:"商品批次管理"});

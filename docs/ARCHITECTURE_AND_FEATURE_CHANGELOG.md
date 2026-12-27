@@ -1,3 +1,23 @@
+## 2026-12-27 - Draft: Merchant dashboard refresh and immediate report presets
+
+- The [dashboard and reporting guide](MULTI_STALL_DASHBOARD.md) covers the compact mobile refresh control, the last successful overview timestamp and immediate GET submission across six reports and operating profit. Presets use Asia/Taipei and retain the selected stalls. Custom dates still require confirmation.
+- Local verification passed changed-file ESLint, typecheck, UI audit (355 TSX files) and 42 focused Vitest cases. Isolated Chromium component checks with intercepted responses passed at 320 and 390 px, including the 45-second update across midnight, 44 px refresh control, date navigation and custom confirmation.
+- Playwright discovered nine cases in `e2e/merchant-dashboard-report-presets.spec.ts`. Authenticated E2E remains unverified because the local Supabase configuration and running Docker engine were unavailable. Worktree draft only. No hosted verification or deployment.
+- PR #497 follow-up: the mobile overview test now checks that the single-stall form has no visible stall selector and carries the same hidden stall ID in FormData as the CSV export request. Isolated Chromium checks passed at 320, 390 and 768 px for the form, intercepted export and immediate preset GET. ESLint, typecheck and 18 focused Vitest cases passed. Authenticated Playwright remains blocked by missing local Supabase configuration.
+
+## 2026-12-27 - Candidate: Shared catalog mobile controls (Batch C)
+
+- The [catalog manager](CATALOG_HIERARCHY_TEST_ORDERS_20260907.md) groups translation, CSV and version tools under More on mobile. The batch board displays a single stall as text. Editor switches expose stable names, checked states and visible state labels.
+- Local verification covered 27 focused Vitest cases and a Chromium component fixture with synthetic stalls. At 320, 375 and 390 CSS px the five controls fit one row. Keyboard checks covered disclosure dismissal, focus return and switch state changes.
+- Authenticated Playwright tests remain drafts. No local database was configured for this run. No hosted verification or deployment.
+- PR #496 follow-up: the navigation test opens More when needed and clicks the visible catalog versions link. An isolated Chromium toolbar fixture reproduced the hidden desktop link at 390 px and verified navigation at 320, 375, 390, 768 and 1440 px. The authenticated spec was blocked by missing local Supabase configuration.
+
+## 2026-12-27 - Proposed: Batch A mobile login overflow
+
+- Merchant and Staff [login](LOGIN_BRAND_SCENE_20260909.md) retain document scrolling on short screens. Mobile controls gain scroll margins and the password form uses responsive horizontal padding.
+- Local SSR component fixtures with Google and password enabled passed six Chromium and WebKit layout cases, including 320/390/768px widths and 200% text. Ten focused unit tests passed. A separate WebKit keyboard smoke test failed at the first Tab on the skip link.
+- Draft only. No authenticated session, hosted verification or deployment.
+
 ## 2026-12-27 - Candidate: GJ P1 Staff POS and kitchen usability
 
 - [PR scope and exclusions](gj-p1-scope.md) cover held-order confirmations, pending-sync dialogs, 44px Staff POS/KDS actions and [board refresh recovery](KDS_PRODUCTION_BOARD.md). A failed read keeps the current orders visible and offers a read-only retry.

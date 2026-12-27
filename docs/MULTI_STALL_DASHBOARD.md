@@ -9,9 +9,16 @@
 /merchant/reports/stalls
 /merchant/reports/products
 /merchant/reports/payments
+/merchant/reports/orders
+/merchant/reports/cash-shifts
+/merchant/operating-profit
 ```
 
 Dashboard 支援全部、單一或多個授權攤位，以及今天、昨天、本週、本月、自訂日期。報表與 CSV 的最大查詢範圍為 93 天，攤位清單最多 50 個且不可重複。
+
+營運總覽沿用即時事件與每 45 秒自動更新。日期列上方的更新時間取自最近一次成功回應的 `generatedAt`，以台北時間顯示。手機版保留 44 × 44 px 的手動重新整理按鈕。
+
+六個報表頁與營業損益共用日期篩選。點選今天、昨天、本週或本月會立即送出 GET 表單，保留組織、攤位與每頁筆數。本週由週一開始，本月由 1 日開始，皆以 Asia/Taipei 的今天為截止日。點選自訂只展開日期欄位，按「套用篩選」後才查詢。
 
 ## Trusted API
 

@@ -1,11 +1,28 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+import { SharedCatalogBoard } from "./shared-catalog-board";
 
 function source(fileName: string) {
   return readFileSync(new URL(fileName, import.meta.url), "utf8");
 }
 
 describe("merchant mobile action bars", () => {
+  it("shows the sole stall as text and offers a selector for multiple stalls", () => {
+    const render = (names: string[]) => renderToStaticMarkup(createElement(SharedCatalogBoard, {
+      currency: "TWD", categories: [], groups: [], products: [],
+      stalls: names.map((name, index) => ({ id: String(index), name })),
+      onEdit: vi.fn(), onEditCategory: vi.fn(), onEditGroup: vi.fn(), onMore: vi.fn(), onUpdated: vi.fn(),
+    }));
+    const single = render(["台北店"]);
+    expect(single).toContain("台北店");
+    expect(single).not.toContain("<select");
+    const multi = render(["台北店", "新竹店"]);
+    expect(multi).toContain('<select aria-label="管理攤位"');
+    expect(multi).toContain("新竹店");
+  });
+
   it("keeps shared catalog actions aligned right without compressing the heading", () => {
     const catalog = source("./shared-catalog-manager.tsx");
 
@@ -15,7 +32,7 @@ describe("merchant mobile action bars", () => {
     expect(catalog).toContain('data-testid="shared-catalog-create-actions"');
     expect(catalog).toContain('className="hidden xl:inline"');
     expect(catalog).toContain("w-full min-w-0 md:ml-auto md:w-auto md:flex-1");
-    expect(catalog).toContain("flex w-full min-w-0 flex-wrap justify-end gap-2");
+    expect(catalog).toContain("flex w-full min-w-0 flex-nowrap justify-end gap-1 md:flex-wrap");
     expect(catalog).toContain("<FolderPlus");
     expect(catalog).toContain("<Layers3");
     expect(catalog).toContain("<PackagePlus");
