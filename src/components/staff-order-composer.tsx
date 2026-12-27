@@ -698,7 +698,6 @@ export function StaffOrderComposer({
 
   async function submit() {
     const pilot = paymentTiming === "PAY_NOW" && modules.print ? printTimingFor(stall.slug) : undefined;
-    const drawerContext = beginDrawerCheckout(stall.slug);
     const trace = pilot?.begin(usesCash ? "CASH" : "OTHER");
     if (selectedItems.length === 0) {
       showActionPrompt(Object.values(quantities).some((quantity) => quantity > 0)
@@ -789,6 +788,7 @@ export function StaffOrderComposer({
       })),
     };
     let responseRequestId: string | null = null;
+    const drawerContext = paymentTiming === "PAY_NOW" && usesCash && modules.print ? beginDrawerCheckout(stall.slug) : null;
     try {
       let response: Response;
       try {
@@ -839,6 +839,7 @@ export function StaffOrderComposer({
         : "";
       setMessage(reference ? `${message} ${reference}` : message);
     } finally {
+      drawerContext?.finish();
       setBusy(false);
     }
 

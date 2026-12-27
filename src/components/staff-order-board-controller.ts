@@ -619,13 +619,18 @@ export function useStaffOrderBoardController({
     checkoutRequest: StaffOrderCheckoutRequest,
   ) {
     const pilot = modules.print && order.source === "STAFF_POS" ? printTimingFor(stall.slug) : undefined;
-    const drawerContext = beginDrawerCheckout(stall.slug);
+    const drawerContext = modules.print && checkoutUsesCash(checkoutRequest) && order.source !== "OFFLINE_POS"
+      ? beginDrawerCheckout(stall.slug, [order.id]) : null;
     const trace = pilot?.begin(checkoutUsesCash(checkoutRequest) ? "CASH" : "OTHER");
-    const completed = await updateOrder(order.id, "COMPLETED", { checkout: checkoutRequest });
-    if (completed && trace) pilot?.success(trace, [order.id]);
-    if (completed && checkoutUsesCash(checkoutRequest)) notifyStaffCashPayment(stall.slug, trace, order.source === "OFFLINE_POS" ? [] : [order.id], drawerContext);
-    if (completed && modules.print && order.source !== "OFFLINE_POS") notifyStaffPrintQueueChanged(stall.slug, trace);
-    return completed;
+    try {
+      const completed = await updateOrder(order.id, "COMPLETED", { checkout: checkoutRequest });
+      if (completed && trace) pilot?.success(trace, [order.id]);
+      if (completed && checkoutUsesCash(checkoutRequest)) notifyStaffCashPayment(stall.slug, trace, order.source === "OFFLINE_POS" ? [] : [order.id], drawerContext);
+      if (completed && modules.print && order.source !== "OFFLINE_POS") notifyStaffPrintQueueChanged(stall.slug, trace);
+      return completed;
+    } finally {
+      drawerContext?.finish();
+    }
   }
 
   async function completeTableCheckout({
@@ -639,7 +644,8 @@ export function useStaffOrderBoardController({
   }) {
     const pilot = modules.print && checkoutOrders.every((order) => order.source === "STAFF_POS")
       ? printTimingFor(stall.slug) : undefined;
-    const drawerContext = beginDrawerCheckout(stall.slug);
+    const drawerContext = modules.print && checkoutUsesCash(checkoutRequest) && checkoutOrders.every(order => order.source !== "OFFLINE_POS")
+      ? beginDrawerCheckout(stall.slug, checkoutOrders.map(order => order.id)) : null;
     const trace = pilot?.begin(checkoutUsesCash(checkoutRequest) ? "CASH" : "OTHER");
     setUpdatingOrderId(checkoutOrders[0].id);
     setMessage("");
@@ -661,6 +667,7 @@ export function useStaffOrderBoardController({
       setMessage(error instanceof Error ? error.message : t("staff.error.network"), error instanceof StaffOrderRequestError ? error.code : undefined);
       return false;
     } finally {
+      drawerContext?.finish();
       setUpdatingOrderId(null);
     }
   }

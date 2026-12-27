@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 import { catalogCsvHeaders } from "../src/lib/catalog-csv";
-import { openSharedCatalogManagement } from "./local-navigation";
+import { openSharedCatalogManagement, revealSharedCatalogTool } from "./local-navigation";
 
 loadLocalEnv();
 assertLocalDatabase();
@@ -111,6 +111,7 @@ test.describe("效能查詢批次化", () => {
 
 async function importCatalog(page: Page, rows: string[]) {
   const importInput = page.getByLabel("匯入 CSV", { exact: true });
+  await revealSharedCatalogTool(page, importInput);
   await expect(importInput).toHaveCount(1);
   await importInput.setInputFiles({
     name: "performance-import.csv",

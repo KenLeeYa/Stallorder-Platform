@@ -273,7 +273,10 @@ async function acknowledgeSettingsFeedback(
 }
 
 async function openNoteGroupNavigator(page: Page) {
-  if (await page.getByRole("button", { name: "完整管理／新增商品", exact: true }).isVisible()) {
+  // A reload resets the editor and may initially render only the route skeleton.
+  const entry = page.getByRole("button", { name: "完整管理／新增商品", exact: true });
+  await expect(entry.or(page.getByTestId("shared-catalog-actions")).filter({ visible: true }).first()).toBeVisible();
+  if (await entry.isVisible()) {
     await openSharedCatalogManagement(page);
   }
   const singleNotes = page.getByTestId("reusable-note-navigator-dialog");

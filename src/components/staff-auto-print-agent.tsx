@@ -35,9 +35,23 @@ export function notifyStaffPrintQueueChanged(stallSlug: string, trace?: Checkout
 }
 
 const cashEvent = "stallorder:cash-payment-completed";
-export function beginDrawerCheckout(stallSlug: string) {
+// A poll can print a committed ticket before the checkout HTTP response arrives.
+// Pay-now creates the order, so its ID is only known at confirmation.
+const pendingCash = new Set<{ stallSlug: string; orderIds: string[] | null; done: Promise<void> }>();
+export function beginDrawerCheckout(stallSlug: string, orderIds: string[] | null = null) {
   try {
-    return { started: performance.now(), printerId: window.localStorage.getItem(`stallorder_printer_${stallSlug}`) };
+    const printerId = window.localStorage.getItem(`stallorder_printer_${stallSlug}`);
+    let resolve!: () => void;
+    const done = new Promise<void>(settle => { resolve = settle; });
+    const pending = { stallSlug, orderIds, done };
+    function finish() {
+      window.clearTimeout(timer);
+      pendingCash.delete(pending);
+      resolve();
+    }
+    const timer = window.setTimeout(finish, 60_000);
+    pendingCash.add(pending);
+    return { started: performance.now(), printerId, finish };
   } catch {
     // Storage restrictions must not block payment.
     return null;
@@ -45,7 +59,8 @@ export function beginDrawerCheckout(stallSlug: string) {
 }
 type CashNotice = { stallSlug: string; trace?: CheckoutTrace; orderIds: string[]; started: number; printerId: string | null };
 export function notifyStaffCashPayment(stallSlug: string, trace: CheckoutTrace | undefined, orderIds: string[], context: ReturnType<typeof beginDrawerCheckout>) {
-  window.dispatchEvent(new CustomEvent(cashEvent, { detail: { stallSlug, trace, orderIds, ...context } }));
+  window.dispatchEvent(new CustomEvent(cashEvent, { detail: { stallSlug, trace, orderIds, started: context?.started, printerId: context?.printerId } }));
+  context?.finish();
 }
 
 type AgentStatus = "CHECKING" | "READY" | "CONNECTED_NO_RULE" | "UNSUPPORTED" | "NOT_CONFIGURED" | "ERROR";
@@ -269,6 +284,10 @@ export function StaffAutoPrintAgent({ stallSlug, onStatusChange, printTimingUnti
           await observe("send", (_, bridge) => slot.ticket(payload.dataBase64, bridge));
           if (started === generation) health = recentStarHealth();
           claimedJobId = null;
+          if (orderId && current() && printer?.openCashDrawerOnCashPayment && !notices.has(orderId)) {
+            const matching = [...pendingCash].filter(p => p.stallSlug === stallSlug && (!p.orderIds || p.orderIds.includes(orderId)));
+            await Promise.all(matching.map(p => p.done));
+          }
           const notice = orderId && current() && printer?.openCashDrawerOnCashPayment ? notices.get(orderId) : undefined;
           const eligible = () => notice && orderId && current() && notices.get(orderId) === notice
             && (!notice.printerId || notice.printerId === printer?.id) && performance.now() - notice.started < 60_000;
