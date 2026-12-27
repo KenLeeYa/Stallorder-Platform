@@ -1,3 +1,9 @@
+## 2026-12-27 - Proposed: Batch A mobile login overflow
+
+- Merchant and Staff [login](LOGIN_BRAND_SCENE_20260909.md) retain document scrolling on short screens. Mobile controls gain scroll margins and the password form uses responsive horizontal padding.
+- Local SSR component fixtures with Google and password enabled passed six Chromium and WebKit layout cases, including 320/390/768px widths and 200% text. Ten focused unit tests passed. A separate WebKit keyboard smoke test failed at the first Tab on the skip link.
+- Draft only. No authenticated session, hosted verification or deployment.
+
 ## 2026-12-27 - Candidate: GJ P1 Staff POS and kitchen usability
 
 - [PR scope and exclusions](gj-p1-scope.md) cover held-order confirmations, pending-sync dialogs, 44px Staff POS/KDS actions and [board refresh recovery](KDS_PRODUCTION_BOARD.md). A failed read keeps the current orders visible and offers a read-only retry.
