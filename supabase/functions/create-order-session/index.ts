@@ -567,6 +567,8 @@ Deno.serve(async (request) => {
                   id: choice.id,
                   componentProductId: component.id,
                   componentProductName: component.name,
+                  translations: (productTranslationsByProductId.get(component.id) ?? [])
+                    .map(({ locale, name }) => ({ locale, name })),
                   quantity: choice.quantity,
                   priceDelta: choice.price_delta,
                   sortOrder: choice.sort_order,

@@ -1,3 +1,9 @@
+## 2026-12-27 - Candidate: CJ P1-01 through P1-03, localized sets and QR layout
+
+- P1-01: Public menu and QR session catalogs carry translated component names. The [catalog rules](AI_CATALOG_TRANSLATION.md) exclude locales missing side names. Foreign-language set headings use localized numbered labels because groups have no translation field. Traditional Chinese retains merchant headings.
+- P1-02 and P1-03: The tablet menu gives names more space and keeps amounts intact. Narrow configurators put the full cart action below quantity controls.
+- Local verification: Changed-file ESLint, typecheck and UI audit (355 TSX files) passed. Focused Vitest passed 144 tests, including five foreign locales. All 43 Chromium viewport fixture tests passed, including 768px names and prices and the 320×568 set action in six locales.
+- Release evidence: Local candidate only. No live QR order, hosted Edge verification, merge or deployment.
 ## 2026-12-27 - Candidate: Delivery and QR language menu
 
 - The shared language listbox now opens above the sticky category row and below the storefront mode header. See [customer ordering UI](UI_UX_SYSTEM_AUDIT.md). The QR language test checks pointer access near the bottom of each available option.

@@ -160,14 +160,14 @@ export function QrOrderCartPanel({
                 data-product-id={line.productId}
                 className="rounded-md border border-stone-200 p-3"
               >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0 flex-[1_1_10rem] wrap-anywhere">
                     <h3 className="font-semibold">{productCopy.name}</h3>
                     {[...noteLabels, ...bundleLabels].length > 0 ? (
                       <p className="mt-1 text-xs leading-5 text-stone-600">{[...noteLabels, ...bundleLabels].join("、")}</p>
                     ) : null}
                   </div>
-                  <strong className="shrink-0 text-sm">{formatMoney(unitPrice * line.quantity, session.stall.currency, locale)}</strong>
+                  <strong className="ml-auto shrink-0 text-sm whitespace-nowrap">{formatMoney(unitPrice * line.quantity, session.stall.currency, locale)}</strong>
                 </div>
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                   <button type="button" aria-label={copy.decrease(`${productCopy.name} ${index + 1}`)} disabled={!orderingEnabled} onClick={() => onChangeLineQuantity(line.id, line.quantity - 1)} className="grid h-10 w-10 place-items-center rounded-md border border-stone-300 disabled:opacity-40"><Minus className="h-4 w-4" /></button>
