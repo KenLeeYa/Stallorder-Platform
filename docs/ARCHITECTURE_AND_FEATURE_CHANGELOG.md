@@ -1,3 +1,9 @@
+## 2026-12-27 - Candidate: Delivery and QR language menu
+
+- The shared language listbox now opens above the sticky category row and below the storefront mode header. See [customer ordering UI](UI_UX_SYSTEM_AUDIT.md). The QR language test checks pointer access near the bottom of each available option.
+- Local browser checks reproduced blocked Thai clicks before the fix. With the shared components and simulated overlap, Chromium and WebKit at 320, 390 and 1024 CSS px passed Thai selection, Escape dismissal, stable category placement, sticky scrolling and horizontal overflow checks. Changed-file ESLint, UI audit (355 TSX files) and 60 focused Vitest tests passed.
+- Local only. The database-backed QR test and full delivery page were not run. No push, merge or deployment.
+
 ## 2026-12-24 - Candidate: Staff checkout and WebPRNT latency
 
 - Affected surfaces include Staff order POST, checkout approval, WebPRNT agent and bridge. See [print timing pilot](PRINT_TIMING_PILOT.md). Prepare once inside the serializable transaction, avoid a duplicate read of order relations, retain capacity refresh and transactional payment before confirmation, and defer the best-effort success audit. Direct claims may reuse recent bridge health. Schedule the drawer behind printing while retaining FIFO claims, quarantine and manual recovery for unknown results.
