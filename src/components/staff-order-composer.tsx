@@ -1,5 +1,6 @@
 "use client";
 
+import { ConfirmActionButton } from "@/components/confirm-action-button";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { PaymentOptionKind, UserRole } from "@prisma/client";
 import { ArchiveRestore, ArrowLeft, ChevronDown, List, MessageSquareText, Minus, Package, Plus, Save, Send, ShoppingCart, Trash2, Truck, Utensils, X } from "lucide-react";
@@ -390,14 +391,14 @@ export function StaffOrderComposer({
     setDraftNotice(t("composer.draft.saved", { label: draft.label }));
   }
 
+  const hasCurrentInput = cartLines.length > 0
+    || Object.values(quantities).some((quantity) => quantity > 0)
+    || customerName.trim().length > 0
+    || customerPhone.trim().length > 0
+    || deliveryAddress.trim().length > 0
+    || customerNote.trim().length > 0;
+
   function restoreSavedDraft(draft: StaffOrderDraft) {
-    const hasCurrentInput = cartLines.length > 0
-      || Object.values(quantities).some((quantity) => quantity > 0)
-      || customerName.trim().length > 0
-      || customerPhone.trim().length > 0
-      || deliveryAddress.trim().length > 0
-      || customerNote.trim().length > 0;
-    if (hasCurrentInput && !window.confirm(t("composer.draft.replaceConfirm"))) return;
     const restored = restoreQrCartDraft(
       draft.cartDraft,
       restorableProducts,
@@ -468,7 +469,6 @@ export function StaffOrderComposer({
   }
 
   function deleteSavedDraft(draft: StaffOrderDraft) {
-    if (!window.confirm(t("composer.draft.deleteConfirm", { label: draft.label }))) return;
     const nextDrafts = savedDrafts.filter((candidate) => candidate.id !== draft.id);
     if (!persistDrafts(nextDrafts)) return;
     if (activeDraftId === draft.id) setActiveDraftId(null);
@@ -1297,8 +1297,8 @@ export function StaffOrderComposer({
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div><h4 className="font-semibold">{draft.label}</h4><p className="mt-1 text-xs text-stone-500">{t("common.portions", { count: draft.itemCount })} · {formatAppDateTime(locale, draft.savedAt, { dateStyle: "short", timeStyle: "short" })}{activeDraftId === draft.id ? ` · ${t("composer.draft.current")}` : ""}</p></div>
                     <div className="flex gap-2">
-                      <button type="button" onClick={() => restoreSavedDraft(draft)} className="inline-flex min-h-11 items-center gap-2 rounded-md bg-teal-800 px-3 text-sm font-semibold text-white"><ArchiveRestore className="h-4 w-4" />{t("composer.draft.restore")}</button>
-                      <button type="button" aria-label={t("composer.draft.deleteLabel", { label: draft.label })} onClick={() => deleteSavedDraft(draft)} className="grid h-11 w-11 place-items-center rounded-md border border-red-300 text-red-700"><Trash2 className="h-4 w-4" /></button>
+                      <ConfirmActionButton confirmation={hasCurrentInput ? t("composer.draft.replaceConfirm") : undefined} actionLabel={t("composer.draft.restore")} onAction={() => restoreSavedDraft(draft)} className="inline-flex min-h-11 items-center gap-2 rounded-md bg-teal-800 px-3 text-sm font-semibold text-white"><ArchiveRestore className="h-4 w-4" />{t("composer.draft.restore")}</ConfirmActionButton>
+                      <ConfirmActionButton confirmation={t("composer.draft.deleteConfirm", { label: draft.label })} actionLabel={t("common.delete")} aria-label={t("composer.draft.deleteLabel", { label: draft.label })} onAction={() => deleteSavedDraft(draft)} className="grid h-11 w-11 place-items-center rounded-md border border-red-300 text-red-700"><Trash2 className="h-4 w-4" /></ConfirmActionButton>
                     </div>
                   </div>
                 </article>
