@@ -234,7 +234,7 @@ export function StaffOrderCheckoutDialog({
             title="關閉結帳視窗"
             disabled={busy}
             onClick={controller.dismiss}
-            className="grid h-9 w-9 place-items-center rounded-md border border-stone-300"
+            className="grid h-11 w-11 place-items-center rounded-md border border-stone-300"
           >
             <X className="h-4 w-4" />
           </button>
@@ -339,7 +339,7 @@ export function StaffOrderCheckoutDialog({
                     type="button"
                     disabled={value < model.total}
                     onClick={() => controller.setCashReceived(String(value))}
-                    className="h-10 rounded-md border border-stone-300 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-40"
+                    className="min-h-11 rounded-md border border-stone-300 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     {formatMoney(value, currency)}
                   </button>

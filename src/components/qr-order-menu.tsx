@@ -167,7 +167,7 @@ export function QrOrderMenu({
                         {!product.isOrderDiscountEligible ? <span data-testid="discount-ineligible-badge" className="mb-1 ml-1 inline-flex rounded-full bg-stone-100 px-2 py-1 text-xs font-semibold text-stone-700">{copy.discountIneligible}</span> : null}
                         <h3 className="wrap-anywhere font-semibold">{localizedProduct(product).name}</h3>
                         <p className="mt-1 line-clamp-2 text-sm leading-5 text-stone-600">{localizedProduct(product).description}</p>
-                        <p className="mt-2 font-semibold">{formatMoney(Math.max(
+                        <p className="mt-2 font-semibold whitespace-nowrap">{formatMoney(Math.max(
                           0,
                           product.price
                             + notePriceAdjustment(product.noteGroups, draft.noteOptionIds)
@@ -255,7 +255,7 @@ export function QrOrderMenu({
                             ) : null}
                             {draft.quantity > 0 && (product.bundleChoiceGroups?.length ?? 0) > 0 ? (
                             <div className="space-y-6">
-                              {(product.bundleChoiceGroups ?? []).map((group) => {
+                              {(product.bundleChoiceGroups ?? []).map((group, index) => {
                                 const groupChoiceIds = new Set(group.options.map((option) => option.id));
                                 const selected = draft.bundleChoiceIds;
                                 const selectedCount = selected.filter((id) => groupChoiceIds.has(id)).length;
@@ -264,7 +264,7 @@ export function QrOrderMenu({
                                 return (
                                   <section key={group.id} aria-labelledby={`qr-configurator-bundle-${group.id}`}>
                                     <div className="flex flex-wrap items-baseline justify-between gap-2">
-                                      <h3 id={`qr-configurator-bundle-${group.id}`} className="text-base font-bold"><span className="mr-2 rounded-full bg-teal-700 px-2 py-0.5 text-[11px] text-white">{copy.bundleGroup}</span>{group.name}{group.minSelections > 0 ? " *" : ""}</h3>
+                                      <h3 id={`qr-configurator-bundle-${group.id}`} className="text-base font-bold"><span className="mr-2 rounded-full bg-teal-700 px-2 py-0.5 text-[11px] text-white">{copy.bundleGroup}</span>{locale === "zh-TW" ? group.name : index + 1}{group.minSelections > 0 ? " *" : ""}</h3>
                                       <span className="text-xs font-semibold text-stone-500">{group.maxSelections === 1 ? copy.singleChoice : copy.selectionRange(group.minSelections, group.maxSelections)}</span>
                                     </div>
                                     <div className="mt-3 grid gap-2 sm:grid-cols-2" role={role === "radio" ? "radiogroup" : "group"} aria-labelledby={`qr-configurator-bundle-${group.id}`}>
@@ -288,13 +288,13 @@ export function QrOrderMenu({
                           </div>
                           <footer className="safe-area-bottom sticky bottom-0 shrink-0 border-t border-stone-200 bg-white px-4 py-3 shadow-[0_-8px_24px_rgba(0,0,0,0.08)] sm:px-6">
                             {!configurationComplete ? <p role="status" className="mb-3 text-sm font-medium text-amber-800">{copy.requiredNotes(localizedProduct(product).name)}</p> : null}
-                            <div className="grid grid-cols-[56px_48px_56px_minmax(0,1fr)] items-center gap-2">
+                            <div className="grid grid-cols-[1fr_48px_1fr] items-center justify-items-center gap-2 min-[28rem]:grid-cols-[56px_48px_56px_minmax(0,1fr)]">
                               <button type="button" aria-label={copy.decrease(localizedProduct(product).name)} disabled={!orderingEnabled || draft.quantity <= 1} onClick={() => onUpdateQuantity(product.id, draft.quantity - 1)} className="grid h-14 w-14 place-items-center rounded-xl border border-stone-300 bg-white disabled:opacity-40"><Minus className="h-5 w-5" /></button>
                               <strong className="text-center text-lg">{draft.quantity}</strong>
                               <button type="button" aria-label={copy.increase(localizedProduct(product).name)} disabled={!orderingEnabled} onClick={() => onUpdateQuantity(product.id, draft.quantity + 1)} className="grid h-14 w-14 place-items-center rounded-xl bg-stone-900 text-white disabled:opacity-40"><Plus className="h-5 w-5" /></button>
-                              <button id={`qr-product-action-${product.id}`} type="button" onClick={() => onAddProduct(product)} disabled={!orderingEnabled || !configurationComplete} className="inline-flex min-h-14 min-w-0 items-center justify-center gap-2 rounded-xl bg-teal-800 px-3 text-sm font-bold text-white disabled:opacity-40">
+                              <button id={`qr-product-action-${product.id}`} type="button" onClick={() => onAddProduct(product)} disabled={!orderingEnabled || !configurationComplete} className="col-span-full inline-flex w-full min-h-14 min-w-0 items-center justify-center gap-2 rounded-xl bg-teal-800 min-[28rem]:col-span-1 px-3 text-sm font-bold text-white disabled:opacity-40">
                                 <ShoppingCart className="h-5 w-5 shrink-0" />
-                                <span className="truncate">
+                                <span className="wrap-anywhere">
                                   {editingLineIds[product.id] ? copy.finishEditingCartItem : copy.addToCart}
                                 </span>
                               </button>

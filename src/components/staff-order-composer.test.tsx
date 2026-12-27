@@ -11,6 +11,12 @@ const composerSource = readFileSync(
 ).replace(/\r\n/g, "\n");
 
 describe("StaffOrderComposer mobile toolbar", () => {
+  it("confirms draft deletion and only asks to replace a populated cart", () => {
+    expect(composerSource).not.toContain("window.confirm");
+    expect(composerSource).toContain('confirmation={hasCurrentInput ? t("composer.draft.replaceConfirm") : undefined}');
+    expect(composerSource).toContain('confirmation={t("composer.draft.deleteConfirm", { label: draft.label })}');
+  });
+
   it("shows a centered required-selection prompt for 1.5 seconds", () => {
     expect(composerSource).toContain("showActionPrompt(t(\"composer.requiredNotes\"");
     expect(composerSource).toContain("}, 1_500)");

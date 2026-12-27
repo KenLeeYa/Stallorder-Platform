@@ -129,4 +129,8 @@
     overflow: visible;
     overscroll-behavior: auto;
   }
+
+  .contents :is(a, button) {
+    scroll-margin-block: 12px;
+  }
 }
