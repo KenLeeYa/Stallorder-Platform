@@ -19,14 +19,23 @@ export async function replaceStaffPushSubscription(
   publicKey: string,
   command: StaffPushCommand,
 ) {
-  const existing = await registration.pushManager.getSubscription();
-  // Re-enrol after login/stall changes; never reassign somebody else's queued delivery.
-  await command({ operation: "UNSUBSCRIBE" });
-  if (existing) await existing.unsubscribe();
+  // Validate the canonical P-256 public key before disabling either existing subscription.
+  // PushManager would otherwise reject the key only after the current registration was removed.
+  if (!/^[A-Za-z0-9_-]+$/.test(publicKey)) throw new Error("推播公開金鑰格式不正確。");
   const applicationServerKey = Uint8Array.from(
     atob(publicKey.replaceAll("-", "+").replaceAll("_", "/")),
     (character) => character.charCodeAt(0),
   );
+  if (applicationServerKey.length !== 65 || applicationServerKey[0] !== 4) {
+    throw new Error("推播公開金鑰格式不正確。");
+  }
+  await crypto.subtle.importKey(
+    "raw", applicationServerKey, { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"],
+  );
+  const existing = await registration.pushManager.getSubscription();
+  // Re-enrol after login/stall changes; never reassign somebody else's queued delivery.
+  await command({ operation: "UNSUBSCRIBE" });
+  if (existing) await existing.unsubscribe();
   const subscription = await registration.pushManager.subscribe({
     userVisibleOnly: true,
     applicationServerKey,
@@ -34,7 +43,8 @@ export async function replaceStaffPushSubscription(
   try {
     await command({ operation: "SUBSCRIBE", subscription: subscription.toJSON() });
   } catch (error) {
-    await subscription.unsubscribe();
+    // Rollback is best-effort; preserve the actionable server enrollment failure.
+    await subscription.unsubscribe().catch(() => false);
     throw error;
   }
 }

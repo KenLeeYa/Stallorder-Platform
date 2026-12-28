@@ -130,7 +130,7 @@ IndexedDB，因為 P5 後可能包含尚未同步資料。
 
 ## APP-D4A 離線佇列與店員 Web Push 骨架
 
-2026-12-19 本機候選。本項只補既有 P5 與店員推播的骨架缺口、測試與操作文件；
+2026-12-19 Draft #479；2026-12-28 依 KY 授權於本機同步 main 後補強。本項只補既有 P5 與店員推播的骨架缺口、測試與操作文件；
 沒有新增第二套離線或推播系統，也沒有啟用正式環境、寫入 VAPID key、修改
 `vercel.json`、部署或套用 migration。
 
@@ -151,12 +151,20 @@ IndexedDB，因為 P5 後可能包含尚未同步資料。
 - 既有 `OfflineSyncRecord`、`OfflineSyncReceipt`、`OfflineSyncConflictType`、
   IndexedDB `sync_queue` 唯一 `idempotency_key` 與批次同步不變。
   `createOfflineSyncQueueEntry()` 統一訂單與現金事件的初始 enqueue 欄位。
-- 每筆佇列最多自動嘗試 8 次；既有指數退避與 jitter 維持 2 秒至 5 分鐘。
-  達到 `OFFLINE_MAX_SYNC_ATTEMPTS` 後不再 dequeue 上傳，待同步資料仍保留，
-  同步狀態顯示 `OFFLINE_SYNC_RETRY_LIMIT`，不得當成成功或靜默刪除。
+- 每筆佇列最多自動嘗試 8 次；進入 `PROCESSING` 時先在同一 IndexedDB transaction
+  持久化嘗試次數，失敗不再次計數。訂單與現金事件均以實際已取得的嘗試次數進行
+  既有指數退避與 jitter（2 秒基準、5 分鐘上限）。只上傳成功取得處理租約的資料；
+  遲到的失敗回覆不得覆蓋新租約或已套用的回條。
+- 達到 `OFFLINE_MAX_SYNC_ATTEMPTS` 後不再 dequeue 上傳；失敗或處理租約到期
+  的資料仍保留原有 idempotency key，包含未取得回條而結果未知的記錄。即使其他
+  待同步資料成功，也顯示 `OFFLINE_SYNC_RETRY_LIMIT` 及待核對筆數，僅剩達上限的
+  記錄時停用「立即同步」。管理者須核對原始回條／訂單，勿重複建單、
+  重設次數或清除 IndexedDB；不在本項新增自動補送或人工覆寫功能。
 - `StaffPushPayload` 固定既有新訂單通知契約。`staff-push-client.ts` 抽出既有
   Notification 權限、舊訂閱解除、新訂閱建立、失敗回滾與解除流程，店員 UI
-  仍呼叫同一組授權 API 與 Service Worker。
+  仍呼叫同一組授權 API 與 Service Worker。先驗證 VAPID 公開金鑰為有效的
+  P-256 公開點，再解除既有訂閱；伺服器拒絕新訂閱時盡力回滾瀏覽器訂閱，
+  但不以回滾錯誤掩蓋原始 enrollment 錯誤。
 - `e2e/offline-pwa-foundation.spec.ts` 新增預設關閉案例，驗證既有店員登入、
   看板、線上 availability 與推播降級畫面不受影響。
 

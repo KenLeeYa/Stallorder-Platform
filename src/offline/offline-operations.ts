@@ -1230,8 +1230,10 @@ export async function markOfflineSyncAttempt(
   result: "PROCESSING" | "FAILED",
   retryAt: Date,
   now = new Date(),
+  expectedAttempts?: ReadonlyMap<string, number>,
 ) {
-  if (queueIds.length === 0) return;
+  const marked: Array<{ queueId: string; attempt: number }> = [];
+  if (queueIds.length === 0) return marked;
   const database = await openOfflineDatabase();
   try {
     const transaction = database.transaction(
@@ -1244,7 +1246,16 @@ export async function markOfflineSyncAttempt(
       const queueStore = transaction.objectStore("sync_queue");
       const queue = await requestResult(queueStore.get(queueId)) as StoredQueueRecord | undefined;
       if (!queue) continue;
-      const retryCount = queue.retry_count + (result === "FAILED" ? 1 : 0);
+      if (result === "PROCESSING") {
+        // Count an admitted attempt durably before network I/O, including a crash or lost ACK.
+        if (!isOfflineSyncQueueEntryEligible(queue, queue.stall_id, now)) continue;
+      } else if (queue.status !== "PROCESSING"
+        || (expectedAttempts && queue.retry_count !== expectedAttempts.get(queueId))) {
+        // A late failure must not downgrade a receipt or a newer attempt's lease.
+        continue;
+      }
+      const retryCount = queue.retry_count + (result === "PROCESSING" ? 1 : 0);
+      marked.push({ queueId, attempt: retryCount });
       queueStore.put(withOfflineRecordMetadata({
         ...queue,
         status: result,
@@ -1271,6 +1282,7 @@ export async function markOfflineSyncAttempt(
       }
     }
     await completion;
+    return marked;
   } finally {
     database.close();
   }
@@ -1362,7 +1374,7 @@ export async function applyOfflineSyncResponse(
   }
 }
 
-export async function getOfflineQueueSummary(stallId: string) {
+export async function getOfflineQueueSummary(stallId: string, now = new Date()) {
   const database = await openOfflineDatabase();
   try {
     const transaction = database.transaction(
@@ -1386,7 +1398,9 @@ export async function getOfflineQueueSummary(stallId: string) {
     return {
       pendingCount: pending.length,
       retryExhaustedCount: pending.filter(
-        (row) => row.status === "FAILED" && row.retry_count >= OFFLINE_MAX_SYNC_ATTEMPTS,
+        (row) => row.retry_count >= OFFLINE_MAX_SYNC_ATTEMPTS
+          && (row.status === "FAILED" || row.status === "PENDING"
+            || (row.status === "PROCESSING" && Date.parse(row.next_attempt_at) <= now.getTime())),
       ).length,
       oldestPendingAt: pending.length > 0
         ? pending.reduce((oldest, row) => (

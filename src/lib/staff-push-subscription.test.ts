@@ -1,3 +1,4 @@
+import { createECDH } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import {
   disableStaffPushSubscription,
@@ -5,7 +6,7 @@ import {
   requestStaffPushPermission,
 } from "./staff-push-client";
 
-const publicKey = Buffer.alloc(65, 7).toString("base64url");
+const publicKey = createECDH("prime256v1").generateKeys().toString("base64url");
 const subscriptionJson = {
   endpoint: "https://fcm.googleapis.com/fcm/send/unit-test",
   expirationTime: null,
@@ -66,6 +67,38 @@ describe("staff push browser subscription lifecycle", () => {
       f.command,
     )).rejects.toThrow("SERVER_REJECTED");
     expect(f.nextUnsubscribe).toHaveBeenCalledOnce();
+  });
+
+  it.each(["%%%bad", "YQ", Buffer.alloc(65, 7).toString("base64url"),
+    Buffer.concat([Buffer.from([4]), Buffer.alloc(64)]).toString("base64url")])(
+    "rejects a malformed VAPID key without touching the current subscription (%s)",
+    async (invalidKey) => {
+      const f = fixture();
+      await expect(replaceStaffPushSubscription(f.registration, invalidKey, f.command)).rejects.toThrow();
+      expect(f.command).not.toHaveBeenCalled();
+      expect(f.existingUnsubscribe).not.toHaveBeenCalled();
+      expect(f.subscribe).not.toHaveBeenCalled();
+    },
+  );
+
+  it("preserves the server enrollment error even when browser rollback fails", async () => {
+    const f = fixture();
+    f.command.mockImplementation(async (value: { operation: string }) => {
+      if (value.operation === "SUBSCRIBE") throw new Error("SERVER_REJECTED");
+      return {};
+    });
+    f.nextUnsubscribe.mockRejectedValue(new Error("BROWSER_ROLLBACK_FAILED"));
+    await expect(replaceStaffPushSubscription(f.registration, publicKey, f.command))
+      .rejects.toThrow("SERVER_REJECTED");
+    expect(f.nextUnsubscribe).toHaveBeenCalledOnce();
+  });
+
+  it("does not remove the browser subscription if server disable fails", async () => {
+    const f = fixture();
+    f.command.mockRejectedValue(new Error("SERVER_DISABLE_FAILED"));
+    await expect(disableStaffPushSubscription(f.registration, f.command))
+      .rejects.toThrow("SERVER_DISABLE_FAILED");
+    expect(f.existingUnsubscribe).not.toHaveBeenCalled();
   });
 
   it("disables server delivery before removing the browser subscription", async () => {
