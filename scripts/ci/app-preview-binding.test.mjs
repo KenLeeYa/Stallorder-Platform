@@ -58,6 +58,58 @@ describe("customer entry Preview routing", () => {
   });
 });
 
+describe("offline POS and push Preview routing", () => {
+  const ref = "feat/app-offline-push-skeleton-20261219";
+  const pr = { ...event.pull_request, number: 479, head: { ...event.pull_request.head, ref } };
+
+  it("admits only the exact PR/ref in the workflow with the existing Ready owner gate", () => {
+    const workflow = readFileSync(new URL("../../.github/workflows/ephemeral-preview.yml", import.meta.url), "utf8");
+    const line = workflow.split("\n").find(entry => entry.includes("APP_PREVIEW:"));
+    const exactPairs = [...line.matchAll(/github\.event\.pull_request\.number == (\d+) && github\.head_ref == '([^']+)'/g)]
+      .map(match => [Number(match[1]), match[2]]);
+    expect(exactPairs).toContainEqual([479, ref]);
+    expect(line).toContain("&& github.event.pull_request.user.login == github.repository_owner && github.event.pull_request.draft == false");
+  });
+
+  it("binds Ready #479 to only its own data-less run even when PR389 is missing", () => {
+    expect(() => verifyExistingPreview({ parent: PREVIEW_BINDING.parent, branches: [] })).toThrow();
+    const app = appPreviewEvent({ pull_request: pr }, env);
+    expect(app).toMatchObject({ resource: "pr-479-app-123-2", gitBranch: ref, head: headSha, base: baseSha });
+    expect(ownedBranch([], app)).toBeNull();
+    expect(ownedBranch([{ name: PREVIEW_BINDING.name }], app)).toBeNull();
+    const branch = {
+      name: app.resource, project_ref: "c".repeat(20),
+      id: "7beb0bc1-0bd5-42c1-9f73-83cb10517d83", parent_project_ref: PREVIEW_BINDING.parent,
+      git_branch: ref, is_default: false, with_data: false, persistent: false,
+    };
+    expect(ownedBranch([branch], app)).toEqual(branch);
+    for (const alternative of [
+      { project_ref: PREVIEW_BINDING.parent }, { project_ref: PREVIEW_BINDING.project },
+      { git_branch: "staging" }, { with_data: true }, { is_default: true }, { persistent: true },
+    ]) expect(() => ownedBranch([{ ...branch, ...alternative }], app)).toThrow();
+  });
+
+  it.each([
+    { draft: true }, { number: 478 }, { number: 480 },
+    { head: { ...pr.head, ref: ref + "-other" } },
+    { head: { ...pr.head, ref: "feat/app-pwa-customer-entry-20261219" } },
+    { user: { login: "another-user" } },
+    { head: { ...pr.head, repo: { full_name: "fork/repo" } } },
+    { base: { ...pr.base, repo: { full_name: "fork/repo" } } },
+    { base: { ...pr.base, ref: "staging" } },
+    { head: { ...pr.head, sha: "not-a-sha" } },
+  ])("rejects an unapproved #479 variant %j", change => {
+    expect(() => appPreviewEvent({ pull_request: { ...pr, ...change } }, env)).toThrow();
+  });
+
+  it("does not grant fallback access to the PR389 delivery binding", () => {
+    expect(() => verifyPreviewInvocation({
+      repository, event: "pull_request", headRepo: repository, number: pr.number,
+      headBranch: ref, baseBranch: "main",
+    })).toThrow("unapproved installation source");
+  });
+});
+
 describe("generalized Preview gate", () => {
   it("admits an owner codex PR to main and binds it to its isolated Preview", () => {
     expect(binding).toMatchObject({

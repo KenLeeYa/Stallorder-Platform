@@ -1,3 +1,9 @@
+## 2026-12-28 - Draft: isolate the offline POS and push Preview for #479
+
+- [Preview source policy](GITHUB_PREVIEW_ENVIRONMENT.md) now admits only the exact #479 and `feat/app-offline-push-skeleton-20261219` pair in the workflow and the application binding. Previously the branch prefix was outside the allowed list and would fall through to the protected PR389 delivery path, which correctly rejects the source. All existing source, Ready, owner, environment approval and resource isolation/cleanup checks remain unchanged.
+- Local regression tests failed at both application source admission and workflow routing before the fix. Afterward 98 application binding, docs-only and workflow permission tests and 128 Node delivery Preview tests passed.
+- Candidate only; hosted validation and per-run cleanup remain unverified. KY authorized one isolated data-less Preview validation while temporarily Ready, followed by returning to Draft. No change to PR389 or Production. Remove this exception after #479 closes.
+
 ## 2026-12-28 — Candidate: #479 APP-D4A 重試上限與 Web Push 訂閱防護
 
 - Status: KY 授權續作 Draft #479，本機獨立候選已同步 main `3e9f57dd`；未推送、合併 PR、部署、套用 migration 或啟用正式功能。
