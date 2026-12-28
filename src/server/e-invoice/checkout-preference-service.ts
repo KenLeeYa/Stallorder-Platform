@@ -87,7 +87,26 @@ export async function savePublicInvoiceCheckoutPreference(input: {
     select: { id: true, organizationId: true, stallId: true },
   });
   if (!order) throw new InvoiceCheckoutPreferenceError("INVOICE_ORDER_NOT_FOUND", 404);
-  const config = await getPublicEInvoiceCheckoutConfig(order.stallId);
+  const preference = await prepareInvoiceCheckoutPreference({ ...input, ...order });
+  return prisma.invoiceCheckoutPreference.upsert({
+    where: { orderId_organizationId: { organizationId: order.organizationId, orderId: order.id } },
+    create: {
+      organizationId: order.organizationId,
+      stallId: order.stallId,
+      orderId: order.id,
+      ...preference,
+    },
+    update: preference,
+  });
+}
+
+export async function prepareInvoiceCheckoutPreference(input: {
+  organizationId: string;
+  stallId: string;
+  buyer: InvoiceBuyerSelection;
+  correlationId: string;
+}) {
+  const config = await getPublicEInvoiceCheckoutConfig(input.stallId);
   if (!config || !choiceEnabled(config, input.buyer.buyerType)) {
     throw new InvoiceCheckoutPreferenceError("EINVOICE_CHECKOUT_OPTION_DISABLED", 403);
   }
@@ -95,7 +114,7 @@ export async function savePublicInvoiceCheckoutPreference(input: {
   const environment = config.testOnly ? "MOCK" as const : "PRODUCTION" as const;
   const connection = await prisma.invoiceProviderConnection.findFirst({
     where: {
-      organizationId: order.organizationId,
+      organizationId: input.organizationId,
       environment,
       status: { in: environment === "MOCK" ? ["CONFIGURED", "SANDBOX_READY"] : ["PRODUCTION_READY"] },
     },
@@ -105,7 +124,7 @@ export async function savePublicInvoiceCheckoutPreference(input: {
   const provider = asProvider(connection.provider);
   const adapter = getInvoiceProviderAdapter({ provider, environment });
   const context: InvoiceAdapterContext = {
-    organizationId: order.organizationId,
+    organizationId: input.organizationId,
     connectionId: connection.id,
     environment,
     correlationId: input.correlationId,
@@ -137,30 +156,15 @@ export async function savePublicInvoiceCheckoutPreference(input: {
     donationCode: donationCode ? maskIdentifier(donationCode) : null,
     testOnly: config.testOnly,
   };
-  return prisma.invoiceCheckoutPreference.upsert({
-    where: { orderId_organizationId: { organizationId: order.organizationId, orderId: order.id } },
-    create: {
-      organizationId: order.organizationId,
-      stallId: order.stallId,
-      orderId: order.id,
-      buyerType: input.buyer.buyerType,
-      buyerTaxId,
-      buyerName,
-      carrierType,
-      carrierValueEncrypted: carrierValue ? encryptInvoiceSensitiveValue(carrierValue) : null,
-      donationCode,
-      selectionSnapshotJson,
-    },
-    update: {
-      buyerType: input.buyer.buyerType,
-      buyerTaxId,
-      buyerName,
-      carrierType,
-      carrierValueEncrypted: carrierValue ? encryptInvoiceSensitiveValue(carrierValue) : null,
-      donationCode,
-      selectionSnapshotJson,
-    },
-  });
+  return {
+    buyerType: input.buyer.buyerType,
+    buyerTaxId,
+    buyerName,
+    carrierType,
+    carrierValueEncrypted: carrierValue ? encryptInvoiceSensitiveValue(carrierValue) : null,
+    donationCode,
+    selectionSnapshotJson,
+  };
 }
 
 function asProvider(value: string): InvoiceProviderCode {

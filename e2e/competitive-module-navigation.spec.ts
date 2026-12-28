@@ -52,7 +52,14 @@ test("已啟用的庫存、成長與菜單版本可由商家介面開啟", async
   );
   const mainContent = page.locator("#main-content");
   await openSharedCatalogManagement(page);
-  const versionsAction = mainContent.getByTestId("catalog-versions-action");
+  const toolbar = mainContent.getByTestId("shared-catalog-action-scroller");
+  const versionsAction = toolbar.getByRole("link", {
+    name: "菜單版本與發布",
+    exact: true,
+  });
+  if (!(await versionsAction.isVisible())) {
+    await toolbar.getByRole("button", { name: "更多", exact: true }).click();
+  }
   await expect(versionsAction).toBeVisible();
   await versionsAction.click();
   await expect(page).toHaveURL(

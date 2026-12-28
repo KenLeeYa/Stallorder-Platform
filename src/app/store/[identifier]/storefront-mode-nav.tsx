@@ -88,7 +88,7 @@ export function StorefrontModeNav({
             );
           })}
         </nav>
-        <p className="mt-3 text-center text-xs leading-5 text-stone-600">
+        <p className="mt-3 text-center text-xs text-balance leading-5 text-stone-600">
           {publicMessages.get(locale, "storefrontTableQrInstruction")}
         </p>
       </div>

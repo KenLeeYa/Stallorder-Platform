@@ -1,3 +1,4 @@
+import { requiresPaymentResolution } from "@/lib/completed-order-cancellation";
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
@@ -257,10 +258,20 @@ export async function PATCH(request: Request, context: RouteContext) {
         { status: 400, headers: { "x-request-id": authorization.requestId } },
       );
     }
+    if (requiresPaymentResolution(order)) {
+      return NextResponse.json(
+        { error: "訂單已收款或待對帳，無法直接取消。請先處理退款或對帳，並核對現金班次及發票。" },
+        { status: 409, headers: { "x-request-id": authorization.requestId } },
+      );
+    }
     const now = new Date();
     const changed = await prisma.$transaction(async (transaction) => {
       const result = await transaction.order.updateMany({
-        where: { id: order.id, stallId: authorization.stall.id, status: "COMPLETED" },
+        where: {
+          id: order.id, stallId: authorization.stall.id, status: "COMPLETED",
+          paymentStatus: order.paymentStatus,
+          payment: order.payment ? { id: order.payment.id, status: order.payment.status } : null,
+        },
         data: {
           status: "CANCELLED",
           cancelledAt: now,
@@ -298,11 +309,11 @@ export async function PATCH(request: Request, context: RouteContext) {
       after: { status: "CANCELLED", paymentStatus: order.paymentStatus },
       metadata: {
         cancellationReason: cancelCommand.cancellationReason,
-        paymentRequiresSeparateRefund: order.paymentStatus === "PAID",
+        paymentRequiresSeparateRefund: false,
       },
     });
     return NextResponse.json(
-      { ok: true, warning: order.paymentStatus === "PAID" ? "訂單已取消；款項未自動退款，請依實際情況另行退款或對帳。" : null },
+      { ok: true, warning: null },
       { headers: { "x-request-id": authorization.requestId } },
     );
   }

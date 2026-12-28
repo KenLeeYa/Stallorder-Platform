@@ -8,8 +8,15 @@ const orderId = "33333333-3333-4333-8333-333333333333";
 const printerId = "44444444-4444-4444-8444-444444444444";
 const jobId = "55555555-5555-4555-8555-555555555555";
 
+vi.mock("next/server", async (original) => ({
+  ...await original<typeof import("next/server")>(), after: (task: () => Promise<void>) => task(),
+}));
+
 const mocks = vi.hoisted(() => ({
   authorize: vi.fn(),
+  findPayment: vi.fn(),
+  findAudit: vi.fn(),
+  writeAudit: vi.fn(),
   validateCsrf: vi.fn(),
   recordAuditEvent: vi.fn(),
   checkRateLimit: vi.fn(),
@@ -140,6 +147,8 @@ beforeEach(() => {
   });
   mocks.transaction.mockImplementation(async (operation) => operation({
     order: { findFirst: mocks.orderFindFirst },
+    payment: { findFirst: mocks.findPayment },
+    auditLog: { findFirst: mocks.findAudit, createMany: mocks.writeAudit },
     printer: {
       findFirst: mocks.printerFindFirst,
       create: mocks.printerCreate,
@@ -371,6 +380,32 @@ describe("print queue capability enforcement", () => {
     expect(mocks.reconcileStale).not.toHaveBeenCalled();
   });
 
+  it("grants a drawer only with the winning SUCCESS and scopes the terminal report", async () => {
+    mocks.printJobFindFirst.mockResolvedValue({ id: jobId, orderId, printerId, status: "PRINTING", attemptCount: 1 });
+    mocks.findPayment.mockResolvedValue({ id: orderId, checkoutGroupId: null });
+    mocks.findAudit.mockResolvedValue({ entityId: orderId, afterJson: { paymentId: orderId, jobId, printerId } });
+    mocks.writeAudit.mockResolvedValue({ count: 1 });
+    const success = { operation: "SUCCESS", jobId, drawerOrderId: orderId };
+    const headers = { "x-print-response": "ack" };
+    const response = await postCommand(success, headers);
+    const ack = await response.json();
+    expect(ack).toEqual({ entityId: jobId, drawerClaimId: expect.any(String) });
+    expect(mocks.writeAudit).toHaveBeenCalledAfter(mocks.printJobUpdateMany);
+    expect(mocks.findPayment).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ organizationId, stallId, orderId, method: "CASH", status: "PAID", offlinePaymentMethod: null }),
+    }));
+    mocks.printJobUpdateMany.mockResolvedValueOnce({ count: 0 });
+    expect((await postCommand(success, headers)).status).toBe(409);
+    expect(mocks.writeAudit).toHaveBeenCalledTimes(1);
+    const result = { operation: "DRAWER_RESULT", claimId: ack.drawerClaimId, result: "NOT_SENT" };
+    expect((await postCommand(result)).status).toBe(200);
+    expect(mocks.findAudit).toHaveBeenLastCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ organizationId, stallId, id: ack.drawerClaimId, action: "CASH_DRAWER_UNKNOWN" }),
+    }));
+    mocks.writeAudit.mockResolvedValueOnce({ count: 0 });
+    expect((await postCommand(result)).status).toBe(409);
+  });
+
   it("allows an in-flight job to report success after entitlement or module changes", async () => {
     mocks.printJobFindFirst.mockResolvedValue({
       id: jobId,
@@ -482,6 +517,20 @@ describe("print queue capability enforcement", () => {
       orderBy: [{ queuedAt: "asc" }, { id: "asc" }],
     }));
     expect(mocks.getState).not.toHaveBeenCalled();
+  });
+
+  it("returns ticket bytes only to the winner of two competing automatic claims", async () => {
+    mocks.printJobFindMany.mockResolvedValue([{ id: jobId, orderId, status: "PENDING", maxAttempts: 3, printerId }]);
+    mocks.printJobUpdateMany.mockResolvedValueOnce({ count: 1 }).mockResolvedValueOnce({ count: 0 });
+    const responses = await Promise.all([0, 1].map(() => postCommand({ operation: "CLAIM_NEXT", printerId })));
+    expect(responses.map(r => r.status).sort()).toEqual([200, 409]);
+    const bodies = await Promise.all(responses.map(r => r.json()));
+    expect(bodies.filter(body => body.printPayload)).toHaveLength(1);
+    expect(mocks.printJobUpdateMany).toHaveBeenCalledTimes(2);
+    expect(mocks.printJobUpdateMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ id: jobId, status: { in: ["PENDING", "FAILED"] } }),
+      data: expect.objectContaining({ status: "PRINTING" }),
+    }));
   });
 
   it("returns the stored ticket after the atomic claim without loading order relations", async () => {

@@ -101,6 +101,16 @@ describe("public menu locale completeness", () => {
       .toEqual(["zh-TW", "vi"]);
   });
 
+  it("requires translated sides even when a set group uses its numbered fallback", async () => {
+    const { completePublicMenuLocales } = await import("./public-menu");
+    const locales = (name: string) => completePublicMenuLocales([{
+      ...translatedProduct,
+      bundleChoiceGroups: [{ options: [{ translations: [{ locale: "vi", name }] }] }],
+    }], ["vi"]);
+    expect(locales("  ")).toEqual(["zh-TW"]);
+    expect(locales("Trứng")).toEqual(["zh-TW", "vi"]);
+  });
+
   it("blocks a half-translated locale when a product group translation is missing", async () => {
     const { completePublicMenuLocales } = await import("./public-menu");
 

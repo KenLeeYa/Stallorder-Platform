@@ -49,7 +49,8 @@ test("手機 QR 點餐使用固定訂單摘要且不產生水平溢位", async (
   const firstProduct = page.getByRole("article").first();
   const firstProductName = await firstProduct.getByRole("heading").innerText();
   await qrProductSelectionControl(firstProduct, firstProductName).click();
-  await firstProduct
+  await page
+    .getByTestId("qr-product-configuration")
     .getByRole("button", { name: "加入購物車", exact: true })
     .click();
 
@@ -103,7 +104,8 @@ test("本機 QA 可透過示範 QR 建立點餐 session", async ({ page }) => {
   const product = page.getByRole("article").filter({ hasText: "香酥雞排" });
   await expect(product).toContainText("95");
   await qrProductSelectionControl(product, "香酥雞排").click();
-  await product
+  await page
+    .getByTestId("qr-product-configuration")
     .getByRole("button", { name: "加入購物車", exact: true })
     .click();
   await expect(page.getByLabel("顧客稱呼")).toHaveCount(0);

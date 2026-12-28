@@ -14,6 +14,7 @@ import {
   loginLocalTestAccount,
   openSharedCatalogProductActions,
   openSharedCatalogManagement,
+  revealSharedCatalogTool,
   waitForDefaultMerchantDashboard,
 } from "./local-navigation";
 
@@ -475,6 +476,7 @@ test("商戶可在獨立頁面管理營運模組、桌位與 QR 語系", async (
       const aiTranslationButton = localizationPage.getByRole("button", {
         name: "一鍵補齊翻譯",
       });
+      await revealSharedCatalogTool(localizationPage, aiTranslationButton);
       await expect(aiTranslationButton).toBeDisabled();
       await expect(aiTranslationButton).toHaveAttribute(
         "title",
@@ -766,7 +768,7 @@ test("商戶可在獨立頁面管理營運模組、桌位與 QR 語系", async (
     new RegExp(`/merchant/catalog\\?organizationId=${organizationId}$`),
   );
   await openSharedCatalogManagement(page);
-  await expect(page.getByRole("link", { name: "匯出 CSV" })).toBeVisible();
+  await revealSharedCatalogTool(page, page.getByRole("link", { name: "匯出 CSV" }));
   await expect(
     page.locator('label[title="匯入 CSV"]:visible').first(),
   ).toBeVisible();
@@ -836,6 +838,7 @@ test("商戶可在獨立頁面管理營運模組、桌位與 QR 語系", async (
     "true",
   ];
   const csvInput = page.getByLabel("匯入 CSV", { exact: true });
+  await revealSharedCatalogTool(page, csvInput);
   await waitForReactHandler(csvInput, "onChange");
   const importPreviewResponse = page.waitForResponse(
     (response) =>

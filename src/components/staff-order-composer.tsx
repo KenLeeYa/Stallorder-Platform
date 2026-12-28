@@ -1,10 +1,13 @@
 "use client";
 
+import { ConfirmActionButton } from "@/components/confirm-action-button";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { PaymentOptionKind, UserRole } from "@prisma/client";
 import { ArchiveRestore, ArrowLeft, ChevronDown, List, MessageSquareText, Minus, Package, Plus, Save, Send, ShoppingCart, Trash2, Truck, Utensils, X } from "lucide-react";
+import { CheckoutInvoiceSelector, defaultInvoiceBuyerSelection, invoiceBuyerSelectionIsValid } from "@/components/checkout-invoice-selector";
+import type { InvoiceBuyerSelection } from "@/lib/e-invoice-checkout-contract";
 import { FulfillmentTimePicker } from "@/components/fulfillment-time-picker";
-import { notifyStaffCashPayment, notifyStaffPrintQueueChanged } from "@/components/staff-auto-print-agent";
+import { beginDrawerCheckout, notifyStaffCashPayment, notifyStaffPrintQueueChanged } from "@/components/staff-auto-print-agent";
 import { printTimingFor } from "@/lib/print-timing-pilot-client";
 import { useOperationsLocale } from "@/components/operations-locale";
 import { StaffDiscountSelector } from "@/components/staff-discount-selector";
@@ -29,7 +32,7 @@ import {
 import { hasPermission } from "@/lib/rbac";
 import type { AppLocale } from "@/lib/app-locale";
 import type { StaffOrderDto } from "@/lib/orders";
-import type { StaffOrderCatalog } from "@/lib/staff-order-contract";
+import { getStaffDeliveryContactError, type StaffOrderCatalog } from "@/lib/staff-order-contract";
 import { buildFulfillmentTimeSlots } from "@/lib/fulfillment-time-options";
 import { createWebUuid } from "@/lib/web-uuid";
 
@@ -96,6 +99,7 @@ export function StaffOrderComposer({
   const [noteSelections, setNoteSelections] = useState<Record<string, string[]>>({});
   const [bundleSelections, setBundleSelections] = useState<Record<string, string[]>>({});
   const [editingLineIds, setEditingLineIds] = useState<Record<string, string>>({});
+  const [invoiceBuyer, setInvoiceBuyer] = useState<InvoiceBuyerSelection | null>(null);
   const [paymentTiming, setPaymentTiming] = useState<"PAY_NOW" | "PAY_LATER">("PAY_NOW");
   const [paymentOptionId, setPaymentOptionId] = useState(defaultPayment?.id ?? null);
   const [discountOptionId, setDiscountOptionId] = useState<string | null>(null);
@@ -303,6 +307,7 @@ export function StaffOrderComposer({
     idempotencyKeyRef.current = createWebUuid();
     setFulfillmentType("TAKEOUT");
     setDiningTableId(catalog.tables[0]?.id ?? "");
+    setInvoiceBuyer(null);
     setCustomerName("");
     setCustomerPhone("");
     setDeliveryAddress("");
@@ -386,14 +391,14 @@ export function StaffOrderComposer({
     setDraftNotice(t("composer.draft.saved", { label: draft.label }));
   }
 
+  const hasCurrentInput = cartLines.length > 0
+    || Object.values(quantities).some((quantity) => quantity > 0)
+    || customerName.trim().length > 0
+    || customerPhone.trim().length > 0
+    || deliveryAddress.trim().length > 0
+    || customerNote.trim().length > 0;
+
   function restoreSavedDraft(draft: StaffOrderDraft) {
-    const hasCurrentInput = cartLines.length > 0
-      || Object.values(quantities).some((quantity) => quantity > 0)
-      || customerName.trim().length > 0
-      || customerPhone.trim().length > 0
-      || deliveryAddress.trim().length > 0
-      || customerNote.trim().length > 0;
-    if (hasCurrentInput && !window.confirm(t("composer.draft.replaceConfirm"))) return;
     const restored = restoreQrCartDraft(
       draft.cartDraft,
       restorableProducts,
@@ -429,6 +434,7 @@ export function StaffOrderComposer({
     idempotencyKeyRef.current = createWebUuid();
     setFulfillmentType(nextFulfillmentType);
     setDiningTableId(nextDiningTableId);
+    setInvoiceBuyer(null);
     setCustomerName("");
     setCustomerPhone("");
     setDeliveryAddress("");
@@ -463,7 +469,6 @@ export function StaffOrderComposer({
   }
 
   function deleteSavedDraft(draft: StaffOrderDraft) {
-    if (!window.confirm(t("composer.draft.deleteConfirm", { label: draft.label }))) return;
     const nextDrafts = savedDrafts.filter((candidate) => candidate.id !== draft.id);
     if (!persistDrafts(nextDrafts)) return;
     if (activeDraftId === draft.id) setActiveDraftId(null);
@@ -718,7 +723,13 @@ export function StaffOrderComposer({
       showActionPrompt(t("composer.tableRequired"));
       return;
     }
-    if (customerPhone.trim() && !PHONE_NUMBER.test(customerPhone.trim())) {
+    if (fulfillmentType === "DELIVERY") {
+      const contactError = getStaffDeliveryContactError(customerPhone, deliveryAddress);
+      if (contactError) {
+        showActionPrompt(t(getOperationsErrorMessageKey(contactError, "composer.createFailed")));
+        return;
+      }
+    } else if (customerPhone.trim() && !PHONE_NUMBER.test(customerPhone.trim())) {
       showActionPrompt(t("composer.phoneInvalid"));
       return;
     }
@@ -755,6 +766,7 @@ export function StaffOrderComposer({
         : { fulfillmentType, customerPhone, requestedFulfillmentAt: requestedFulfillmentAt || null };
     const idempotencyKey = idempotencyKeyRef.current;
     const requestBody = {
+      ...(invoiceBuyer ? { invoiceBuyer } : {}),
       ...fulfillment,
       idempotencyKey,
       customerName,
@@ -775,6 +787,8 @@ export function StaffOrderComposer({
         bundleChoiceIds,
       })),
     };
+    let responseRequestId: string | null = null;
+    const drawerContext = paymentTiming === "PAY_NOW" && usesCash && modules.print ? beginDrawerCheckout(stall.slug) : null;
     try {
       let response: Response;
       try {
@@ -787,22 +801,23 @@ export function StaffOrderComposer({
         await createOfflineFallback(error);
         return;
       }
-      let payload: { order?: StaffOrderDto; code?: string };
+      responseRequestId = response.headers.get("x-request-id");
+      let payload: { order?: StaffOrderDto; code?: string; idempotent?: boolean };
       try {
-        payload = await response.json() as { order?: StaffOrderDto; code?: string };
+        payload = await response.json() as { order?: StaffOrderDto; code?: string; idempotent?: boolean };
       } catch (error) {
         if (response.ok || isTemporaryOrderFailure(response.status)) {
           await createOfflineFallback(error);
           return;
         }
-        throw new Error(t("composer.createFailed"));
+        throw new Error("STAFF_ORDER_CREATE_FAILED");
       }
       if (!response.ok) {
         if (isTemporaryOrderFailure(response.status)) {
           await createOfflineFallback(new Error("ORDER_INTAKE_TEMPORARILY_UNAVAILABLE"));
           return;
         }
-        throw new Error(t(getOperationsErrorMessageKey(payload.code, "composer.createFailed")));
+        throw new Error(payload.code ?? "STAFF_ORDER_CREATE_FAILED");
       }
       if (!payload.order) {
         await createOfflineFallback(new Error("ORDER_RESPONSE_MISSING"));
@@ -814,13 +829,17 @@ export function StaffOrderComposer({
       onCreated(payload.order);
       if (paymentTiming === "PAY_NOW" && modules.print) notifyStaffPrintQueueChanged(stall.slug, trace);
       if (paymentTiming === "PAY_NOW" && usesCash) {
-        notifyStaffCashPayment(stall.slug, trace);
+        notifyStaffCashPayment(stall.slug, trace, payload.idempotent ? [] : [payload.order.id], drawerContext);
       }
     } catch (error) {
-      setMessage(error instanceof Error
-        ? t(getOperationsErrorMessageKey(error.message, "composer.createFailed"))
-        : t("composer.createFailed"));
+      const message = t(getOperationsErrorMessageKey(error instanceof Error ? error.message : null, "composer.createFailed"));
+      // Only server-generated UUIDs are displayed as references; never raw response text.
+      const reference = responseRequestId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(responseRequestId)
+        ? t("composer.requestReference", { requestId: responseRequestId })
+        : "";
+      setMessage(reference ? `${message} ${reference}` : message);
     } finally {
+      drawerContext?.finish();
       setBusy(false);
     }
 
@@ -833,6 +852,7 @@ export function StaffOrderComposer({
           "ORDER_RESPONSE_MISSING",
         ].includes(cause.message));
       if (!canFallback) throw cause;
+      if (invoiceBuyer) throw new Error("STAFF_INVOICE_INVALID");
       if (fulfillmentType !== "TAKEOUT") {
         throw new Error("OFFLINE_TAKEOUT_ONLY");
       }
@@ -866,7 +886,8 @@ export function StaffOrderComposer({
       consumeActiveDraft();
       onCreated(offlineOrderToStaffOrder(created.order));
       if (paymentTiming === "PAY_NOW" && usesCash) {
-        window.dispatchEvent(new Event("stallorder:cash-payment-completed"));
+        // Offline cash refreshes the shift reminder only. Never arm an automatic drawer.
+        notifyStaffCashPayment(stall.slug, undefined, [], drawerContext);
       }
     }
   }
@@ -949,9 +970,9 @@ export function StaffOrderComposer({
 
             <div className="mt-5 grid items-start gap-3 sm:grid-cols-2">
               <TextField className="mt-0" label={t("composer.customerNameOptional")} value={customerName} maxLength={50} autoComplete="name" onChange={setCustomerName} />
-              {(fulfillmentType === "TAKEOUT" || fulfillmentType === "DELIVERY") ? <TextField className="mt-0" label={t("composer.contactPhoneOptional")} value={customerPhone} maxLength={30} type="tel" inputMode="tel" autoComplete="tel" pattern={PHONE_INPUT_PATTERN} onChange={setCustomerPhone} /> : null}
+              {(fulfillmentType === "TAKEOUT" || fulfillmentType === "DELIVERY") ? <TextField className="mt-0" label={t(fulfillmentType === "DELIVERY" ? "composer.contactPhoneRequired" : "composer.contactPhoneOptional")} required={fulfillmentType === "DELIVERY"} value={customerPhone} maxLength={30} type="tel" inputMode="tel" autoComplete="tel" pattern={PHONE_INPUT_PATTERN} onChange={setCustomerPhone} /> : null}
               {fulfillmentType === "DINE_IN" ? <label className="block text-xs font-semibold text-stone-600">{t("composer.table")}<select value={diningTableId} onChange={(event) => setDiningTableId(event.target.value)} className="mt-1 h-11 w-full rounded-md border border-stone-300 bg-white px-3 text-sm">{tableGroups.map(([floorName, tables]) => <optgroup key={floorName} label={floorName}>{tables.map((table) => <option key={table.id} value={table.id}>{table.label}</option>)}</optgroup>)}</select></label> : null}
-              {fulfillmentType === "DELIVERY" ? <label className="text-xs font-semibold text-stone-600 sm:col-span-2">{t("composer.deliveryAddressOptional")}<textarea autoComplete="street-address" value={deliveryAddress} maxLength={300} onChange={(event) => setDeliveryAddress(event.target.value)} className="form-input mt-1 min-h-20" /></label> : null}
+              {fulfillmentType === "DELIVERY" ? <label className="text-xs font-semibold text-stone-600 sm:col-span-2">{t("composer.deliveryAddressRequired")}<textarea required autoComplete="street-address" value={deliveryAddress} maxLength={300} onChange={(event) => setDeliveryAddress(event.target.value)} className="form-input mt-1 min-h-20" /></label> : null}
               {fulfillmentType === "TAKEOUT" && fulfillmentTimeSlots.length > 0 ? (
                 <FulfillmentTimePicker
                   slots={fulfillmentTimeSlots}
@@ -1154,9 +1175,25 @@ export function StaffOrderComposer({
               {usesCash ? <div className="mt-2 shrink-0"><div className="grid grid-cols-3 gap-2">{[200, 500, 1000].map((value) => <button key={value} type="button" disabled={value < total} onClick={() => setCashReceived(String(value))} className="h-11 rounded-md border border-stone-300 bg-white text-xs font-semibold disabled:opacity-40">{value}</button>)}</div><div className="mt-2 flex justify-between bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-900"><span>{t("composer.change")}</span><span>{formatMoney(change, stall.currency, locale)}</span></div></div> : null}
             </> : null}
 
+            {catalog.invoiceCheckout ? (
+              <div className="mt-3 shrink-0">
+                <label className="flex min-h-11 items-center gap-2 text-sm font-semibold">
+                  <input
+                    type="checkbox"
+                    disabled={busy}
+                    checked={invoiceBuyer !== null}
+                    onChange={(event) => setInvoiceBuyer(event.target.checked && catalog.invoiceCheckout
+                      ? defaultInvoiceBuyerSelection(catalog.invoiceCheckout) : null)}
+                  />
+                  {t("composer.invoice")}
+                </label>
+                {invoiceBuyer ? <CheckoutInvoiceSelector config={catalog.invoiceCheckout} locale={locale}
+                  value={invoiceBuyer} disabled={busy} onChange={setInvoiceBuyer} /> : null}
+              </div>
+            ) : null}
             <dl className="mt-3 shrink-0 space-y-1 border-y border-stone-200 py-3 text-sm lg:mt-5 lg:space-y-2 lg:py-4"><div className="flex justify-between"><dt>{t("composer.subtotal")}</dt><dd>{formatMoney(subtotal, stall.currency, locale)}</dd></div>{paymentTiming === "PAY_NOW" && discount ? <div className="flex justify-between text-emerald-800"><dt>{discount.name}</dt><dd>-{formatMoney(subtotal - total, stall.currency, locale)}</dd></div> : null}<div className="flex justify-between text-lg font-semibold"><dt>{paymentTiming === "PAY_NOW" ? t("composer.amountDue") : t("composer.orderAmount")}</dt><dd>{formatMoney(paymentTiming === "PAY_NOW" ? total : subtotal, stall.currency, locale)}</dd></div></dl>
             {message ? <p role="alert" className="mt-4 text-sm text-red-700">{message}</p> : null}
-              <button type="button" disabled={busy || selectedItems.length === 0} onClick={() => void submit()} className="sticky bottom-0 z-10 mt-3 inline-flex min-h-12 w-full shrink-0 items-center justify-center gap-2 rounded-md bg-teal-800 px-4 text-sm font-semibold text-white shadow-lg disabled:opacity-40 lg:mt-5"><Send className="h-4 w-4" />{busy ? t("composer.creating") : paymentTiming === "PAY_NOW" ? t("composer.createPaid") : t("composer.createKitchen")}</button>
+              <button type="button" disabled={busy || selectedItems.length === 0 || (invoiceBuyer !== null && !invoiceBuyerSelectionIsValid(invoiceBuyer))} onClick={() => void submit()} className="sticky bottom-0 z-10 mt-3 inline-flex min-h-12 w-full shrink-0 items-center justify-center gap-2 rounded-md bg-teal-800 px-4 text-sm font-semibold text-white shadow-lg disabled:opacity-40 lg:mt-5"><Send className="h-4 w-4" />{busy ? t("composer.creating") : paymentTiming === "PAY_NOW" ? t("composer.createPaid") : t("composer.createKitchen")}</button>
             </div>
           </aside>
         </div>
@@ -1263,8 +1300,8 @@ export function StaffOrderComposer({
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div><h4 className="font-semibold">{draft.label}</h4><p className="mt-1 text-xs text-stone-500">{t("common.portions", { count: draft.itemCount })} · {formatAppDateTime(locale, draft.savedAt, { dateStyle: "short", timeStyle: "short" })}{activeDraftId === draft.id ? ` · ${t("composer.draft.current")}` : ""}</p></div>
                     <div className="flex gap-2">
-                      <button type="button" onClick={() => restoreSavedDraft(draft)} className="inline-flex min-h-11 items-center gap-2 rounded-md bg-teal-800 px-3 text-sm font-semibold text-white"><ArchiveRestore className="h-4 w-4" />{t("composer.draft.restore")}</button>
-                      <button type="button" aria-label={t("composer.draft.deleteLabel", { label: draft.label })} onClick={() => deleteSavedDraft(draft)} className="grid h-11 w-11 place-items-center rounded-md border border-red-300 text-red-700"><Trash2 className="h-4 w-4" /></button>
+                      <ConfirmActionButton confirmation={hasCurrentInput ? t("composer.draft.replaceConfirm") : undefined} actionLabel={t("composer.draft.restore")} onAction={() => restoreSavedDraft(draft)} className="inline-flex min-h-11 items-center gap-2 rounded-md bg-teal-800 px-3 text-sm font-semibold text-white"><ArchiveRestore className="h-4 w-4" />{t("composer.draft.restore")}</ConfirmActionButton>
+                      <ConfirmActionButton confirmation={t("composer.draft.deleteConfirm", { label: draft.label })} actionLabel={t("common.delete")} aria-label={t("composer.draft.deleteLabel", { label: draft.label })} onAction={() => deleteSavedDraft(draft)} className="grid h-11 w-11 place-items-center rounded-md border border-red-300 text-red-700"><Trash2 className="h-4 w-4" /></ConfirmActionButton>
                     </div>
                   </div>
                 </article>
@@ -1468,6 +1505,6 @@ function SelectionMark({ selected, multiple = false }: { selected: boolean; mult
   return <span aria-hidden="true" data-checked={selected} className={`ordering-selection-mark grid h-6 w-6 shrink-0 place-items-center border-2 text-sm font-black ${multiple ? "rounded-md" : "rounded-full"} ${selected ? "border-teal-700 bg-teal-700 text-white" : "border-stone-400 bg-white text-transparent"}`}>✓</span>;
 }
 
-function TextField({ className = "mt-3", label, value, maxLength, type = "text", inputMode, autoComplete, pattern, onChange }: { className?: string; label: string; value: string; maxLength: number; type?: string; inputMode?: React.HTMLAttributes<HTMLInputElement>["inputMode"]; autoComplete?: string; pattern?: string; onChange: (value: string) => void }) {
-  return <label className={`${className} block text-xs font-semibold text-stone-600`}>{label}<input type={type} inputMode={inputMode} autoComplete={autoComplete} pattern={pattern} value={value} maxLength={maxLength} onChange={(event) => onChange(event.target.value)} className="form-input mt-1" /></label>;
+function TextField({ className = "mt-3", label, value, maxLength, type = "text", inputMode, autoComplete, pattern, required = false, onChange }: { className?: string; label: string; value: string; maxLength: number; type?: string; inputMode?: React.HTMLAttributes<HTMLInputElement>["inputMode"]; autoComplete?: string; pattern?: string; required?: boolean; onChange: (value: string) => void }) {
+  return <label className={`${className} block text-xs font-semibold text-stone-600`}>{label}<input type={type} inputMode={inputMode} autoComplete={autoComplete} pattern={pattern} required={required} value={value} maxLength={maxLength} onChange={(event) => onChange(event.target.value)} className="form-input mt-1" /></label>;
 }

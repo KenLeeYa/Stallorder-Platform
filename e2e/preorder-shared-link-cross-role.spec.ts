@@ -395,10 +395,11 @@ test.describe("分享連結 PREORDER 同單跨角色", () => {
       retainedProduct,
       retainedProductName,
     ).click();
-    await retainedProduct
+    const configurator = page.getByTestId("qr-product-configuration");
+    await configurator
       .getByRole("radio", { name: new RegExp(noteOptionName, "u") })
       .check();
-    await retainedProduct
+    await configurator
       .getByRole("button", { name: "加入購物車", exact: true })
       .click();
 

@@ -1,5 +1,6 @@
 import "server-only";
 
+import { getPublicEInvoiceCheckoutConfig } from "@/server/e-invoice/checkout-preference-service";
 import { prisma } from "@/lib/prisma";
 import {
   compareConfiguredProductOrder,
@@ -15,7 +16,7 @@ export async function getStaffOrderPageConfiguration(
   includeCatalog: boolean,
 ) {
   const now = new Date();
-  const [assignments, tables, settings, fulfillmentSlotRows] = await Promise.all([
+  const [assignments, tables, settings, fulfillmentSlotRows, invoiceCheckout] = await Promise.all([
     includeCatalog ? prisma.stallProduct.findMany({
       where: {
         stallId,
@@ -169,6 +170,7 @@ export async function getStaffOrderPageConfiguration(
     includeCatalog ? prisma.$queryRaw<Array<{ slots: unknown }>>`
       select public.get_fulfillment_time_slots_raw(${stallId}::uuid, ${now}::timestamptz) as slots
     ` : Promise.resolve([]),
+    includeCatalog ? getPublicEInvoiceCheckoutConfig(stallId) : null,
   ]);
 
   const fulfillmentModules = getStaffFulfillmentModules(settings);
@@ -269,6 +271,7 @@ export async function getStaffOrderPageConfiguration(
       orderAlertRepeatCount: settings?.orderAlertRepeatCount ?? 2,
     },
     catalog: includeCatalog && settings ? {
+      ...(invoiceCheckout ? { invoiceCheckout } : {}),
       products: catalogProducts,
       tables: tables.map(({ floor, ...table }) => ({
         ...table,

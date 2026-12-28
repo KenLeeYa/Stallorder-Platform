@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ authorize: vi.fn(), acquireLease: vi.fn(), findEvent: vi.fn() }));
+const mocks = vi.hoisted(() => ({ recheck: vi.fn(), authorize: vi.fn(), acquireLease: vi.fn(), findEvent: vi.fn() }));
 
 vi.mock("@/lib/audit", () => ({ logEvent: vi.fn() }));
-vi.mock("@/lib/authorization", () => ({ authorizeApiRequest: mocks.authorize }));
+vi.mock("@/lib/authorization", () => ({ authorizeApiRequest: mocks.authorize, canContinueStaffStream: mocks.recheck }));
 vi.mock("@/lib/prisma", () => ({ prisma: { orderEvent: { findFirst: mocks.findEvent } } }));
 vi.mock("@/server/realtime/sse-admission", () => ({ acquireStaffSseLease: mocks.acquireLease }));
 
@@ -16,6 +16,52 @@ describe("kitchen SSE admission", () => {
       principal: { user: { id: "profile-1" } },
       stall: { id: "stall-1" },
     });
+  });
+
+  it("closes before sending a change after access is revoked", async () => {
+    vi.useFakeTimers();
+    const release = vi.fn().mockResolvedValue(undefined);
+    mocks.acquireLease.mockResolvedValue({ allowed: true, release });
+    mocks.findEvent.mockResolvedValueOnce(null).mockResolvedValueOnce({ id: "new" });
+    mocks.recheck.mockResolvedValue(false);
+    const controller = new AbortController();
+    try {
+      const { GET } = await import("./route");
+      const response = await GET(new Request("https://example.test", { signal: controller.signal }), {
+        params: Promise.resolve({ stallSlug: "demo" }),
+      });
+      const reader = response.body!.getReader();
+      await reader.read();
+      expect(new TextDecoder().decode((await reader.read()).value)).toContain("ready");
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(mocks.recheck).toHaveBeenCalledWith(expect.any(Request), "demo", "stall-1", "profile-1", "VIEW_KDS");
+      expect((await reader.read()).done).toBe(true);
+      expect(release).toHaveBeenCalledTimes(1);
+    } finally {
+      controller.abort();
+      vi.useRealTimers();
+    }
+  });
+
+  it("rechecks idle access and releases the lease on authorization errors", async () => {
+    vi.useFakeTimers();
+    const release = vi.fn().mockResolvedValue(undefined);
+    mocks.acquireLease.mockResolvedValue({ allowed: true, release });
+    mocks.findEvent.mockResolvedValue(null);
+    mocks.recheck.mockRejectedValueOnce(new Error("unavailable"));
+    const controller = new AbortController();
+    try {
+      const { GET } = await import("./route");
+      await GET(new Request("https://example.test", { signal: controller.signal }), {
+        params: Promise.resolve({ stallSlug: "demo" }),
+      });
+      await vi.advanceTimersByTimeAsync(15_000);
+      expect(mocks.recheck).toHaveBeenCalledTimes(1);
+      expect(release).toHaveBeenCalledTimes(1);
+    } finally {
+      controller.abort();
+      vi.useRealTimers();
+    }
   });
 
   it("returns 429 without polling when the stream lease is full", async () => {

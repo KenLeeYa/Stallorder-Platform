@@ -16,6 +16,90 @@
 - Release evidence: 無；本項沒有遠端寫入，`vercel.json` cron、正式 env 與資料庫不變。
   正式 VAPID、cron worker、逐攤位 canary 與實機鎖屏送達仍待 KY 決策。
 
+## 2026-12-28 - Draft: isolate the customer entry Preview for #478
+
+- [Preview source policy](GITHUB_PREVIEW_ENVIRONMENT.md) now admits the exact #478 and `feat/app-pwa-customer-entry-20261219` pair in both the workflow and app binding. The four general prefixes, Ready and owner requirements, Preview approval, delivery binding and resource isolation remain unchanged.
+- Runs 1512 and 1513 rejected the source before provider access. Run 1510 used an allowed `codex/` branch. Local regression tests reproduced both gate failures before the fix. Afterward 77 app binding and docs-only tests and 128 Node delivery Preview tests passed.
+- Local candidate only. Hosted validation and cleanup on a freshly synchronized #478 remain unverified. Remove the exception after #478 closes.
+
+## 2026-12-28 - Candidate: refresh the Production Plan for 82a18dac
+
+- [Plan 52133958748](https://github.com/KenLeeYa/Stallorder-Platform/actions/runs/52133958748) failed the source comparison before checking the stale e81dfd6 Primary. Bind the [serving Primary](PRODUCTION_ROLLBACK.md#current-serving-primary) to its settled promotion and require exact Git entries for the two bundle translation files from 9a4af27f. Keep the qualified recovery artifact, config, health and seed pins unchanged.
+- Local verification passed the Git source comparison against ded6d871, changed-file ESLint, typecheck and 288 release and menu tests with one worker after one parallel menu timeout. Regression cases reject the previous promotion and drift in either translation file.
+- Vercel and the live version endpoint confirmed 82a18dac. No new hosted Plan, Apply or Edge deployment. Live QR translation behavior remains unverified.
+
+## 2026-12-27 - Draft: Merchant dashboard refresh and immediate report presets
+
+- The [dashboard and reporting guide](MULTI_STALL_DASHBOARD.md) covers the compact mobile refresh control, the last successful overview timestamp and immediate GET submission across six reports and operating profit. Presets use Asia/Taipei and retain the selected stalls. Custom dates still require confirmation.
+- Local verification passed changed-file ESLint, typecheck, UI audit (355 TSX files) and 42 focused Vitest cases. Isolated Chromium component checks with intercepted responses passed at 320 and 390 px, including the 45-second update across midnight, 44 px refresh control, date navigation and custom confirmation.
+- Playwright discovered nine cases in `e2e/merchant-dashboard-report-presets.spec.ts`. Authenticated E2E remains unverified because the local Supabase configuration and running Docker engine were unavailable. Worktree draft only. No hosted verification or deployment.
+- PR #497 follow-up: the mobile overview test now checks that the single-stall form has no visible stall selector and carries the same hidden stall ID in FormData as the CSV export request. Isolated Chromium checks passed at 320, 390 and 768 px for the form, intercepted export and immediate preset GET. ESLint, typecheck and 18 focused Vitest cases passed. Authenticated Playwright remains blocked by missing local Supabase configuration.
+
+## 2026-12-27 - Candidate: Shared catalog mobile controls (Batch C)
+
+- The [catalog manager](CATALOG_HIERARCHY_TEST_ORDERS_20260907.md) groups translation, CSV and version tools under More on mobile. The batch board displays a single stall as text. Editor switches expose stable names, checked states and visible state labels.
+- Local verification covered 27 focused Vitest cases and a Chromium component fixture with synthetic stalls. At 320, 375 and 390 CSS px the five controls fit one row. Keyboard checks covered disclosure dismissal, focus return and switch state changes.
+- Authenticated Playwright tests remain drafts. No local database was configured for this run. No hosted verification or deployment.
+- PR #496 follow-up: the navigation test opens More when needed and clicks the visible catalog versions link. An isolated Chromium toolbar fixture reproduced the hidden desktop link at 390 px and verified navigation at 320, 375, 390, 768 and 1440 px. The authenticated spec was blocked by missing local Supabase configuration.
+
+## 2026-12-27 - Proposed: Batch A mobile login overflow
+
+- Merchant and Staff [login](LOGIN_BRAND_SCENE_20260909.md) retain document scrolling on short screens. Mobile controls gain scroll margins and the password form uses responsive horizontal padding.
+- Local SSR component fixtures with Google and password enabled passed six Chromium and WebKit layout cases, including 320/390/768px widths and 200% text. Ten focused unit tests passed. A separate WebKit keyboard smoke test failed at the first Tab on the skip link.
+- Draft only. No authenticated session, hosted verification or deployment.
+
+## 2026-12-27 - Candidate: GJ P1 Staff POS and kitchen usability
+
+- [PR scope and exclusions](gj-p1-scope.md) cover held-order confirmations, pending-sync dialogs, 44px Staff POS/KDS actions and [board refresh recovery](KDS_PRODUCTION_BOARD.md). A failed read keeps the current orders visible and offers a read-only retry.
+- Local verification passed changed-file ESLint, typecheck, UI audit across 357 TSX files and 128 Vitest tests across 24 files. Chromium component fixtures covered cancellation of draft replacement, deletion and focus return, both offline guards, board errors and recovery, and sampled button sizes. Authenticated database E2E and physical devices remain unverified.
+- Local candidate based on 82a18dac. No push, merge, Preview or Production deployment. The Production login pages responded and Vercel reported Ready. Protected health required authentication. Backend identity and deployed commit were not verified.
+
+## 2026-12-27 - Candidate: CJ P1-01 through P1-03, localized sets and QR layout
+
+- P1-01: Public menu and QR session catalogs carry translated component names. The [catalog rules](AI_CATALOG_TRANSLATION.md) exclude locales missing side names. Foreign-language set headings use localized numbered labels because groups have no translation field. Traditional Chinese retains merchant headings.
+- P1-02 and P1-03: The tablet menu gives names more space and keeps amounts intact. Narrow configurators put the full cart action below quantity controls.
+- Local verification: Changed-file ESLint, typecheck and UI audit (355 TSX files) passed. Focused Vitest passed 144 tests, including five foreign locales. All 43 Chromium viewport fixture tests passed, including 768px names and prices and the 320×568 set action in six locales.
+- Release evidence: Local candidate only. No live QR order, hosted Edge verification, merge or deployment.
+## 2026-12-27 - Candidate: Delivery and QR language menu
+
+- The shared language listbox now opens above the sticky category row and below the storefront mode header. See [customer ordering UI](UI_UX_SYSTEM_AUDIT.md). The QR language test checks pointer access near the bottom of each available option.
+- Local browser checks reproduced blocked Thai clicks before the fix. With the shared components and simulated overlap, Chromium and WebKit at 320, 390 and 1024 CSS px passed Thai selection, Escape dismissal, stable category placement, sticky scrolling and horizontal overflow checks. Changed-file ESLint, UI audit (355 TSX files) and 60 focused Vitest tests passed.
+- Local only. The database-backed QR test and full delivery page were not run. No push, merge or deployment.
+
+## 2026-12-24 - Candidate: Staff checkout and WebPRNT latency
+
+- Affected surfaces include Staff order POST, checkout approval, WebPRNT agent and bridge. See [print timing pilot](PRINT_TIMING_PILOT.md). Prepare once inside the serializable transaction, avoid a duplicate read of order relations, retain capacity refresh and transactional payment before confirmation, and defer the best-effort success audit. Direct claims may reuse recent bridge health. Schedule the drawer behind printing while retaining FIFO claims, quarantine and manual recovery for unknown results.
+- Verification on local fixtures included delivery HTTP 400 before creation, cash payment, idempotency, confirmation failure, discount policy drift, competing claims, health expiry and invalidation, drawer ordering, lost ACK and native timeout. Focused Vitest passed 311 tests. Chromium and WebKit passed 38 component cases with simulated queue and native callbacks. TypeScript, ESLint and UI audit passed.
+- Release evidence is limited to local candidate work based on 1077ef30. No hosted change, database migration, live transaction test, physical printer test or measured Production latency improvement.
+## 2026-12-24 - Candidate: PR #485 responsive login and storefront ordering (P1-1 through P1-4, P2-1 through P2-6)
+
+- Affected surfaces: [Merchant and Staff login](LOGIN_BRAND_SCENE_20260909.md) use an auto-height card and document scrolling below 1000 CSS px. Wider screens retain the tablet display and internal scrolling. Updated `LOGIN-001` and `QA-LOGIN-01`, toolbar safe-area spacing and the Staff Google hint in six locales.
+- Storefront and shared UI: QR product rows adapt to card width and wrap long names. The product dialog sits outside the query container so the overlay covers the viewport. At heights up to 30rem the header and options scroll together above the cart action. Cart and checkout offsets account for sticky navigation. Also adjusted category and theme touch targets, sold-out contrast, mode guidance, fulfillment time choices and the public 404 home link.
+- Verification: Changed-file ESLint, typecheck, UI audit (353 TSX files) and 139 focused Vitest tests across 10 files passed locally. The 667×320 Chromium regression simulated layout containment, reproduced the card-sized overlay before the fix and verified viewport coverage, last-option visibility and cart button actionability afterward. Native iOS Safari and authenticated login E2E remain unverified.
+- Release evidence: local review fixes on `codex/ui-p1p2-20261224` based on `e6ee3010`. No push, merge, Preview or Production deployment for this revision. No backend, database, payment or printing changes.
+
+## 2026-12-23 - Candidate: Staff delivery contact validation P0
+
+- Affected surfaces: Staff order composer, staff create contract/API, six-locale error mapping, and [delivery order flow](DELIVERY_PLATFORM_ORDER_FLOW.md). Staff-owned DELIVERY requires a trimmed, valid 6–30-character phone and 1–300-character address before transaction for ASAP/scheduled and pay-now/pay-later. Invalid contacts return HTTP 400 with a specific safe code and request ID; no raw customer input is logged. Keep takeout/dine-in and provider-imported contact-free behavior; no migrations, permission, provider, payment or printing changes.
+- Verification: red tests reproduced the optional-contact and message-map defects; final focused Vitest suite passed 46/46 across 7 files. Added route-side assertions before entitlement/create plus browser/API matrix in the existing synthetic Staff E2E suite. Local full-suite run and hosted CI/E2E are separate evidence; cloud has no Docker for local isolated DB E2E.
+- Release evidence: candidate based on main c0f9dcdc; draft PR only. Production incident 12/23 14:13/14:17 (Taipei), SQLSTATE 23514, orders_delivery_fields_check. No Preview approval, merge, deployment or production DB changes.
+
+## 2026-12-19 — Candidate: APP-PWA-D6A-20261219 PWA 與顧客未登入入口
+
+- Status: 本機候選；尚未 commit、部署或執行實機驗收。
+- Affected surfaces: `/launch`、顧客安裝提示、最近店家、全站公開店面 route tracker、
+  PWA manifest／Service Worker 契約測試，以及 `e2e/login-smoke.spec.ts`。
+- Behavior: 未登入 PWA 起點改落顧客入口，不撞商家登入牆；已登入角色導向不變。
+  manifest 與 SW 既有正確實作不重寫，補上欄位與敏感回應不快取驗證。安裝提示新增
+  七天冷卻與 iOS 手動說明；最近店家只存三個公開店碼。
+- Detail: [APP 階段 1：PWA 與 D6A 顧客入口](OFFLINE_POS_ARCHITECTURE.md#app-階段-1pwa-與-d6a-顧客入口)。
+- Verification: targeted Vitest 53 項通過，typecheck 通過，lint 0 errors／8 個既有 warnings。
+  全庫 Vitest 3,873 項通過、199 項略過、3 項失敗；其中 browser fixture 上層目錄存取與
+  Git dubious ownership 為 sandbox 限制，dependency-security 逾時案例單獨重跑 35 項通過。
+  Playwright 已收錄 4 個本項案例，但本機 webServer 於 120 秒 timeout，執行狀態 `BLOCKED`。
+  Android 平板安裝、鎖屏、藍牙及正式環境驗證均為 `NOT_RUN`。
+- Release evidence: 無；本項沒有遠端寫入或正式環境設定變更。
+
 ## 2026-12-17 - Candidate: vite critical audit fix (GHSA-p4f5-76q4-ffq7)
 
 - Affected surfaces: `package.json` overrides and `package-lock.json` only. The `vite` override moves 8.2.4 -> 8.2.6, the first fixed 8.2-line release published to npm (the advisory floor 8.2.5 was never published to npm), clearing critical GHSA-p4f5-76q4-ffq7 / CVE-2026-140097 (network-exposed Vite dev server RCE, affected 8.2.0-8.2.4) that failed the PR #477 verify Dependency audit step. The lockfile diff stays inside the vite/rolldown tree: rolldown 1.2.7 -> 1.2.19 (carries the Rolldown 1.2.17 fix), @rolldown/pluginutils 1.0.1 -> 1.1.2, @oxc-project/types 0.148.0 -> 0.156.0, @napi-rs/wasm-runtime 1.1.6 -> 1.2.6, plus the new @rolldown/binding-wasm32-wasi optional binding. Vite is a dev-only transitive dependency of vitest/@vitest/mocker; no production runtime code changes.
@@ -611,3 +695,56 @@ Implemented locally. Each review action owns its draft. Approval, rejection, pla
 狀態為本機候選版，基線為 4abd5365。店員平板以精簡摘要更新佇列，偵測新待印單後喚醒列印。每批最多接續五張，逐張領取與確認。商戶功能列標示切換進度，商品編輯並行載入程式和資料，供應狀態共用計時器。報表總覽按日及週分組，先傳送已授權的總計，再補上時段與取消分析。詳見 [整合列印中心](INTEGRATED_PRINT_CENTER.md) 與 [效能預算](PERFORMANCE_BUDGETS.md)。
 
 本機驗證涵蓋列印 API、前景及背景狀態、成功回報遺失、連續出單、選單回饋、商品供應狀態與報表串流。WebPRNT 模擬測試在 Chromium 和 WebKit 共通過 28 例。Next.js 建置通過。Vitest 首輪有失敗，分批重跑失敗檔案後通過，另有兩個跳過的測試檔。本機結果不包含實體出紙、兩台平板的現場聯測或受保護環境驗收。未推送或發布。
+
+## 2026-12-25 — Batch 3 限流、成員停權與後端角色
+
+基準為 1077ef30。[S2-01](SECURITY.md) 與 [S3-01](OFFLINE_SECURITY.md) 為本機候選版。
+Next.js 限流器縮小 scope 鎖使用範圍，成員 PATCH 在交易內撤銷相應 Permit，訂單與廚房 SSE 重新查核授權。
+[S1-01](MULTI_STALL_RLS.md) 狀態為 Proposed，僅記錄角色風險及驗收程序。
+
+本機相關 Vitest 19 檔 83 例通過。獨立 PostgreSQL 17.12 簡化資料表驗證 20 次競爭放行 5 次、
+8 次租約競爭取得 2 筆、9,999 筆下 8 個新 key 僅新增 1 筆、有效 key 不等待 scope 鎖及清理上限。
+尚未驗證完整 Supabase、實機離線與正式連線角色。無 migration、遠端異動或發布。
+
+## 2026-12-25 — Candidate · StallOrder batch 1 UX
+
+- UX4-01：列印中心改用遮罩欄位。取消或按 Esc 不送授權請求。詳見 [手動開錢櫃](INTEGRATED_PRINT_CENTER.md)。
+- UX4-02：共用登出按鈕先確認，保留離線待同步檢查。網路例外或非成功回應顯示本地化錯誤並允許重試。
+- UX2-01：KDS 完成品項或整單前先核對單號，取消不送 PATCH。背景讀取失敗保留原畫面並顯示警示，讀取成功後清除。開始製作及原有狀態轉換不變。
+- 本機驗證通過。變更檔 ESLint、typecheck、ui:audit（353 個 TSX 檔）、相關 Vitest（12 檔 96 例）。Chromium 元件測試使用模擬 API 和印表機，涵蓋取消、重試及輪詢恢復。尚未執行資料庫整合 E2E 或實體錢櫃驗證。
+- 發布狀態僅限本機候選，基準為 1077ef30。未推送、合併或部署。
+
+## 2026-12-25 — Candidate · PR 488 操作確認
+
+- UX4-02、UX2-01：登出、[KDS 品項及整單完成](KDS_PRODUCTION_BOARD.md) 共用 ExperienceDialog。兩個操作鍵最小高度為 56 px，取消預設取得焦點，保留鍵盤循環、關閉後焦點返回、離線檢查及原有請求內容。
+- 本機驗證：變更檔 ESLint、typecheck、ui:audit（354 個 TSX 檔）及 diff 檢查通過。Vitest 首輪 4,072 例通過、9 例跳過，3 個檔案在關閉瀏覽器時逾時，原逾時設定下以單一 worker 重跑這 3 檔，93 例全部通過。
+- Chromium 元件測試使用模擬 API，在 320、390、768、1440 px 驗證按鈕尺寸、焦點、取消及確認請求，另驗證離線阻擋、登出失敗及重試。已更新 Playwright 案例，未跑資料庫整合或 Staging E2E。
+- 僅限本機候選，基準 54084967。未推送、合併或部署。
+
+## 2026-12-25 — 店員取消訂單與 POS 發票偏好（S1-02、UX1-01、UX1-02）
+
+狀態為本機候選版，基線為 1077ef30。已完成訂單如有已付款或待對帳紀錄，查詢面板和 API 均阻擋直接取消。具現金交班權限的店員可從現金付款訂單前往交班頁，核對原付款後另行退款。進行中訂單的取消視窗提醒退款與發票處理，必填欄位只限制確認，不妨礙返回。
+
+線上 POS 建單沿用電子發票設定、選項驗證及載具加密。買受人偏好與訂單一起寫入，不存入草稿，已選填時禁止轉成離線單。詳見 [付款操作手冊](PAYMENT_RUNBOOK.md)。
+
+本機驗證涵蓋 QA-ORD-03 與 QA-INV-01 的相關案例。Vitest 分批通過 311 例，含 Chromium 模擬操作、付款競爭更新及發票偏好測試。型別與 UI 控制項稽核通過。全專案 ESLint 有 8 個警告、0 個錯誤。未驗證真實資料庫交易、金流退款或發票開立、作廢與折讓。未推送、合併或部署。
+
+## 2026-12-26 — Batch 3 滿額租約與停權邊界
+
+本機候選版。[S2-01](SECURITY.md) 對快照中已滿額的有效租約直接拒絕。
+[S3-01](OFFLINE_SECURITY.md) 補記停權與簽發交錯的風險，尚待真實帳號與離線裝置驗證。
+[S1-01](MULTI_STALL_RLS.md) 仍為 Proposed，新增有效角色的唯讀檢查，未變更角色或政策。
+
+隔離 PostgreSQL 17.12 簡化資料表以 Prisma 執行實際限流器。持有 scope 鎖時，
+16b08792 等待 1.2 秒仍未返回，本版在解鎖前拒絕且計數不變。租約取得 2/8，
+請求放行 5/20，剩一個名額時新增 1/8，清理 100/120。相關 Vitest 14 檔 55 例通過。
+未驗證正式連線角色或實際負載。無 migration、遠端變更或發布。
+
+## 2026-12-27 - Candidate: print first, then one cash drawer command per checkout
+
+- PR #498 follow-up on f3553dc9. A poll could finish printing before the foreground checkout response and acknowledge the ticket without drawer consent. Pay-now, single and merged cash checkouts now coordinate that acknowledgement within the existing 60-second window. Only a matching committed SUCCESS claim permits one kick before later tickets. The catalog E2E helper now waits for the management entry or toolbar after reload and reveals collapsed translation and CSV controls where needed.
+- Follow-up checks passed locally. The poll race reproduced before the fix. Chromium and WebKit passed 64 simulated WebPRNT cases including delayed SUCCESS and unknown print results. Vitest passed 155 cases across 10 files. ESLint, typecheck and UI audit passed. A delayed-render Chromium fixture reproduced the old navigation timeout and passed after the fix at 375 and 1280 px. Five catalog specs listed 11 tests. Authenticated Supabase E2E and CI remain unverified.
+- KY's decision covers staff pay-now, single and merged-table cash checkout, WebPRNT claim and SUCCESS, offline import audit and [operator recovery](INTEGRATED_PRINT_CENTER.md). The first eligible ticket from this transaction now precedes the drawer and remaining tickets. Existing print jobs and append-only audit IDs scope one claim to the payment or checkout group. No schema change or migration. Offline, no-ticket and interrupted checkouts require manual handling. An uncertain send is never automatically replayed.
+- Local verification on base 55b28e0e reproduced the prior batch delay in both event orders. Changed-file ESLint, typecheck, UI audit (357 TSX files), git diff --check, 564 focused Vitest cases across 29 files including delivery HTTP 400 and 48 staff-entry browser cases passed. The isolated WebPRNT suite passed 60 Chromium/WebKit cases with simulated API and native callbacks. The suite and timing runbook were checked for obsolete batch-drain expectations.
+- Unverified: live PostgreSQL transaction and trigger binding, authenticated multi-device checkout, real Star/iPad/drawer behavior and Production latency. Proposed targets only: warm single click-to-paper p50 ≤ 2.0 s / p95 ≤ 3.0 s, recorded SUCCESS to drawer command ≤ 0.4 / 0.8 s, click-to-open ≤ 3.0 / 4.0 s, zero duplicate paper or drawer actions. Database idempotency cannot prove physical exactly-once behavior.
+- Local draft only. No migration applied, push, PR creation, merge, deployment or Production access.

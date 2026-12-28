@@ -6,6 +6,7 @@ import { authorizeOrganizationApiRequest } from "@/lib/authorization";
 import { validateCsrf } from "@/lib/csrf";
 import { readJson } from "@/lib/http";
 import { prisma } from "@/lib/prisma";
+import { revokeMembershipPermits } from "@/server/offline/revoke-membership-permits";
 import { hashClientIp } from "@/lib/security";
 
 const membershipUpdateSchema = z.object({
@@ -108,11 +109,16 @@ export async function PATCH(request: Request, context: RouteContext) {
         });
         if (ownerCount <= 1) throw new Error("LAST_OWNER_REQUIRED");
       }
-      return transaction.organizationMembership.update({
+      const updated = await transaction.organizationMembership.update({
         where: { id: existing.id },
         data: { role: parsed.data.role, isActive: parsed.data.isActive, allStalls: nextAllStalls },
         include: { profile: { select: { id: true, email: true, displayName: true } } },
       });
+      if (!updated.isActive || !existing.isActive || updated.role !== existing.role
+        || updated.allStalls !== existing.allStalls) {
+        await revokeMembershipPermits(transaction, { organizationId, profileId: updated.profileId });
+      }
+      return updated;
     });
 
     await recordAuditEvent({

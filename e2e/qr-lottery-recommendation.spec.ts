@@ -245,8 +245,9 @@ test("接受需客製商品推薦後開啟規格視窗，但不先加入購物�
     .getByRole("button", { name: "接受推薦", exact: true })
     .click();
 
-  const product = page.getByRole("article").filter({ hasText: "客製雞排" });
-  const configuration = product.getByRole("dialog", { name: "客製雞排" });
+  const configuration = page
+    .getByTestId("qr-product-configuration")
+    .and(page.getByRole("dialog", { name: "客製雞排" }));
   await expect(configuration).toBeVisible();
   await expect(configuration).toBeFocused();
   await expect(

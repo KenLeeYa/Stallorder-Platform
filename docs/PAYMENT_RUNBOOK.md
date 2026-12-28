@@ -46,6 +46,12 @@ Never mark an API-connected payment `PAID` from a browser return, screenshot, cl
 - Browser return later reads the canonical transaction/Order state.
 - Do not create a second payment session.
 
+## Staff POS and completed orders
+
+- Online Staff POS can collect an optional invoice preference at order creation when the existing checkout flags, merchant policy and provider capabilities allow it. Save the preference with the order. It does not issue an invoice. Do not copy buyer data to saved drafts or fall back to offline creation with a preference selected. After a lost response, check the order before retrying.
+- A completed order with either payment status marked `PAID` or `PENDING_RECONCILIATION` cannot be cancelled. Resolve payment first. For eligible cash payments, open 現金交班, choose 現金退款, verify the original payment, and record the reason and required authorization. For other tenders use the applicable reconciliation process.
+- Check the cash ledger and any invoice void or allowance separately. Refresh order history before an authorized cancellation. Cancelling an active order does not issue a refund.
+
 ## Refund
 
 1. Require an authorized role and recent authenticated session.

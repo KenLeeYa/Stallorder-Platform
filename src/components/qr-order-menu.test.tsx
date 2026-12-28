@@ -1,6 +1,7 @@
 import { createRef, type ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+import { localizedBundleChoiceLabel } from "@/lib/product-bundle-selection";
 import { qrOrderMessages } from "@/lib/qr-order-i18n";
 import { QrOrderMenu } from "./qr-order-menu";
 
@@ -106,11 +107,35 @@ describe("QrOrderMenu presentation", () => {
     expect(html).toContain('data-testid="best-seller-badge"');
     expect(html).toContain('data-testid="discount-ineligible-badge"');
     expect(html).toContain('grid-cols-[56px_minmax(0,1fr)]');
-    expect(html).toContain('sm:grid-cols-[80px_minmax(0,1fr)_auto]');
+    expect(html).toContain('@min-[26rem]:grid-cols-[80px_minmax(0,1fr)_auto]');
     expect(html).toContain('data-testid="qr-open-product-configurator"');
     expect(html).toContain("min-h-14 min-w-32");
     expect(html).toContain(baseProps.copy.upsellChooseOptions);
     expect(html).toContain(baseProps.copy.cartProductQuantity(2));
+  });
+
+  it.each([
+    ["en", "Fried egg"], ["ja", "目玉焼き"], ["ko", "달걀 프라이"],
+    ["vi", "Trứng ốp la"], ["th", "ไข่ดาว"],
+  ] as const)("localizes required set choices in %s", (locale, name) => {
+    const group = product.bundleChoiceGroups[0];
+    const option = { ...group.options[0], quantity: 2, translations: [{ locale, name }] };
+    const html = renderMenu({
+      locale,
+      copy: qrOrderMessages[locale],
+      visibleProducts: [{
+        ...product, kind: "BUNDLE", noteGroups: [],
+        bundleChoiceGroups: [{ ...group, minSelections: 1, options: [option] }],
+      }],
+      configuringProductId: product.id,
+      productDrafts: { meal: { quantity: 1, noteOptionIds: [], bundleChoiceIds: [] } },
+      bundleChoiceLabel: (choice) => localizedBundleChoiceLabel(choice, locale),
+    });
+    expect(html).toContain(qrOrderMessages[locale].bundleGroup);
+    expect(html).toContain("1 *");
+    expect(html).toContain(`${name} × 2`);
+    expect(html).not.toContain(group.name);
+    expect(html).not.toContain(option.componentProductName);
   });
 
   it("preserves the product configuration dialog contract and required-selection state", () => {

@@ -108,7 +108,8 @@ test("本機 QR 外帶可修改原訂單並由顧客取消", async ({ page }) =>
 
   const product = page.getByRole("article").filter({ hasText: "香酥雞排" });
   await qrProductSelectionControl(product, "香酥雞排").click();
-  await product
+  await page
+    .getByTestId("qr-product-configuration")
     .getByRole("button", { name: "加入購物車", exact: true })
     .click();
   await page.getByTestId("qr-mobile-cart-summary").click();
@@ -383,7 +384,10 @@ test("本機外帶自取修改訂單會保留顧客姓名與手機", async ({ pa
 
   const product = page.getByRole("article").filter({ hasText: "香酥雞排" });
   await qrProductSelectionControl(product, "香酥雞排").click();
-  await product.getByRole("button", { name: "加入購物車", exact: true }).click();
+  await page
+    .getByTestId("qr-product-configuration")
+    .getByRole("button", { name: "加入購物車", exact: true })
+    .click();
   await page.getByTestId("qr-mobile-cart-summary").click();
   await page
     .getByTestId("qr-cart-panel")

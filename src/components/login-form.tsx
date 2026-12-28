@@ -157,7 +157,7 @@ export function LoginForm({
           </div>
           <p className="mt-3 text-center text-xs leading-5 text-stone-600">
             {legacyGoogleEnabled && oauthProviders.length === 0
-              ? t("login.oauth.legacyHint")
+              ? t(audience === "STAFF" ? "login.staff.googleHint" : "login.oauth.legacyHint")
               : t("login.oauth.linkedHint")}
           </p>
         </>
@@ -197,7 +197,7 @@ export function LoginForm({
           }}
           className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-2xl border border-stone-200 bg-white p-0 text-stone-950 shadow-2xl backdrop:bg-stone-950/70"
         >
-          <form onSubmit={submit} className="p-6">
+          <form onSubmit={submit} className="px-[min(1.5rem,6vw)] py-6">
             <div className="flex items-start justify-between gap-4">
               <div>
                 <h2 id="password-login-title" className="text-xl font-semibold">{t("login.passwordDialog.title")}</h2>

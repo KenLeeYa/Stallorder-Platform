@@ -74,14 +74,14 @@ beforeAll(async () => {
 }, 60_000);
 afterAll(async () => { await browser?.close(); });
 
-async function mount(screen: string, theme: string, width = 390) {
+async function mount(screen: string, theme: string, width = 390, locale = "zh-TW") {
   const page = await browser.newPage({ viewport: { width, height: 844 }, locale: "zh-TW", colorScheme: theme as "light" | "dark" });
   page.setDefaultTimeout(4000);
   page.on("pageerror", error => console.error(error.message));
   await page.context().route("**/*", r => r.abort());
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: width >= 1024 ? {} : insets });
-  await page.setContent('<!doctype html><html lang="zh-TW" data-theme="' + theme + '" data-interface-mode="' +
+  await page.setContent('<!doctype html><html lang="' + locale + '" data-theme="' + theme + '" data-interface-mode="' +
     (screen === "merchant" ? "senior" : "standard") + '"><body data-screen="' + screen +
     '" class="bg-stone-50 text-stone-950"><div id="root"></div></body></html>');
   await page.addStyleTag({ content: css });
@@ -217,6 +217,89 @@ it("keeps the QR product options header and pinned footer in the safe area", asy
     await sheet.waitFor();
     expect((await sheet.boundingBox())!.y).toBeGreaterThanOrEqual(47);
     expect(await sheet.locator("footer button").last().evaluate(el => el.getBoundingClientRect().bottom)).toBeLessThanOrEqual(810);
+  } finally { await page.close(); }
+});
+
+it.each(Object.keys(qrOrderMessages))("shows the full set action at 320px in %s", async locale => {
+  const page = await mount("meal", "light", 320, locale);
+  try {
+    await page.setViewportSize({ width: 320, height: 568 });
+    const action = page.locator("#qr-product-action-set");
+    expect(await action.textContent()).toBe(qrOrderMessages[locale as keyof typeof qrOrderMessages].addToCart);
+    expect(await action.locator("span").evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await action.click({ trial: true });
+  } finally { await page.close(); }
+});
+
+it.each([[568, 320], [667, 320], [1440, 844]])("keeps QR options and add-to-cart reachable at %i×%i", async (width, height) => {
+  const page = await mount("customize", "light", width);
+  try {
+    await page.setViewportSize({ width, height });
+    // Reproduce browsers where inline-size query containers imply layout containment.
+    await page.addStyleTag({ content: '[class~="@container"] { contain: layout }' });
+    const sheet = page.getByTestId("qr-product-configuration");
+    const overlay = await sheet.locator("..").boundingBox();
+    expect(overlay).toMatchObject({ x: 0, y: 0, width, height });
+    const footer = sheet.locator("footer");
+    const add = footer.locator("button").last();
+    const initial = (await add.boundingBox())!;
+    const option = sheet.getByTestId("qr-configurator-option").last();
+    await option.scrollIntoViewIfNeeded();
+    const last = (await option.boundingBox())!;
+    expect(last.y).toBeGreaterThanOrEqual(width >= 1024 ? 0 : insets.top);
+    expect(last.y + last.height).toBeLessThanOrEqual((await footer.boundingBox())!.y);
+    const bounds = (await add.boundingBox())!;
+    expect(bounds.y).toBeCloseTo(initial.y);
+    expect(bounds.y).toBeGreaterThanOrEqual(0);
+    expect(bounds.y + bounds.height).toBeLessThanOrEqual(height);
+    await add.click({ trial: true });
+  } finally { await page.close(); }
+});
+
+it.each([320, 390, 768, 844])("keeps QR names and controls readable at %ipx", async width => {
+  const page = await mount("storefront", "light", width);
+  try {
+    if (width === 844) await page.setViewportSize({ width, height: 390 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    expect((await page.locator("#qr-product-rice h3").first().boundingBox())!.width).toBeGreaterThanOrEqual(120);
+    expect((await page.getByTestId("qr-category-navigation").locator("a").first().boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    const toggle = (await page.getByTestId("theme-toggle").boundingBox())!;
+    expect(Math.min(toggle.width, toggle.height)).toBeGreaterThanOrEqual(44);
+    if (width === 768) {
+      const title = page.locator("#qr-product-rice h3").first();
+      await title.evaluate(el => { el.textContent = "招牌炭烤雞腿便當搭配季節限定蔬菜"; });
+      expect(await title.evaluate(el => el.clientHeight <= parseFloat(getComputedStyle(el).lineHeight))).toBe(true);
+      const line = page.getByTestId("qr-cart-line").first();
+      const name = line.locator("h3");
+      await name.evaluate(el => { el.textContent = "ExtraLongSignatureChickenSandwichWithFries"; });
+      expect(await name.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+      const amount = line.locator("strong");
+      await amount.evaluate(el => { el.textContent = "NT$ 1,234,567"; });
+      expect(await amount.evaluate(el => el.clientHeight <= parseFloat(getComputedStyle(el).lineHeight))).toBe(true);
+    }
+    if (width >= 768) {
+      await page.addStyleTag({ content: "body { padding-bottom: 120vh }" });
+      const heading = page.getByTestId("qr-checkout-panel").locator("h3").first();
+      await heading.evaluate(el => el.scrollIntoView());
+      const nav = (await page.getByTestId("storefront-mode-nav").boundingBox())!;
+      expect((await heading.boundingBox())!.y).toBeGreaterThanOrEqual(nav.y + nav.height);
+    }
+  } finally { await page.close(); }
+});
+
+it.each([320, 390, 768, 844, 1440])("fits the staff delivery time choices at %ipx", async width => {
+  const page = await mount("composer", "light", width);
+  try {
+    await page.getByRole("button", { name: "外送", exact: true }).click();
+    const scheduled = page.getByText("指定送達時間", { exact: true });
+    expect(await scheduled.evaluate(label => {
+      const range = document.createRange();
+      range.selectNodeContents(label.lastChild!);
+      return range.getClientRects().length;
+    })).toBe(1);
+    await scheduled.click();
+    await page.getByTestId("staff-delivery-fulfillment-time-fields").waitFor();
+    expect(await page.getByTestId("staff-order-menu-panel").evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   } finally { await page.close(); }
 });
 

@@ -50,6 +50,8 @@ test("QR 點餐語言選單的所有語系都有對應國旗", async ({ page, re
     const option = page.getByRole("option", { name: expected.label, exact: true });
     const flag = option.locator(`[data-locale-flag="${expected.locale}"]`);
     await expect(option).toBeVisible();
+    // A sticky category row can cover the bottom of an otherwise visible option.
+    await option.click({ trial: true, position: { x: 16, y: 36 } });
     await expect(flag).toHaveAttribute("src", new RegExp(expected.flagPath.replace("/", "\\/")));
   }
   await page.locator('[role="listbox"]').screenshot({ path: testInfo.outputPath("qr-language-flags.png") });

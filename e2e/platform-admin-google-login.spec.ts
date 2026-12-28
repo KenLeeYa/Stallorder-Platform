@@ -121,6 +121,7 @@ test.describe("Staging 平台管理員 Google 登入", () => {
       && response.request().method() === "POST"
     ));
     await page.getByRole("button", { name: "登出", exact: true }).click();
+    await page.getByRole("dialog", { name: "確定要登出嗎？" }).getByRole("button", { name: "登出", exact: true }).click();
     expect((await logoutResponse).status()).toBe(200);
     await expect(page).toHaveURL(/\/login$/);
     expect(await prisma.authSession.count({

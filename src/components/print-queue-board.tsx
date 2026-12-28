@@ -52,6 +52,8 @@ export function PrintQueueBoard({ stall, initialState }: {
   const { locale, t } = useOperationsLocale();
   const [state, setState] = useState(initialState);
   const [activePrinterId, setActivePrinterId] = useState<string | null>(null);
+  const drawerDialog = useRef<HTMLDialogElement>(null);
+  const drawerPrinterId = useRef<string | null>(null);
   const [printingJobId, setPrintingJobId] = useState<string | null>(null);
   const [systemPrintContent, setSystemPrintContent] = useState("");
   const [busy, setBusy] = useState(false);
@@ -275,14 +277,20 @@ export function PrintQueueBoard({ stall, initialState }: {
   }, [printEnvironment, sendHeartbeat, stall.slug, t]);
 
   const openCashDrawer = useCallback(async (printer: PrinterView) => {
-    if (printer.connectionType !== "WEBPRNT_BLUETOOTH" || activePrinterId !== printer.id) {
+    drawerPrinterId.current = printer.id;
+    drawerDialog.current?.showModal();
+  }, []);
+
+  async function authorizeCashDrawer(form: HTMLFormElement) {
+    const printer = activePrinter;
+    const managerAuthorizationCode = String(new FormData(form).get("code") ?? "").trim();
+    form.reset();
+    drawerDialog.current?.close();
+    if (!printer?.isEnabled || printer.connectionType !== "WEBPRNT_BLUETOOTH" || drawerPrinterId.current !== printer.id) {
       setMessageKind("error");
       setMessage(t("print.drawer.selectPrinter"));
       return;
     }
-    const authorizationInput = window.prompt(t("print.drawer.codePrompt"));
-    if (authorizationInput === null) return;
-    const managerAuthorizationCode = authorizationInput.trim();
     const authorized = await run({
       operation: "AUTHORIZE_CASH_DRAWER",
       printerId: printer.id,
@@ -299,7 +307,7 @@ export function PrintQueueBoard({ stall, initialState }: {
       setMessageKind("error");
       setMessage(starWebPrntErrorMessage(t, error));
     }
-  }, [activePrinterId, run, stall.slug, t]);
+  }
 
   const startPrint = useCallback(async (job: PrintJobView, selectedPrinter?: PrinterView | null) => {
     const printer = selectedPrinter ?? activePrinter;
@@ -453,6 +461,22 @@ export function PrintQueueBoard({ stall, initialState }: {
     {!state.printModuleEnabled ? <p className="mt-5 border-y border-amber-300 bg-amber-50 px-3 py-3 text-sm text-amber-900 print:hidden">{t("print.moduleDisabled")}</p> : null}
     {printEnvironment === "STAR_WEBPRNT" ? <p data-testid="webprnt-connection-status" className={`mt-4 flex items-center gap-2 border-y px-3 py-3 text-sm font-medium print:hidden ${webPrntScriptReady && activeConnectionType === "WEBPRNT_BLUETOOTH" && !webPrntBridgeMessage ? "border-emerald-300 bg-emerald-50 text-emerald-900" : "border-amber-300 bg-amber-50 text-amber-900"}`}><Bluetooth className="h-4 w-4 shrink-0" />{webPrntBridgeMessage || (webPrntScriptReady ? activeConnectionType === "WEBPRNT_BLUETOOTH" ? t("print.device.detected", { printer: activePrinter?.name ?? "" }) : t("print.agent.checking") : webPrntScriptFailed ? t("print.bluetooth.bridgeFailed") : t("print.bluetooth.bridgeLoading"))}</p> : null}
     {printEnvironment === "IOS_SAFARI" ? <div className="mt-4 border-y border-amber-300 bg-amber-50 px-3 py-3 text-sm text-amber-950 print:hidden"><p>{t("print.bluetooth.safariHint")}</p>{webPrntLaunchHref ? <a href={webPrntLaunchHref} className="mt-2 inline-flex min-h-10 items-center gap-2 rounded-md bg-stone-900 px-3 font-semibold text-white"><Bluetooth className="h-4 w-4" />{t("print.bluetooth.openBrowser")}<ExternalLink className="h-4 w-4" /></a> : null}</div> : null}
+    <dialog ref={drawerDialog} aria-label={t("print.drawer.open")} onClose={(event) => event.currentTarget.querySelector("form")?.reset()} className="m-auto w-[min(24rem,92vw)] rounded-xl bg-white p-5 text-stone-900 backdrop:bg-black/50">
+      <form onSubmit={(event) => {
+        event.preventDefault();
+        void authorizeCashDrawer(event.currentTarget);
+      }}>
+        <h2 className="text-lg font-semibold">{t("print.drawer.open")}</h2>
+        <label className="mt-3 block text-sm">
+          {t("print.drawer.codePrompt")}
+          <input type="password" name="code" inputMode="numeric" maxLength={8} autoComplete="one-time-code" className="mt-2 block h-11 w-full rounded-md border border-stone-400 px-3 text-base focus:ring-2 focus:ring-teal-700" />
+        </label>
+        <div className="mt-4 flex justify-end gap-3">
+          <button type="button" onClick={() => drawerDialog.current?.close()} className="min-h-11 rounded-md border border-stone-300 px-4">{t("common.cancel")}</button>
+          <button type="submit" disabled={busy} className="min-h-11 rounded-md bg-teal-800 px-4 text-white disabled:opacity-50">{t("common.confirm")}</button>
+        </div>
+      </form>
+    </dialog>
     {message ? <SettingsFeedbackDialog message={message} kind={messageKind} onClose={() => setMessage("")} /> : null}
 
     <PrintCenterSettings state={state} busy={busy} activePrinterId={activePrinterId} onRun={run} onTakeOver={takeOverPrinter} onTest={testPrinter} onOpenCashDrawer={openCashDrawer} />

@@ -142,16 +142,42 @@ export function starWebPrntLaunchUrl(target: string) {
   return `webprnt://starmicronics.com/open?url=${encodeURIComponent(url.toString())}`;
 }
 
+// Keep the native slot across the ticket callback, durable SUCCESS and drawer.
+// Every caller still goes through sendStarWebPrntRequest's quarantine check.
+const reservations = new WeakMap<Window, Promise<void>>();
+const drawerCommand = '<peripheral channel="1" on="200" off="200"></peripheral>';
+
+export async function withStarCheckout<T>(run: (slot: {
+  ticket: (data: string, timing?: BridgeTiming) => Promise<StarWebPrntResponse>;
+  drawer: (timing?: BridgeTiming) => Promise<StarWebPrntResponse>;
+}) => Promise<T>): Promise<T> {
+  if (typeof window === "undefined") throw new StarWebPrntError("NOT_STAR_BROWSER");
+  const previous = reservations.get(window);
+  let release!: () => void;
+  const reservation = new Promise<void>(resolve => { release = resolve; });
+  reservations.set(window, reservation);
+  try {
+    if (previous) await previous;
+    return await run({
+      ticket: (data, timing) => sendStarWebPrntRequest(buildStarWebPrntRequest(data), 30_000, timing),
+      drawer: timing => sendStarWebPrntRequest(drawerCommand, 10_000, timing),
+    });
+  } finally {
+    if (reservations.get(window) === reservation) reservations.delete(window);
+    release();
+  }
+}
+
 export async function printWithStarWebPrnt(dataBase64: string, timeout = 30_000, timing?: BridgeTiming) {
-  return sendStarWebPrntRequest(buildStarWebPrntRequest(dataBase64), timeout, timing);
+  return withStarCheckout(() => sendStarWebPrntRequest(buildStarWebPrntRequest(dataBase64), timeout, timing));
 }
 
 export async function probeStarWebPrnt(timeout = 5_000, timing?: BridgeTiming) {
-  return sendStarWebPrntRequest('<text encoding="utf-8"></text>', timeout, timing);
+  return withStarCheckout(() => sendStarWebPrntRequest('<text encoding="utf-8"></text>', timeout, timing));
 }
 
 export async function openStarCashDrawer(timeout = 10_000, timing?: BridgeTiming) {
-  return sendStarWebPrntRequest('<peripheral channel="1" on="200" off="200"></peripheral>', timeout, timing);
+  return withStarCheckout(() => sendStarWebPrntRequest(drawerCommand, timeout, timing));
 }
 
 function markBridgeTiming(timing: BridgeTiming | undefined, stage: Parameters<BridgeTiming>[0]) {
@@ -162,7 +188,15 @@ function markBridgeTiming(timing: BridgeTiming | undefined, stage: Parameters<Br
 // Star's iOS bridge has one callback slot per URL and no native timeout.
 // Serialize callers, and never reuse that slot after an ambiguous timeout until
 // the actual callback arrives (or the page is reloaded). No ticket is replayed.
-const bridgeStates = new WeakMap<Window, { active: Promise<StarWebPrntResponse> | null; quarantined: boolean }>();
+const bridgeStates = new WeakMap<Window, { active: Promise<StarWebPrntResponse> | null; quarantined: boolean; health?: { at: number } }>();
+
+// Identity changes on every send, including manual operations on the same bridge.
+export function recentStarHealth() {
+  const bridge = bridgeStates.get(window);
+  if (!bridge?.health || bridge.active || bridge.quarantined || !isStarWebPrntSdkReady()) return null;
+  const age = performance.now() - bridge.health.at;
+  return age >= 0 && age < 5_000 ? bridge.health : null;
+}
 
 async function sendStarWebPrntRequest(request: string, timeout: number, timing?: BridgeTiming) {
   if (typeof window === "undefined"
@@ -179,6 +213,7 @@ async function sendStarWebPrntRequest(request: string, timeout: number, timing?:
   }
   while (bridge.active) await bridge.active.catch(() => undefined);
   if (bridge.quarantined) throw new StarWebPrntError("BRIDGE_UNRESPONSIVE");
+  bridge.health = undefined;
   markBridgeTiming(timing, "bridge_slot");
   const state = bridge;
 
@@ -238,7 +273,9 @@ async function sendStarWebPrntRequest(request: string, timeout: number, timing?:
   });
   state.active = pending;
   try {
-    return await pending;
+    const response = await pending;
+    state.health = { at: performance.now() };
+    return response;
   } finally {
     if (state.active === pending) state.active = null;
   }

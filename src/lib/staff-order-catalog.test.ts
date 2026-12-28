@@ -8,6 +8,10 @@ const database = vi.hoisted(() => ({
   queryRaw: vi.fn(),
 }));
 
+vi.mock("@/server/e-invoice/checkout-preference-service", () => ({
+  getPublicEInvoiceCheckoutConfig: async () => ({ enabled: true, choices: { mobileBarcode: true, business: true } }),
+}));
+
 vi.mock("@/lib/prisma", () => ({
   prisma: {
     stallProduct: { findMany: database.stallProductFindMany },
@@ -135,6 +139,7 @@ describe("店員點餐套餐目錄", () => {
     ]);
 
     const configuration = await getStaffOrderPageConfiguration(stallId, organizationId, true);
+    expect(configuration.catalog?.invoiceCheckout?.choices.mobileBarcode).toBe(true);
 
     expect(configuration.catalog?.products.map((product) => product.id)).toEqual([
       availableBundleId,

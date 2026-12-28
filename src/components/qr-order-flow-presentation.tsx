@@ -347,7 +347,7 @@ export function QrOrderFlowPresentation({
   );
 
   return (
-    <main className="mx-auto grid min-h-screen max-w-5xl gap-6 px-4 py-5 pb-28 md:grid-cols-[minmax(0,1fr)_340px] md:px-8 md:pb-5">
+    <main className="mx-auto grid min-h-screen max-w-5xl gap-6 px-4 py-5 pb-28 md:grid-cols-[minmax(0,1fr)_340px] md:pb-5 lg:px-8">
       {session.specialClosure ? <SpecialClosureNoticeDialog closure={session.specialClosure} locale={locale} timeZone={session.stall.timezone} /> : null}
       <section className="min-w-0">
         <div className="flex min-w-0 flex-wrap items-end justify-between gap-3">
@@ -476,7 +476,7 @@ export function QrOrderFlowPresentation({
         aria-modal={cartDialogOpen ? true : undefined}
         aria-labelledby="qr-cart-heading"
         tabIndex={cartDialogOpen ? -1 : undefined}
-        className={`${cartDialogOpen ? "safe-area-bottom fixed inset-x-0 bottom-0 z-40 max-h-[88dvh] overflow-y-auto rounded-t-lg border-t border-stone-200 shadow-2xl" : "hidden"} bg-white p-5 md:sticky md:top-5 md:block md:h-fit md:max-h-none md:overflow-visible md:rounded-lg md:border md:shadow-none`}
+        className={`${cartDialogOpen ? "safe-area-bottom fixed inset-x-0 bottom-0 z-40 max-h-[88dvh] overflow-y-auto rounded-t-lg border-t border-stone-200 shadow-2xl" : "hidden"} bg-white p-5 md:sticky md:top-[calc(var(--storefront-mode-nav-height,0px)+1.25rem)] md:block md:h-fit md:max-h-none md:overflow-visible md:rounded-lg md:border md:shadow-none`}
       >
         {cartPanel}
       </aside>

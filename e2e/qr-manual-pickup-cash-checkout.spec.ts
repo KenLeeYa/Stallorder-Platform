@@ -196,7 +196,8 @@ test.describe("外帶 QR 先收款、人工核對後完成訂單", () => {
       "Deep-Fried Chicken Cutlet",
       "Increase Deep-Fried Chicken Cutlet",
     ).click();
-    await chickenCutlet
+    await page
+      .getByTestId("qr-product-configuration")
       .getByRole("button", { name: "Add to cart", exact: true })
       .click();
     await expect(page.getByLabel("Customer name")).toHaveCount(0);

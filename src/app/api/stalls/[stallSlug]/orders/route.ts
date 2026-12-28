@@ -1,5 +1,7 @@
-import { NextResponse } from "next/server";
-import { recordAuditEvent } from "@/lib/audit";
+import { prepareDrawerTicket } from "@/server/printing/prepare-drawer-ticket";
+import { after, NextResponse } from "next/server";
+import { InvoiceCheckoutPreferenceError } from "@/server/e-invoice/checkout-preference-service";
+import { logEvent, recordAuditEvent } from "@/lib/audit";
 import { authorizeApiRequest } from "@/lib/authorization";
 import { validateCsrf } from "@/lib/csrf";
 import { DiscountApprovalError } from "@/lib/discount-approval";
@@ -7,7 +9,7 @@ import { readJson } from "@/lib/http";
 import { activeOrderStatuses, serializeStaffOrder, staffOrderSelect } from "@/lib/orders";
 import { prisma } from "@/lib/prisma";
 import { hashClientIp } from "@/lib/security";
-import { createStaffOrderSchema } from "@/lib/staff-order-contract";
+import { createStaffOrderSchema, getStaffDeliveryContactError } from "@/lib/staff-order-contract";
 import { createStaffOrder, StaffOrderCreateError } from "@/lib/staff-order-create";
 import { StaffCheckoutError } from "@/lib/staff-checkout";
 import { entitlementErrorResponse } from "@/server/billing/entitlement-http";
@@ -47,8 +49,20 @@ export async function POST(request: Request, context: RouteContext) {
   if (body.error) return body.error;
   const parsed = createStaffOrderSchema.safeParse(body.data);
   if (!parsed.success) {
+    const contactError = body.data?.fulfillmentType === "DELIVERY"
+      ? getStaffDeliveryContactError(body.data.customerPhone, body.data.deliveryAddress)
+      : null;
+    const code = contactError ?? "STAFF_ORDER_VALIDATION_FAILED";
+    const message = contactError === "DELIVERY_PHONE_INVALID"
+      ? "請輸入有效的外送聯絡電話（6–30 字元）。"
+      : contactError === "DELIVERY_ADDRESS_INVALID"
+        ? "請輸入外送地址（1–300 字元）。"
+        : parsed.error.issues[0]?.message ?? "店員點餐資料格式不正確。";
+    logEvent("warn", "STAFF_ORDER_VALIDATION_FAILED", {
+      requestId: authorization.requestId, stallId: authorization.stall.id, code,
+    });
     return NextResponse.json(
-      { error: parsed.error.issues[0]?.message ?? "店員點餐資料格式不正確。" },
+      { error: message, code },
       { status: 400, headers: { "x-request-id": authorization.requestId } },
     );
   }
@@ -62,7 +76,7 @@ export async function POST(request: Request, context: RouteContext) {
       actorRoles: authorization.roles,
       request: parsed.data,
     });
-    await recordAuditEvent({
+    const audit = {
       organizationId: authorization.stall.organizationId,
       stallId: authorization.stall.id,
       actorProfileId: authorization.principal.user.id,
@@ -78,7 +92,12 @@ export async function POST(request: Request, context: RouteContext) {
         itemCount: result.order.items.length,
         total: result.order.total,
       },
-    });
+    } as const;
+    after(() => recordAuditEvent(audit));
+    if ("drawerTicket" in result && result.drawerTicket) {
+      const ticket = result.drawerTicket;
+      after(() => prepareDrawerTicket(authorization.stall, ticket));
+    }
     return NextResponse.json(
       { order: serializeStaffOrder(result.order), idempotent: result.idempotent },
       {
@@ -87,6 +106,12 @@ export async function POST(request: Request, context: RouteContext) {
       },
     );
   } catch (error) {
+    if (error instanceof InvoiceCheckoutPreferenceError) {
+      return NextResponse.json(
+        { error: "請確認電子發票設定和買受人資料。", code: "STAFF_INVOICE_INVALID" },
+        { status: error.status, headers: { "x-request-id": authorization.requestId } },
+      );
+    }
     const entitlementResponse = entitlementErrorResponse(error, authorization.requestId);
     if (entitlementResponse) return entitlementResponse;
     const response = staffOrderErrorResponse(error, authorization.requestId);
@@ -102,7 +127,7 @@ export async function POST(request: Request, context: RouteContext) {
       ipHash: hashClientIp(request),
     });
     return NextResponse.json(
-      { error: "目前無法建立訂單，請稍後再試。" },
+      { error: "目前無法建立訂單，請稍後再試。", code: "STAFF_ORDER_CREATE_FAILED" },
       { status: 500, headers: { "x-request-id": authorization.requestId } },
     );
   }

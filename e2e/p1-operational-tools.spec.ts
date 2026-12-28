@@ -687,7 +687,8 @@ async function createDineInOrder(page: Page, productName: string) {
     productName,
     `增加 ${productName}`,
   ).click();
-  await product
+  await page
+    .getByTestId("qr-product-configuration")
     .getByRole("button", { name: "加入購物車", exact: true })
     .click();
   const continueButton = page.getByRole("button", { name: "繼續填寫訂購資料", exact: true });

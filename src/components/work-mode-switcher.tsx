@@ -1,5 +1,8 @@
 "use client";
 
+import { useState } from "react";
+import { createPortal } from "react-dom";
+import { SettingsFeedbackDialog } from "@/components/settings-feedback-dialog";
 import { BriefcaseBusiness, UserRound, type LucideProps } from "lucide-react";
 import { CompactSwitcherDialog } from "@/components/compact-switcher-dialog";
 import { useOperationsLocale } from "@/components/operations-locale";
@@ -25,6 +28,7 @@ export function WorkModeSwitcher({
   hideVisualLabel?: boolean;
   className?: string;
 }) {
+  const [offlineWarning, setOfflineWarning] = useState("");
   const { t } = useOperationsLocale();
   const selectedValue = currentWorkModeValue(currentMode, organizationId, stallId);
   const currentDestination = destinations.find((destination) => destination.value === selectedValue);
@@ -41,7 +45,7 @@ export function WorkModeSwitcher({
       const { getOfflineQueueSummary } = await import("@/offline/offline-operations");
       const summary = await getOfflineQueueSummary(offlineGuardStallId).catch(() => null);
       if ((summary?.pendingCount ?? 0) > 0) {
-        window.alert(t("workMode.offlineBlocked", { count: summary?.pendingCount ?? 0 }));
+        setOfflineWarning(t("workMode.offlineBlocked", { count: summary?.pendingCount ?? 0 }));
         return;
       }
     }
@@ -50,15 +54,18 @@ export function WorkModeSwitcher({
   }
 
   return (
-    <CompactSwitcherDialog
-      destinations={destinations}
-      currentValue={selectedValue}
-      buttonLabel={currentDestination?.label ?? t("workMode.switchLabel")}
-      dialogTitle={t("workMode.switchLabel")}
-      icon={<ModeIcon data-testid={`work-mode-icon-${currentMode.toLowerCase()}`} className="h-5 w-5" />}
-      onSelect={switchMode}
-      className={className}
-    />
+    <>
+      <CompactSwitcherDialog
+        destinations={destinations}
+        currentValue={selectedValue}
+        buttonLabel={currentDestination?.label ?? t("workMode.switchLabel")}
+        dialogTitle={t("workMode.switchLabel")}
+        icon={<ModeIcon data-testid={`work-mode-icon-${currentMode.toLowerCase()}`} className="h-5 w-5" />}
+        onSelect={switchMode}
+        className={className}
+      />
+      {offlineWarning ? createPortal(<SettingsFeedbackDialog kind="error" message={offlineWarning} onClose={() => setOfflineWarning("")} />, document.body) : null}
+    </>
   );
 }
 

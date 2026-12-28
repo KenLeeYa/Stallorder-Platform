@@ -19,7 +19,7 @@ vi.mock("@/lib/discount-approval", () => ({
   resolveDiscountApproval: mocks.resolveApproval,
 }));
 
-import { resolveStaffCheckout } from "@/lib/staff-checkout";
+import { preflightStaffDiscount, resolveStaffCheckout } from "@/lib/staff-checkout";
 
 describe("resolveStaffCheckout", () => {
   beforeEach(() => {
@@ -32,6 +32,21 @@ describe("resolveStaffCheckout", () => {
     mocks.findPayment.mockResolvedValue({ id: "cash", name: "現金", kind: "CASH" });
     mocks.findDiscount.mockResolvedValue(null);
     mocks.resolveApproval.mockResolvedValue({ approvedById: null, reason: null });
+  });
+
+  it("rejects a discount rate change after manager approval without authorizing twice", async () => {
+    const input = {
+      organizationId: "org", stallId: "stall", actorProfileId: "staff", actorRoles: ["STAFF"] as const,
+      request: { discountOptionId: "special" },
+    };
+    mocks.findDiscount.mockResolvedValueOnce({ id: "special", rateBps: 7000 })
+      .mockResolvedValueOnce({ id: "special", rateBps: 5000 });
+    const approvedDiscount = await preflightStaffDiscount(input);
+    expect(mocks.resolveApproval).toHaveBeenCalledTimes(1);
+    await expect(resolveStaffCheckout({
+      ...input, approvedDiscount, subtotals: [100], discountEligibleSubtotals: [100],
+    })).rejects.toMatchObject({ code: "DISCOUNT_INVALID" });
+    expect(mocks.resolveApproval).toHaveBeenCalledTimes(1);
   });
 
   it("preserves an existing lottery total when staff does not choose another discount", async () => {

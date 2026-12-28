@@ -1,5 +1,7 @@
+import { prepareDrawerTicket } from "@/server/printing/prepare-drawer-ticket";
+import { recordCashCheckout } from "@/server/printing/cash-drawer";
 import { z } from "zod";
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { recordAuditEvent } from "@/lib/audit";
 import { authorizeApiRequest } from "@/lib/authorization";
 import { CashShiftOperationError, requireOpenCashShift } from "@/lib/cash-shifts";
@@ -172,7 +174,8 @@ async function handlePatch(
 
   const now = new Date();
   try {
-    const checkoutGroup = await timing.measureDb(() => prisma.$transaction(async (transaction) => {
+    const { checkoutGroup, drawerTicket } = await timing.measureDb(() => prisma.$transaction(async (transaction) => {
+      let drawerTicket: string | null = null;
       const cashShiftId = checkout.method === "CASH"
         ? await requireOpenCashShift(
             transaction,
@@ -250,8 +253,15 @@ async function handlePatch(
           },
         });
       }
-      return group;
+      if (checkout.method === "CASH") {
+        drawerTicket = await recordCashCheckout(transaction, {
+          organizationId: authorization.stall.organizationId, stallId: authorization.stall.id,
+          actorProfileId: authorization.principal.user.id, requestId: authorization.requestId,
+        }, orders.map(order => order.id));
+      }
+      return { checkoutGroup: group, drawerTicket };
     }), 1 + orders.length * 3);
+    if (drawerTicket) after(() => prepareDrawerTicket(authorization.stall, drawerTicket));
 
     await timing.measureDb(() => recordAuditEvent({
       organizationId: authorization.stall.organizationId,

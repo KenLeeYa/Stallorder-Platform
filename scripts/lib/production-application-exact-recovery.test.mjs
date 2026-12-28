@@ -7,7 +7,7 @@ import { test } from "vitest";
 const require = createRequire(import.meta.url);
 const { load } = require("js-yaml");
 const workflow = load(readFileSync(new URL("../../.github/workflows/production-application-release.yml", import.meta.url), "utf8"));
-const step = workflow.jobs.apply.steps.find(entry => entry.name === "Promote approved application deployment and smoke Production");
+const step = workflow.jobs['apply-2-promote'].steps.find(entry => entry.name === "Promote approved application deployment and smoke Production");
 const bash = process.platform === "win32" && existsSync("C:/Program Files/Git/bin/bash.exe")
   ? "C:/Program Files/Git/bin/bash.exe" : "/bin/bash";
 

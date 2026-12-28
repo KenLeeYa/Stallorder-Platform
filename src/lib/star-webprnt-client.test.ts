@@ -7,9 +7,11 @@ import {
   isStarWebPrntSdkReady,
   openStarCashDrawer,
   probeStarWebPrnt,
+  recentStarHealth,
   classifyStarWebPrntResponse,
   printWithStarWebPrnt,
   StarWebPrntError,
+  withStarCheckout,
   withStarWebPrntDiagnostics,
 } from "./star-webprnt-client";
 
@@ -79,12 +81,26 @@ describe("Star WebPRNT client", () => {
       response: "&lt;success&gt;true&lt;/success&gt;&lt;code&gt;0&lt;/code&gt;&lt;status&gt;0000000000000000&lt;/status&gt;",
     };
     native._onFinish(response);
+    expect(recentStarHealth()).toBeNull();
     const probe = probeStarWebPrnt();
     expect(postMessage).toHaveBeenCalledTimes(2);
     native._onFinish(response);
     await expect(probe).resolves.toMatchObject({ traderSuccess: "true" });
     expect(postMessage.mock.calls[1][0]).not.toContain("rawdata");
     expect(vi.getTimerCount()).toBe(0);
+    expect(recentStarHealth()).not.toBeNull();
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(recentStarHealth()).toBeNull();
+    const warm = probeStarWebPrnt();
+    native._onFinish(response);
+    await warm;
+    expect(recentStarHealth()).not.toBeNull();
+    const timeout = openStarCashDrawer(25).catch(error => error.code);
+    expect(recentStarHealth()).toBeNull();
+    await vi.advanceTimersByTimeAsync(26);
+    expect(await timeout).toBe("TIMEOUT");
+    expect(recentStarHealth()).toBeNull();
+    await expect(probeStarWebPrnt()).rejects.toMatchObject({ code: "BRIDGE_UNRESPONSIVE" });
   });
 
   it.each([
@@ -146,5 +162,14 @@ describe("Star WebPRNT client", () => {
       '<text encoding="utf-8"></text>',
       '<peripheral channel="1" on="200" off="200"></peripheral>',
     ]);
+    requests.length = 0;
+    const checkout = withStarCheckout(async slot => {
+      await slot.ticket("G0BA");
+      await Promise.resolve(); // SUCCESS in flight
+      await slot.drawer();
+    });
+    const competingProbe = probeStarWebPrnt();
+    await Promise.all([checkout, competingProbe]);
+    expect(requests.map(request => request.split(/[ >]/)[0])).toEqual(["<rawdata", "<peripheral", "<text"]);
   });
 });

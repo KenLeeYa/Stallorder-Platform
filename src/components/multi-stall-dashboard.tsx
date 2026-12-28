@@ -2,6 +2,7 @@
 
 import { useMerchantMessages } from "@/lib/messages/merchant-client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { presetRange, taipeiToday, type DatePreset } from "@/lib/merchant-date-presets";
 import Link from "next/link";
 import {
   CircleAlert,
@@ -66,7 +67,6 @@ type Overview = {
     detectedAt: string;
   }>;
 };
-type DatePreset = "TODAY" | "YESTERDAY" | "WEEK" | "MONTH" | "CUSTOM";
 type SortKey = "sales" | "orders" | "pending" | "name";
 type BatchAction = "PAUSE" | "RESUME";
 type RealtimeState = "CONNECTING" | "LIVE" | "FALLBACK";
@@ -283,7 +283,7 @@ export function MultiStallDashboard({
 
   function choosePreset(nextPreset: DatePreset) {
     setPreset(nextPreset);
-    if (nextPreset !== "CUSTOM") setDateRange(presetRange(nextPreset, today));
+    if (nextPreset !== "CUSTOM") setDateRange(presetRange(nextPreset));
   }
 
   function toggleStall(stallId: string) {
@@ -319,7 +319,17 @@ export function MultiStallDashboard({
               {realtimeState === "LIVE" ? <Wifi className="h-4 w-4" /> : <WifiOff className="h-4 w-4" />}
               {realtimeState === "LIVE" ? label("即時更新中") : realtimeState === "CONNECTING" ? label("即時連線中") : label("自動更新中")}
             </span>
-            <button type="button" disabled={loading} onClick={() => void loadOverview()} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md border border-stone-300 px-4 text-sm font-semibold disabled:opacity-50"><RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />{label("重新整理")}</button>
+            {overview ? (
+              <span className="text-xs tabular-nums text-stone-600">
+                {label("更新時間")} <time dateTime={overview.generatedAt} title={formatTaipeiDateTime(overview.generatedAt)}>
+                  {formatAppDateTime(locale, overview.generatedAt, { timeZone: "Asia/Taipei", hourCycle: "h23", hour: "2-digit", minute: "2-digit" })}
+                </time>
+              </span>
+            ) : null}
+            <button type="button" disabled={loading} onClick={() => void loadOverview()} title={label("重新整理")} className="inline-flex min-h-11 w-11 shrink-0 items-center justify-center gap-2 rounded-md border border-stone-300 text-sm font-semibold disabled:opacity-50 sm:w-auto sm:px-4">
+              <RefreshCw aria-hidden="true" className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+              <span className="sr-only sm:not-sr-only">{label("重新整理")}</span>
+            </button>
           </div>
         </div>
 
@@ -443,25 +453,4 @@ function Status({ status }: { status: StallOption["businessStatus"] }) {
 
 function percent(value: number) {
   return `${(value * 100).toFixed(1)}%`;
-}
-
-function taipeiToday() {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Taipei", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
-}
-
-function presetRange(preset: Exclude<DatePreset, "CUSTOM">, today: string) {
-  const date = new Date(`${today}T00:00:00.000Z`);
-  if (preset === "YESTERDAY") return { dateFrom: addDays(date, -1), dateTo: addDays(date, -1) };
-  if (preset === "WEEK") {
-    const mondayOffset = (date.getUTCDay() + 6) % 7;
-    return { dateFrom: addDays(date, -mondayOffset), dateTo: today };
-  }
-  if (preset === "MONTH") return { dateFrom: `${today.slice(0, 8)}01`, dateTo: today };
-  return { dateFrom: today, dateTo: today };
-}
-
-function addDays(date: Date, days: number) {
-  const next = new Date(date);
-  next.setUTCDate(next.getUTCDate() + days);
-  return next.toISOString().slice(0, 10);
 }

@@ -11,6 +11,12 @@ const composerSource = readFileSync(
 ).replace(/\r\n/g, "\n");
 
 describe("StaffOrderComposer mobile toolbar", () => {
+  it("confirms draft deletion and only asks to replace a populated cart", () => {
+    expect(composerSource).not.toContain("window.confirm");
+    expect(composerSource).toContain('confirmation={hasCurrentInput ? t("composer.draft.replaceConfirm") : undefined}');
+    expect(composerSource).toContain('confirmation={t("composer.draft.deleteConfirm", { label: draft.label })}');
+  });
+
   it("shows a centered required-selection prompt for 1.5 seconds", () => {
     expect(composerSource).toContain("showActionPrompt(t(\"composer.requiredNotes\"");
     expect(composerSource).toContain("}, 1_500)");
@@ -29,7 +35,7 @@ describe("StaffOrderComposer mobile toolbar", () => {
             currency: "TWD",
             timezone: "Asia/Taipei",
           }}
-          catalog={{ products: [], tables: [], fulfillmentSlots: [], limits: { maxItemQuantity: 100, maxUniqueProducts: 100, maxTotalQuantity: 100, maxNoteLength: 1000 } }}
+          catalog={{ invoiceCheckout: { enabled: true, testOnly: true, choices: { cloud: false, mobileBarcode: true, memberCarrier: false, business: true, donation: false, paper: false } }, products: [], tables: [], fulfillmentSlots: [], limits: { maxItemQuantity: 100, maxUniqueProducts: 100, maxTotalQuantity: 100, maxNoteLength: 1000 } }}
           account={{ role: "STAFF" }}
           modules={{ dineIn: true, delivery: true, print: false, payment: true, discount: false, discountApprovalThresholdBps: 8000 }}
           paymentOptions={[{ id: "cash", name: "現金", kind: "CASH" }]}
@@ -40,6 +46,7 @@ describe("StaffOrderComposer mobile toolbar", () => {
       </MessageTestProvider>,
     );
 
+    expect(html).toContain("電子發票");
     expect(html).toContain('data-testid="staff-tablet-confirm-order"');
     expect(html).toContain('data-testid="staff-order-checkout-controls"');
     expect(html).toContain('data-testid="staff-checkout-back-icon"');

@@ -22,6 +22,10 @@ For LINE notification or member identity changes, read [ADR-008](../../../docs/a
 
 Use two merchant integrations to verify recipient isolation and independent revocation. Record actual OA delivery separately from mock or configuration checks.
 
+## Staff delivery creation
+
+For Staff-owned delivery, reuse the contact contract before transaction: trimmed phone 6–30 valid characters and address 1–300, across scheduling and payment timing. Keep takeout optional and provider-imported contact-free constraints unchanged. Verify invalid input causes no order, payment or print job and surface the localized error plus safe request ID; never log contact values. See [delivery order flow](../../../docs/DELIVERY_PLATFORM_ORDER_FLOW.md) and `QA-ORD-11`.
+
 ## Required workflow
 
 ### 1. Establish the exact baseline

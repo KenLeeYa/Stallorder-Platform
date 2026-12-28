@@ -73,6 +73,34 @@ Service Worker 不快取已驗證 HTML。偵測到待同步訂單或佇列時，
 接管新版 Worker，也不會刪除舊快取；使用者必須先完成同步或通過相容性
 遷移。
 
+## APP 階段 1：PWA 與 D6A 顧客入口
+
+2026-12-19 本機候選，尚未部署。
+
+- `src/app/manifest.ts` 維持既有品牌、`/launch` 起點、standalone 顯示、
+  business/food 類別及實際存在的 192／512 maskable PNG。`src/app/manifest.test.ts`
+  固定欄位與 public 檔案存在性，不虛構 icon 路徑。
+- 既有 `pwa-update-controller` 負責註冊與安全更新；`public/sw.js` 不快取登入、
+  Session、付款、商家報表等敏感 API，登入 HTML 離線時只回既有 `/offline` shell。
+  `src/lib/pwa-service-worker-cache.test.ts` 以 fetch 事件驗證此邊界。
+- 未登入 `/launch` 顯示顧客 QR 說明、店碼輸入、最近店家及商家／店員登入連結。
+  店碼只導向既有 `/store/[identifier]`，不新增店家查詢 API，也不建立顧客登入或
+  顧客 session。已登入的平台管理員、商家設定與角色工作區導向維持原判斷。
+- 安裝提示沿用既有 `beforeinstallprompt` 擷取。顧客入口提供安裝／關閉動作，
+  關閉或原生提示拒絕後以 `stallorder:pwa:install-dismissed-until:v1` 冷卻七天；
+  iOS／iPadOS 無該事件時改顯示 Safari「分享 → 加入主畫面」說明。
+- 最近店家使用 `stallorder:customer:recent-stores:v1`，只保存最多三個正規化公開
+  店碼，不保存姓名、電話、訂單或店家聯絡資料。有效公開店面導覽出現後才記錄，
+  無效店碼的 404 不進入最近清單。
+
+### 實機驗收待辦
+
+- stage-0 Android 平板：Chrome 安裝、主畫面起點、更新提示、離線 fallback。
+- stage-0 鎖屏：通知、喚醒與回復流程；目前沒有本項實機證據。
+- stage-0 藍牙／列印傳輸：裝置、OS 與 vendor transport 個別驗證；不得由 PWA
+  安裝成功推定藍牙列印可用。
+- iOS Safari 手動加入主畫面與 Android 實際拒絕後的七天冷卻仍需實機確認。
+
 ## 菜單快照
 
 授權裝置取得的完整店員快照直接寫入 IndexedDB。公開 CDN 版本另行過濾：

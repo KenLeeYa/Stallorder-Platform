@@ -1,4 +1,6 @@
+import { recordCashCheckout } from "@/server/printing/cash-drawer";
 import "server-only";
+import { prepareInvoiceCheckoutPreference } from "@/server/e-invoice/checkout-preference-service";
 import { isOrderStockError } from "@/lib/order-stock-error";
 
 import { Prisma, type PrismaClient, type ProductKind, type UserRole } from "@prisma/client";
@@ -12,7 +14,7 @@ import { prisma } from "@/lib/prisma";
 import { getStaffFulfillmentError } from "@/lib/staff-fulfillment";
 import { orderItemsExceedLimits } from "@/lib/order-item-limits";
 import type { CreateStaffOrderInput } from "@/lib/staff-order-contract";
-import { resolveStaffCheckout } from "@/lib/staff-checkout";
+import { preflightStaffDiscount, resolveStaffCheckout } from "@/lib/staff-checkout";
 import { createOpaqueToken, hashToken } from "@/lib/security";
 
 type OrderDataClient = Prisma.TransactionClient | PrismaClient;
@@ -110,19 +112,20 @@ export async function createStaffOrder(input: {
     select: staffOrderSelect,
   });
   if (existing) return { order: existing, idempotent: true };
+    const invoicePreference = creationMode === "STAFF_POS" && input.request.invoiceBuyer ? await prepareInvoiceCheckoutPreference({ organizationId: input.organizationId, stallId: input.stallId, buyer: input.request.invoiceBuyer, correlationId: input.request.idempotencyKey }) : null;
 
-  const prepared = await prepareOrder(prisma, input.organizationId, input.stallId, input.request);
-  const checkout = creationMode === "STAFF_POS" && input.request.paymentTiming === "PAY_NOW"
-    ? await resolveStaffCheckout({
+  const checkoutInput = creationMode === "STAFF_POS" && input.request.paymentTiming === "PAY_NOW"
+    ? {
         organizationId: input.organizationId,
         stallId: input.stallId,
-        subtotals: [prepared.subtotal],
-        discountEligibleSubtotals: [prepared.discountEligibleSubtotal],
         actorProfileId: input.actorProfileId,
         actorRoles: input.actorRoles,
         request: input.request.checkout ?? {},
-      })
+      }
     : null;
+  const approvedDiscount = checkoutInput?.request.discountOptionId
+    ? await preflightStaffDiscount(checkoutInput)
+    : undefined;
   const capacity = await calculateCapacitySnapshot(
     input.stallId,
     input.request.items.map((item) => ({ productId: item.productId, quantity: item.quantity })),
@@ -130,16 +133,23 @@ export async function createStaffOrder(input: {
   const createdAt = new Date();
 
   try {
-    const order = await prisma.$transaction(async (transaction) => {
-      const current = await prepareOrder(
+    const { order, drawerTicket } = await prisma.$transaction(async (transaction) => {
+      let drawerTicket: string | null = null;
+      const prepared = await prepareOrder(
         transaction,
         input.organizationId,
         input.stallId,
         input.request,
       );
-      if (JSON.stringify(current) !== JSON.stringify(prepared)) {
-        throw new StaffOrderCreateError("PRODUCT_UNAVAILABLE");
-      }
+      const checkout = checkoutInput
+        ? await resolveStaffCheckout({
+            ...checkoutInput,
+            approvedDiscount,
+            subtotals: [prepared.subtotal],
+            discountEligibleSubtotals: [prepared.discountEligibleSubtotal],
+            settings: prepared.settings,
+          }, transaction)
+        : null;
 
       const [businessDateRow] = await transaction.$queryRaw<Array<{ business_date: Date }>>`
         select public.stall_business_date(${input.stallId}::uuid, now()) as business_date
@@ -169,7 +179,7 @@ export async function createStaffOrder(input: {
         ? await requireOpenCashShift(transaction, input.organizationId, input.stallId)
         : null;
 
-      const order = await transaction.order.create({
+      const createArgs = {
         data: {
           organizationId: input.organizationId,
           stallId: input.stallId,
@@ -212,7 +222,7 @@ export async function createStaffOrder(input: {
           deviceHash,
           pickupCodeHash: null,
           confirmationExpiresAt: isSetupTest
-            ? new Date(createdAt.getTime() + prepared.unconfirmedOrderTimeoutSeconds * 1000)
+            ? new Date(createdAt.getTime() + prepared.settings.unconfirmedOrderTimeoutSeconds * 1000)
             : createdAt,
           confirmedAt: null,
           paidAt: isSetupTest ? createdAt : null,
@@ -254,6 +264,9 @@ export async function createStaffOrder(input: {
                 : {},
             },
           },
+          invoiceCheckoutPreference: invoicePreference
+            ? { create: { stallId: input.stallId, ...invoicePreference } }
+            : undefined,
           payment: checkout ? {
             create: {
               organizationId: input.organizationId,
@@ -271,18 +284,31 @@ export async function createStaffOrder(input: {
             },
           } : undefined,
         },
-        select: staffOrderSelect,
-      });
-      const finalizedOrder = isSetupTest ? order : await transaction.order.update({
-        where: { id: order.id },
-        data: {
-          status: "CONFIRMED",
-          paymentStatus: checkout ? "PAID" : "UNPAID",
-          confirmedAt: createdAt,
-          paidAt: checkout ? createdAt : null,
-        },
-        select: staffOrderSelect,
-      });
+      } satisfies Prisma.OrderCreateArgs;
+      // Confirmation triggers print rules, so items and payment must already exist.
+      async function createAndConfirm() {
+        const { id } = await transaction.order.create({ ...createArgs, select: { id: true } });
+        const confirmed = await transaction.order.update({
+          where: { id },
+          data: {
+            status: "CONFIRMED",
+            paymentStatus: checkout ? "PAID" : "UNPAID",
+            confirmedAt: createdAt,
+            paidAt: checkout ? createdAt : null,
+          },
+          select: { ...staffOrderSelect, id: false, orderNo: false, source: false, isTest: false },
+        });
+        return { ...confirmed, id, orderNo, source: createArgs.data.source, isTest: false };
+      }
+      const finalizedOrder = isSetupTest
+        ? await transaction.order.create({ ...createArgs, select: staffOrderSelect })
+        : await createAndConfirm();
+      if (checkout?.method === "CASH") {
+        drawerTicket = await recordCashCheckout(transaction, {
+          organizationId: input.organizationId, stallId: input.stallId, actorProfileId: input.actorProfileId,
+          requestId: input.request.idempotencyKey,
+        }, [finalizedOrder.id]);
+      }
       await transaction.$queryRaw`
         select public.refresh_stall_capacity(
           ${input.stallId}::uuid,
@@ -290,10 +316,10 @@ export async function createStaffOrder(input: {
           'STAFF_ORDER_CREATED'
         )
       `;
-      return finalizedOrder;
+      return { order: finalizedOrder, drawerTicket };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 
-    return { order, idempotent: false };
+    return { order, idempotent: false, drawerTicket };
   } catch (error) {
     if (error instanceof StaffOrderCreateError) throw error;
     if (isOrderStockError(error)) throw new StaffOrderCreateError("PRODUCT_STOCK_INSUFFICIENT");
@@ -507,7 +533,7 @@ async function prepareOrder(
   }
 
   return {
-    unconfirmedOrderTimeoutSeconds: settings.unconfirmedOrderTimeoutSeconds,
+    settings,
     requestedFulfillmentAt,
     diningTableId,
     tableLabel,
@@ -530,6 +556,9 @@ export async function prepareStaffOrderItems(
       where: { stallId },
       select: {
         unconfirmedOrderTimeoutSeconds: true,
+        paymentModuleEnabled: true,
+        discountModuleEnabled: true,
+        discountApprovalThresholdBps: true,
         dineInEnabled: true,
         staffDeliveryEnabled: true,
         maxItemQuantity: true,
