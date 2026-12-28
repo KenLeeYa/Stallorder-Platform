@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
+import { PREVIEW_BINDING, verifyExistingPreview, verifyPreviewInvocation } from "./delivery-preview-binding.mjs";
 import { appDeployment, appPreviewEvent, ownedBranch, PREVIEW_BRANCH_PREFIXES } from "./app-preview-binding.mjs";
 
 const repository = "KenLeeYa/Stallorder-Platform";
@@ -22,6 +23,40 @@ const env = {
   DELIVERY_DEPLOYMENT_ID: "dpl_fixture",
 };
 const binding = appPreviewEvent(event, env);
+
+describe("customer entry Preview routing", () => {
+  const ref = "feat/app-pwa-customer-entry-20261219";
+  const pr = { ...event.pull_request, number: 478, head: { ...event.pull_request.head, ref } };
+
+  it("routes only the exact PR and ref inside the workflow's Ready owner gate", () => {
+    const workflow = readFileSync(new URL("../../.github/workflows/ephemeral-preview.yml", import.meta.url), "utf8");
+    const line = workflow.split("\n").find(entry => entry.includes("APP_PREVIEW:"));
+    expect(line).toContain(`|| (github.event.pull_request.number == 478 && github.head_ref == '${ref}')) && github.event.pull_request.user.login == github.repository_owner && github.event.pull_request.draft == false`);
+  });
+
+  it("binds Ready #478 to its own run even when PR389 is missing", () => {
+    expect(() => verifyExistingPreview({ parent: PREVIEW_BINDING.parent, branches: [] })).toThrow();
+    const app = appPreviewEvent({ pull_request: pr }, env);
+    expect(app).toMatchObject({ resource: "pr-478-app-123-2", gitBranch: ref });
+    expect(ownedBranch([], app)).toBeNull();
+    expect(ownedBranch([{ name: PREVIEW_BINDING.name }], app)).toBeNull();
+  });
+
+  it.each([
+    { draft: true }, { number: 479 }, { head: { ...pr.head, ref: ref + "-other" } },
+    { user: { login: "another-user" } }, { head: { ...pr.head, repo: { full_name: "fork/repo" } } },
+    { base: { ...pr.base, ref: "other" } },
+  ])("rejects an unapproved variant %j", change => {
+    expect(() => appPreviewEvent({ pull_request: { ...pr, ...change } }, env)).toThrow();
+  });
+
+  it("does not grant the draft fallback access to delivery resources", () => {
+    expect(() => verifyPreviewInvocation({
+      repository, event: "pull_request", headRepo: repository, number: pr.number,
+      headBranch: ref, baseBranch: "main",
+    })).toThrow("unapproved installation source");
+  });
+});
 
 describe("generalized Preview gate", () => {
   it("admits an owner codex PR to main and binds it to its isolated Preview", () => {
