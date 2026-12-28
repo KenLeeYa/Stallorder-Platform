@@ -19,7 +19,10 @@ export function appPreviewEvent(event, env) {
   assert.equal(pr.head.repo.full_name, repo);
   assert.equal(pr.base.repo.full_name, repo);
   assert.equal(pr.base.ref, "main");
-  assert.match(pr.head.ref, /^(?:codex|ux|docs|ci)\/[A-Za-z0-9][A-Za-z0-9._/-]*$/u);
+  const customerEntry = pr.number === 478 && pr.head.ref === "feat/app-pwa-customer-entry-20261219";
+  if (!customerEntry) {
+    assert.match(pr.head.ref, /^(?:codex|ux|docs|ci)\/[A-Za-z0-9][A-Za-z0-9._/-]*$/u);
+  }
   assert.equal(env.GITHUB_REPOSITORY_OWNER, "KenLeeYa");
   assert.equal(pr.user.login, env.GITHUB_REPOSITORY_OWNER);
   assert.equal(pr.draft, false);

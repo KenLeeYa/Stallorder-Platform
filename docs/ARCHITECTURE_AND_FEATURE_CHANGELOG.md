@@ -1,3 +1,9 @@
+## 2026-12-28 - Draft: isolate the customer entry Preview for #478
+
+- [Preview source policy](GITHUB_PREVIEW_ENVIRONMENT.md) now admits the exact #478 and `feat/app-pwa-customer-entry-20261219` pair in both the workflow and app binding. The four general prefixes, Ready and owner requirements, Preview approval, delivery binding and resource isolation remain unchanged.
+- Runs 1512 and 1513 rejected the source before provider access. Run 1510 used an allowed `codex/` branch. Local regression tests reproduced both gate failures before the fix. Afterward 77 app binding and docs-only tests and 128 Node delivery Preview tests passed.
+- Local candidate only. Hosted validation and cleanup on a freshly synchronized #478 remain unverified. Remove the exception after #478 closes.
+
 ## 2026-12-28 - Candidate: refresh the Production Plan for 82a18dac
 
 - [Plan 52133958748](https://github.com/KenLeeYa/Stallorder-Platform/actions/runs/52133958748) failed the source comparison before checking the stale e81dfd6 Primary. Bind the [serving Primary](PRODUCTION_ROLLBACK.md#current-serving-primary) to its settled promotion and require exact Git entries for the two bundle translation files from 9a4af27f. Keep the qualified recovery artifact, config, health and seed pins unchanged.
