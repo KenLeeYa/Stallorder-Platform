@@ -20,7 +20,8 @@ export function appPreviewEvent(event, env) {
   assert.equal(pr.base.repo.full_name, repo);
   assert.equal(pr.base.ref, "main");
   const customerEntry = pr.number === 478 && pr.head.ref === "feat/app-pwa-customer-entry-20261219";
-  if (!customerEntry) {
+  const qrLocale = pr.number === 481 && pr.head.ref === "fix/qr-locale-fallback-20261219";
+  if (!customerEntry && !qrLocale) {
     assert.match(pr.head.ref, /^(?:codex|ux|docs|ci)\/[A-Za-z0-9][A-Za-z0-9._/-]*$/u);
   }
   assert.equal(env.GITHUB_REPOSITORY_OWNER, "KenLeeYa");

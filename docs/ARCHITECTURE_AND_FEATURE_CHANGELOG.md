@@ -1,3 +1,9 @@
+## 2026-12-28 - Draft: isolate the QR locale Preview for #481
+
+- [Preview source policy](GITHUB_PREVIEW_ENVIRONMENT.md) admits only the exact #481 and `fix/qr-locale-fallback-20261219` pair in the workflow and app binding. The four general prefixes, #478 exception, Ready and owner requirements, Preview approval, PR389 delivery binding, exact source identities and resource isolation remain unchanged.
+- Hosted runs 52236278282 and 52242230565 rejected the source before any provider access because the non-allowlisted branch entered the fixed PR389 gate. Local regressions reproduced both routing and binding failures before the fix; afterward 117 CI Vitest cases, 186 Node delivery Preview cases, changed-file ESLint and git diff --check passed, including the exact pair, run-specific resource, and rejection of unauthorized or borrowed sources.
+- Local candidate only. Hosted validation and cleanup remain unverified; remove the exception after #481 closes.
+
 ## 2026-12-28 - Candidate: #481 enabled QR/public Menu locales with per-field fallback
 
 - Reconciled the existing draft b00ae52a with main 3e9f57dd; retain main's translated bundle-option names and numbered localized headings. Server public menu and create-order-session share the same enabled-locale allowlist (zh-TW always; no unknown/disabled locale). Catalog completeness diagnostics remain independent. The prior all-or-nothing gating is superseded by KY's 2026-12-19 decision, including the [catalog translation rules](AI_CATALOG_TRANSLATION.md) and LOC-002/QA-QR-09.
