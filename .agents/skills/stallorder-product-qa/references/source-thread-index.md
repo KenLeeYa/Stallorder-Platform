@@ -70,3 +70,5 @@ The owner reported unequal product sidebar height and notes still showing only t
 ### 2026-09-08 reusable-note navigation correction
 
 The owner showed "管理 不加胡椒" over the catalog after selecting a reusable note and required the "所有單一註記" window to remain. `leaveReusableNoteNavigator` had explicitly closed the navigator and reset its query; older E2E helpers silently reopened it. Preserve the parent navigator beneath child actions/editors and verify actual return state without reopening it. This is a local UI correction, not a Production release request.
+
+- 2026-12-19 owner-approved QR/public Menu locale contract (#481): enabled locale list independent of catalog completeness; missing/blank tenant catalog fields fall back to source. Supersedes the former all-or-nothing locale completeness gating, not system UI translation or tenant controls.

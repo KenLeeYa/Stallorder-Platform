@@ -168,6 +168,49 @@ describe("PublicMenuView category navigation", () => {
     expect(html).not.toContain(">牛肉湯底<");
   });
 
+  it.each(["en", "ja", "ko", "vi", "th"] as const)(
+    "falls back to source labels only for missing or whitespace translations in %s",
+    (locale) => {
+      const partial = product("partial", "來源分類", "來源群組");
+      partial.name = "來源品名";
+      partial.description = "來源說明";
+      partial.kind = "BUNDLE";
+      partial.translations = [{ locale, name: "   ", description: "\t " }];
+      partial.categoryTranslations = [{ locale, name: "  " }];
+      partial.groupTranslations = [{ locale, name: "\t " }];
+      partial.noteGroups = [{
+        id: "note", name: "來源註記", selectionMode: "SINGLE", isRequired: false,
+        minSelections: 0, maxSelections: 1, sortOrder: 0,
+        translations: [{ locale, name: "  " }],
+        options: [{ id: "option", name: "來源加購", priceDelta: 15, sortOrder: 0,
+          translations: [{ locale, name: "   " }] }],
+      }];
+      partial.bundleChoiceGroups = [{
+        id: "side", name: "來源套餐組", minSelections: 1, maxSelections: 1, sortOrder: 0,
+        options: [{ id: "egg", componentProductId: "egg-product", componentProductName: "來源配菜",
+          quantity: 2, priceDelta: 0, sortOrder: 0, translations: [{ locale, name: "  " }] }],
+      }];
+      const translated = product("translated", "來源分類", "來源群組");
+      translated.translations = [{ locale, name: "Existing translated item", description: "" }];
+      const menu: PublicMenu = {
+        orderingMode: "DEFAULT", preorderSlots: [], lotteryEnabled: false,
+        stall: { name: "Demo", slug: "demo", location: "Taichung", currency: "TWD",
+          timezone: "Asia/Taipei", fulfillmentType: "TAKEOUT", table: null },
+        products: [partial, translated], supportedLocales: ["zh-TW", locale],
+        estimatedWaitMinutes: 0, estimatedWaitMinMinutes: 0, estimatedWaitMaxMinutes: 0,
+        waitAcknowledgmentThresholdMinutes: null, requiresWaitAcknowledgment: false,
+        lastTableOrderAt: null,
+        limits: { maxItemQuantity: 100, maxUniqueProducts: 100, maxTotalQuantity: 100, maxNoteLength: 1000 },
+      };
+      const html = renderToStaticMarkup(<PublicMenuView identifier="demo" menu={menu} locale={locale} />);
+      for (const label of ["來源品名", "來源說明", "來源分類", "來源群組", "來源註記", "來源加購",
+        "來源配菜 × 2", "Existing translated item"]) {
+        expect(html).toContain(label);
+      }
+      expect(html).not.toContain("來源套餐組"); // retain the localized numbered heading
+    },
+  );
+
   it("keeps sold-out products visible with a grey image and sold-out label", () => {
     const soldOutProduct = product("sold-out", "主餐");
     soldOutProduct.isSoldOut = true;

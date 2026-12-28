@@ -2,6 +2,7 @@ import { Flame, MapPin, Package, Store } from "lucide-react";
 import { ProductImage } from "@/components/product-image";
 import { PublicMenuLiveContent } from "@/components/public-menu-live-content";
 import type { AppLocale } from "@/lib/app-locale";
+import { localizedCatalogName } from "@/lib/catalog-localization";
 import { publicMessages } from "@/lib/messages/public";
 import { localizedBundleChoiceLabel } from "@/lib/product-bundle-selection";
 import { formatMoney } from "@/lib/money";
@@ -138,8 +139,8 @@ function MenuProductCard({
 }) {
   const soldOut = product.isSoldOut;
   const productTranslation = product.translations.find((translation) => translation.locale === locale);
-  const productName = productTranslation?.name || product.name;
-  const productDescription = productTranslation?.description || product.description;
+  const productName = localizedCatalogName(product, locale);
+  const productDescription = productTranslation?.description?.trim() ? productTranslation.description : product.description;
   const formatPriceDelta = (priceDelta: number) => (
     priceDelta === 0 ? "" : ` (${priceDelta > 0 ? "+" : ""}${formatMoney(priceDelta, currency, locale)})`
   );
@@ -153,10 +154,10 @@ function MenuProductCard({
     }).join("; ")
     : "";
   const notePriceSummary = product.noteGroups.flatMap((group) => {
-    const groupName = group.translations.find((translation) => translation.locale === locale)?.name || group.name;
+    const groupName = localizedCatalogName(group, locale);
     const pricedOptions = group.options
       .filter((option) => option.priceDelta !== 0)
-      .map((option) => `${option.translations.find((translation) => translation.locale === locale)?.name || option.name}${formatPriceDelta(option.priceDelta)}`);
+      .map((option) => `${localizedCatalogName(option, locale)}${formatPriceDelta(option.priceDelta)}`);
     return pricedOptions.length > 0 ? [`${groupName}: ${pricedOptions.join(", ")}`] : [];
   }).join("; ");
   const hasPriceAdjustments = notePriceSummary.length > 0 || product.bundleChoiceGroups.some(
@@ -224,13 +225,11 @@ function groupProductsByCategory(products: PublicMenuProduct[], locale: AppLocal
     }
     return {
       category,
-      localizedCategory: categoryProducts[0]?.categoryTranslations?.find((translation) => translation.locale === locale)?.name
-        || category,
+      localizedCategory: localizedCatalogName({ name: category, translations: categoryProducts[0]?.categoryTranslations }, locale),
       products: categoryProducts,
       groups: [...productsByGroup].map(([name, groupedProducts]) => ({
         name,
-        localizedName: groupedProducts[0]?.groupTranslations?.find((translation) => translation.locale === locale)?.name
-          || name,
+        localizedName: name ? localizedCatalogName({ name, translations: groupedProducts[0]?.groupTranslations }, locale) : name,
         products: groupedProducts,
       })),
     };
