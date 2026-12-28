@@ -1,3 +1,8 @@
+## 2026-12-28 - Draft: refresh the Production Plan for affa5c7
+
+- Plan #76 failed the recovery source check after #481 changed two pinned Edge files and their query-plan test. Pin all three exact Git entries and refresh the serving Primary from `82a18dac` to `affa5c7f`. Keep the qualified recovery artifact unchanged. See [Production rollback](PRODUCTION_ROLLBACK.md).
+- Local replay on `69bdada2` reproduced source incompatibility and the stale Primary rejection independently. The updated checks accepted the same Git tree and current Vercel promotion metadata. No hosted rerun, Apply or Edge deployment. Live QR locale behavior remains unverified.
+
 ## 2026-12-28 - Draft: reconcile #479 with merged #481
 
 - Merge current main `65831a17` into the existing #479 branch; keep source, ownership, Ready, same-repository, main, SHA and provider-isolation guards unchanged. Exact #478, #479 and #481 PR/ref pairs remain independently bound; no broader `feat/` or `fix/` prefix is allowed. Preserve both previous changelog entries and all negative tests; add the cumulative exact-pair and cross-pair rejection regression.
