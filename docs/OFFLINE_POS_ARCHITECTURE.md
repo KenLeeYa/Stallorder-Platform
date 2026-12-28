@@ -190,3 +190,16 @@ IndexedDB，因為 P5 後可能包含尚未同步資料。
 - 離線回復依既有順序關閉攤位政策與 `OFFLINE_POS_ENABLED`，保留未同步
   IndexedDB 與稽核資料。推播回復關閉 `WEB_PUSH_ENABLED` 即停止背景發送；
   既有訂閱解除與失效清理沿用原 API，不刪除稽核或未核對的交付紀錄。
+
+## APP 階段 2：Capacitor Android 預先骨架（未啟用）
+
+2026-12-19 本機候選。新增 Capacitor config、ignore、文件與契約測試；
+`package.json` scripts 待 runner／KY 套用。未安裝 Capacitor 套件、未產生
+`android/`、未啟用 FCM／Star SDK／原生登入，既有 PWA 與網頁行為不變。
+
+- 路線、Next.js SSR 遠端載入限制、WebView 登入與 Play 前置見
+  [Capacitor Android 預先骨架](CAPACITOR_ANDROID_SCAFFOLD.md)。
+- stage-0 實機閘門未通過、且 KY 未明確核准前，不得把本骨架升級成原生功能或
+  可上架 App。
+- 現行 `MOB-001` 仍以 Expo/React Native 作為原生行動端規則；Capacitor 路線尚未
+  取代該規則，需另行確認。

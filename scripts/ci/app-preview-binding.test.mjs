@@ -31,7 +31,7 @@ describe("customer entry Preview routing", () => {
   it("routes only the exact PR and ref inside the workflow's Ready owner gate", () => {
     const workflow = readFileSync(new URL("../../.github/workflows/ephemeral-preview.yml", import.meta.url), "utf8");
     const line = workflow.split("\n").find(entry => entry.includes("APP_PREVIEW:"));
-    expect(line).toContain(`|| (github.event.pull_request.number == 478 && github.head_ref == '${ref}')) && github.event.pull_request.user.login == github.repository_owner && github.event.pull_request.draft == false`);
+    expect(line).toContain(`|| (github.event.pull_request.number == 478 && github.head_ref == '${ref}') || (github.event.pull_request.number == 480 && github.head_ref == 'feat/app-capacitor-scaffold-20261219')) && github.event.pull_request.user.login == github.repository_owner && github.event.pull_request.draft == false`);
   });
 
   it("binds Ready #478 to its own run even when PR389 is missing", () => {
@@ -161,6 +161,7 @@ describe("cumulative exact Preview exceptions", () => {
   const pairs = [
     [478, "feat/app-pwa-customer-entry-20261219"],
     [479, "feat/app-offline-push-skeleton-20261219"],
+    [480, "feat/app-capacitor-scaffold-20261219"],
     [481, "fix/qr-locale-fallback-20261219"],
   ];
 
@@ -184,6 +185,51 @@ describe("cumulative exact Preview exceptions", () => {
         }
       }
     }
+  });
+});
+
+describe("Capacitor scaffold #480 Preview routing", () => {
+  const ref = "feat/app-capacitor-scaffold-20261219";
+  const pr = { ...event.pull_request, number: 480, head: { ...event.pull_request.head, ref } };
+
+  it("routes only the exact PR and ref inside the workflow's Ready owner gate", () => {
+    const workflow = readFileSync(new URL("../../.github/workflows/ephemeral-preview.yml", import.meta.url), "utf8");
+    const line = workflow.split("\n").find(entry => entry.includes("APP_PREVIEW:"));
+    expect(line).toContain(`|| (github.event.pull_request.number == 480 && github.head_ref == '${ref}')) && github.event.pull_request.user.login == github.repository_owner && github.event.pull_request.draft == false`);
+  });
+
+  it("binds Ready #480 to its own run even when PR389 is missing", () => {
+    expect(() => verifyExistingPreview({ parent: PREVIEW_BINDING.parent, branches: [] })).toThrow();
+    const app = appPreviewEvent({ pull_request: pr }, env);
+    expect(app).toMatchObject({ resource: "pr-480-app-123-2", gitBranch: ref });
+    expect(ownedBranch([], app)).toBeNull();
+    expect(ownedBranch([{ name: PREVIEW_BINDING.name }], app)).toBeNull();
+    const branch = {
+      name: app.resource, project_ref: "c".repeat(20),
+      id: "7beb0bc1-0bd5-42c1-9f73-83cb10517d83", parent_project_ref: PREVIEW_BINDING.parent,
+      git_branch: ref, is_default: false, with_data: false, persistent: false,
+    };
+    expect(ownedBranch([branch], app)).toEqual(branch);
+    for (const alternative of [{ git_branch: "staging" }, { with_data: true }, { is_default: true }, { persistent: true },
+      { project_ref: PREVIEW_BINDING.parent }, { project_ref: PREVIEW_BINDING.project }]) {
+      expect(() => ownedBranch([{ ...branch, ...alternative }], app)).toThrow();
+    }
+  });
+
+  it.each([
+    { draft: true }, { number: 479 }, { number: 481 }, { head: { ...pr.head, ref: ref + "-other" } },
+    { user: { login: "another-user" } }, { head: { ...pr.head, repo: { full_name: "fork/repo" } } },
+    { base: { ...pr.base, repo: { full_name: "fork/repo" } } }, { base: { ...pr.base, ref: "other" } },
+    { head: { ...pr.head, sha: "not-a-sha" } }, { base: { ...pr.base, sha: "not-a-sha" } },
+  ])("rejects an unapproved variant %j", change => {
+    expect(() => appPreviewEvent({ pull_request: { ...pr, ...change } }, env)).toThrow();
+  });
+
+  it("does not grant #480 access to delivery resources", () => {
+    expect(() => verifyPreviewInvocation({
+      repository, event: "pull_request", headRepo: repository, number: pr.number,
+      headBranch: ref, baseBranch: "main",
+    })).toThrow("unapproved installation source");
   });
 });
 
