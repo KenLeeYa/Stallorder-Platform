@@ -9,7 +9,7 @@
 5. **Observable state machines**: orders, KDS, printing, payments, delivery synchronization, reservations, and notifications use idempotency, explicit transitions, audit events, retry/dead-letter behavior, and reconciliation.
 6. **Responsive by contract**: phone/tablet/desktop is part of feature acceptance, not deferred polish.
 7. **Capability before exposure**: hardware, OAuth/login, Passkeys, payment, delivery, translation, and e-invoice controls are shown only when the server can prove the required capability/configuration. A visible but unwired module is a defect.
-8. **Locale completeness**: UI messages and tenant-owned display data share a locale/version contract; publication validates enabled-locale completeness instead of leaking source-language strings.
+8. **Locale completeness**: UI messages and tenant-owned display data share a locale/version contract; completeness diagnostics remain separate from the QR/public Menu locale allowlist. For #481 (KY 2026-12-19), enabled locales must remain selectable even with missing tenant-owned catalog translations; use per-field source fallback without falling back system UI. Disabled or unknown locales stay excluded.
 
 ## Performance investigation order
 

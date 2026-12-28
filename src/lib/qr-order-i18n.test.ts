@@ -100,7 +100,7 @@ describe("QR 語系偏好與目錄支援", () => {
     })).toEqual({ locale: "ja", source: "app", shouldMigrateLegacy: false });
   });
 
-  it("只有目錄完整支援時才採用對應商品語系", () => {
+  it("只有攤位啟用語系時才採用對應商品語系", () => {
     expect(resolveQrCatalogLocale("vi", ["en", "ja"])).toBe("zh-TW");
     expect(resolveQrCatalogLocale("vi", ["vi", "en"])).toBe("vi");
   });

@@ -141,7 +141,7 @@ describe("public storefront page", () => {
     expect(html).not.toContain("線上 Menu");
   });
 
-  it("falls back as a whole instead of mixing Chinese taxonomy into another locale", async () => {
+  it("falls back as a whole only when the requested stall locale is disabled", async () => {
     mocks.getRequestLocale.mockResolvedValue({ locale: "vi", hasLocaleCookie: false });
     mocks.getDisplayMenu.mockResolvedValue({
       stall: { name: "越好吃一中店" },

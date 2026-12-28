@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { PublicMenuProduct } from "./public-menu-types";
+import { normalizeEnabledLocales } from "./enabled-locales";
 
 const revalidateTag = vi.fn();
 const findMany = vi.fn();
@@ -94,30 +95,29 @@ describe("public menu locale completeness", () => {
     bundleChoiceGroups: [],
   };
 
-  it("only exposes a system locale when every displayed catalog label is translated", async () => {
-    const { completePublicMenuLocales } = await import("./public-menu");
-
-    expect(completePublicMenuLocales([translatedProduct], ["vi", "en"]))
-      .toEqual(["zh-TW", "vi"]);
+  it("exposes all and only enabled system locales regardless of catalog completeness", async () => {
+    const { supportedPublicMenuLocales } = await import("./public-menu");
+    expect(supportedPublicMenuLocales(["th", "vi", "ko", "ja", "en", "fr", "vi"]))
+      .toEqual(["zh-TW", "en", "ja", "ko", "vi", "th"]);
+    expect(supportedPublicMenuLocales(["vi", "en"])).toEqual(["zh-TW", "en", "vi"]);
+    expect(supportedPublicMenuLocales([])).toEqual(["zh-TW"]);
+    expect(supportedPublicMenuLocales(["en", "fr", "en"])).toEqual(["zh-TW", "en"]);
+    for (const configured of [[], ["vi"], ["de", "th", "zh-TW", "en", "en"], ["ja", "ko"]]) {
+      expect(supportedPublicMenuLocales(configured)).toEqual(normalizeEnabledLocales(configured));
+    }
   });
 
-  it("requires translated sides even when a set group uses its numbered fallback", async () => {
-    const { completePublicMenuLocales } = await import("./public-menu");
-    const locales = (name: string) => completePublicMenuLocales([{
+  it("preserves completeness diagnostics separately from customer locale availability", async () => {
+    const { completeCatalogLocales } = await import("../../supabase/functions/_shared/catalog-locale-completeness");
+    const { supportedPublicMenuLocales } = await import("./public-menu");
+    const locales = (name: string) => completeCatalogLocales([{
       ...translatedProduct,
       bundleChoiceGroups: [{ options: [{ translations: [{ locale: "vi", name }] }] }],
     }], ["vi"]);
     expect(locales("  ")).toEqual(["zh-TW"]);
     expect(locales("Trứng")).toEqual(["zh-TW", "vi"]);
-  });
-
-  it("blocks a half-translated locale when a product group translation is missing", async () => {
-    const { completePublicMenuLocales } = await import("./public-menu");
-
-    expect(completePublicMenuLocales([{
-      ...translatedProduct,
-      groupTranslations: [],
-    }], ["vi"]))
+    expect(completeCatalogLocales([{ ...translatedProduct, groupTranslations: [] }], ["vi"]))
       .toEqual(["zh-TW"]);
+    expect(supportedPublicMenuLocales(["vi"])).toEqual(["zh-TW", "vi"]);
   });
 });

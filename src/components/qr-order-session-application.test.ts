@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { supportedCatalogLocales } from "../../supabase/functions/_shared/catalog-locale-completeness";
 import { resolveQrOrderSessionTransition } from "@/components/qr-order-session-application";
 import type { QrOrderSession } from "@/components/qr-order-flow-orchestration";
 import { localizedPublicOrderError, qrOrderMessages } from "@/lib/qr-order-i18n";
@@ -162,8 +163,13 @@ describe("QR order session application transition", () => {
     });
   });
 
-  it("falls back the whole QR interface when the requested catalog locale is incomplete", () => {
-    const acceptedSession = session("DEFAULT");
+  it.each([
+    [["vi", "en"], "vi"],
+    [["en"], "zh-TW"],
+  ] as const)("preserves enabled locales despite missing translations, falls back when disabled (%j)", (enabled, expected) => {
+    const acceptedSession = { ...session("DEFAULT"),
+      supportedLocales: supportedCatalogLocales(enabled),
+    };
     const result = resolveQrOrderSessionTransition({
       result: {
         kind: "SESSION",
@@ -187,7 +193,7 @@ describe("QR order session application transition", () => {
       now,
     });
 
-    expect(result).toMatchObject({ kind: "SESSION", locale: "zh-TW" });
+    expect(result).toMatchObject({ kind: "SESSION", locale: expected });
   });
 });
 

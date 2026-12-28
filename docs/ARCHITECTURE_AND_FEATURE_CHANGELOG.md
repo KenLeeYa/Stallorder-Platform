@@ -1,3 +1,16 @@
+## 2026-12-28 - Draft: isolate the QR locale Preview for #481
+
+- [Preview source policy](GITHUB_PREVIEW_ENVIRONMENT.md) admits only the exact #481 and `fix/qr-locale-fallback-20261219` pair in the workflow and app binding. The four general prefixes, #478 exception, Ready and owner requirements, Preview approval, PR389 delivery binding, exact source identities and resource isolation remain unchanged.
+- Hosted runs 52236278282 and 52242230565 rejected the source before any provider access because the non-allowlisted branch entered the fixed PR389 gate. Local regressions reproduced both routing and binding failures before the fix; afterward 117 CI Vitest cases, 186 Node delivery Preview cases, changed-file ESLint and git diff --check passed, including the exact pair, run-specific resource, and rejection of unauthorized or borrowed sources.
+- Local candidate only. Hosted validation and cleanup remain unverified; remove the exception after #481 closes.
+
+## 2026-12-28 - Candidate: #481 enabled QR/public Menu locales with per-field fallback
+
+- Reconciled the existing draft b00ae52a with main 3e9f57dd; retain main's translated bundle-option names and numbered localized headings. Server public menu and create-order-session share the same enabled-locale allowlist (zh-TW always; no unknown/disabled locale). Catalog completeness diagnostics remain independent. The prior all-or-nothing gating is superseded by KY's 2026-12-19 decision, including the [catalog translation rules](AI_CATALOG_TRANSLATION.md) and LOC-002/QA-QR-09.
+- Existing valid translations take precedence; missing/blank product name, description, category, group, notes and bundle-option labels use source text while system messages remain localized. Both QR controller and static public Menu use the same name-fallback helper. No data, price, order, payment or printing contract changes.
+- Verification: five foreign-locale public Menu SSR cases reproduced blank-name regressions before the fix. Local focused Vitest passed 166 tests across 16 files, including actual SSR QR-controller locale/label probes, public menu, QR session application/query plan and menu/cart/bundle regressions. Prisma client generation, typecheck, changed-file ESLint and UI-control audit (361 TSX files) passed.
+- Candidate only. Full suite, browser/real-device QA and hosted Edge runtime remain unverified; no database or production access, push, Preview, merge of the PR, or deployment.
+
 ## 2026-12-28 - Draft: isolate the customer entry Preview for #478
 
 - [Preview source policy](GITHUB_PREVIEW_ENVIRONMENT.md) now admits the exact #478 and `feat/app-pwa-customer-entry-20261219` pair in both the workflow and app binding. The four general prefixes, Ready and owner requirements, Preview approval, delivery binding and resource isolation remain unchanged.

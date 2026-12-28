@@ -58,6 +58,53 @@ describe("customer entry Preview routing", () => {
   });
 });
 
+describe("QR locale Preview routing", () => {
+  const ref = "fix/qr-locale-fallback-20261219";
+  const pr = { ...event.pull_request, number: 481, head: { ...event.pull_request.head, ref } };
+
+  it("admits only the exact PR and ref within the workflow's existing Ready owner gate", () => {
+    const workflow = readFileSync(new URL("../../.github/workflows/ephemeral-preview.yml", import.meta.url), "utf8");
+    const line = workflow.split("\n").find(entry => entry.includes("APP_PREVIEW:"));
+    expect(line).toContain(`|| (github.event.pull_request.number == 481 && github.head_ref == '${ref}')`);
+    expect(line).toContain("github.event.pull_request.user.login == github.repository_owner && github.event.pull_request.draft == false");
+    expect(line).toContain("github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.base_ref == 'main'");
+  });
+
+  it("binds Ready #481 to a new run-specific resource rather than existing PR389", () => {
+    const app = appPreviewEvent({ pull_request: pr }, env);
+    expect(app).toMatchObject({ resource: "pr-481-app-123-2", gitBranch: ref, head: headSha, base: baseSha });
+    expect(ownedBranch([], app)).toBeNull();
+    expect(ownedBranch([{ name: PREVIEW_BINDING.name }], app)).toBeNull();
+    const branch = {
+      name: app.resource, project_ref: "c".repeat(20),
+      id: "7beb0bc1-0bd5-42c1-9f73-83cb10517d83", parent_project_ref: PREVIEW_BINDING.parent,
+      git_branch: app.gitBranch, is_default: false, with_data: false, persistent: false,
+    };
+    expect(ownedBranch([branch], app)).toEqual(branch);
+    for (const change of [
+      { project_ref: PREVIEW_BINDING.parent }, { project_ref: PREVIEW_BINDING.project }, { with_data: true },
+      { persistent: true }, { is_default: true }, { git_branch: "staging" },
+    ]) expect(() => ownedBranch([{ ...branch, ...change }], app)).toThrow();
+    expect(ownedBranch([{ ...branch, name: "pr-481-app-123-1" }], app)).toBeNull();
+  });
+
+  it.each([
+    { draft: true }, { number: 480 }, { head: { ...pr.head, ref: ref + "-other" } },
+    { user: { login: "another-user" } }, { head: { ...pr.head, repo: { full_name: "fork/repo" } } },
+    { base: { ...pr.base, ref: "staging" } }, { base: { ...pr.base, repo: { full_name: "fork/repo" } } },
+    { head: { ...pr.head, sha: "not-a-sha" } },
+  ])("rejects an unapproved variant %j", change => {
+    expect(() => appPreviewEvent({ pull_request: { ...pr, ...change } }, env)).toThrow();
+  });
+
+  it("does not grant #481 fallback access to PR389 delivery resources", () => {
+    expect(() => verifyPreviewInvocation({
+      repository, event: "pull_request", headRepo: repository, number: pr.number,
+      headBranch: ref, baseBranch: "main",
+    })).toThrow("unapproved installation source");
+  });
+});
+
 describe("generalized Preview gate", () => {
   it("admits an owner codex PR to main and binds it to its isolated Preview", () => {
     expect(binding).toMatchObject({

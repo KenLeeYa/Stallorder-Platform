@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { gotoLocalPath, loginLocalTestAccount } from "./local-navigation";
+import { gotoLocalPath, loginLocalTestAccount, merchantDashboardSummary } from "./local-navigation";
 
 const organizationId = "11111111-1111-4111-8111-111111111111";
 const stallId = "22222222-2222-4222-8222-222222222222";
@@ -16,10 +16,14 @@ for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 800 });
     await page.clock.install();
     await gotoLocalPath(page, `/merchant/dashboard?organizationId=${organizationId}`);
-    await expect(page.getByTestId("multi-stall-summary-dashboard")).toBeVisible();
+    // Streaming/navigation can temporarily retain a hidden copy of the server-rendered dashboard.
+    // Scope to the visible summary, but still require exactly one to catch genuine UI duplicates.
+    const summary = merchantDashboardSummary(page);
+    await expect(summary).toHaveCount(1);
+    await expect(summary.and(page.getByRole("region", { name: "營運摘要", exact: true }))).toBeVisible();
     await expect(page).toHaveURL(/dashboardPreset=/);
 
-    const main = page.getByRole("main").filter({ has: page.getByTestId("multi-stall-summary-dashboard") });
+    const main = page.getByRole("main").filter({ has: summary });
     const today = main.getByRole("button", { name: "今天", exact: true });
     const refresh = main.getByRole("button", { name: /重新整理|手動更新/ });
     for (const button of await refresh.all()) {
