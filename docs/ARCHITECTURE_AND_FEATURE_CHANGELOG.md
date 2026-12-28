@@ -808,3 +808,9 @@ Next.js 限流器縮小 scope 鎖使用範圍，成員 PATCH 在交易內撤銷�
 - Local verification on base 55b28e0e reproduced the prior batch delay in both event orders. Changed-file ESLint, typecheck, UI audit (357 TSX files), git diff --check, 564 focused Vitest cases across 29 files including delivery HTTP 400 and 48 staff-entry browser cases passed. The isolated WebPRNT suite passed 60 Chromium/WebKit cases with simulated API and native callbacks. The suite and timing runbook were checked for obsolete batch-drain expectations.
 - Unverified: live PostgreSQL transaction and trigger binding, authenticated multi-device checkout, real Star/iPad/drawer behavior and Production latency. Proposed targets only: warm single click-to-paper p50 ≤ 2.0 s / p95 ≤ 3.0 s, recorded SUCCESS to drawer command ≤ 0.4 / 0.8 s, click-to-open ≤ 3.0 / 4.0 s, zero duplicate paper or drawer actions. Database idempotency cannot prove physical exactly-once behavior.
 - Local draft only. No migration applied, push, PR creation, merge, deployment or Production access.
+
+## 2026-12-28 - Draft: isolate the Capacitor scaffold Preview for #480
+
+- [Preview source policy](GITHUB_PREVIEW_ENVIRONMENT.md) admits only the exact #480 and `feat/app-capacitor-scaffold-20261219` pair in both the workflow and app binding, in addition to the existing #478 exception. The four general prefixes, Ready, owner, same-repo/main and source SHA gates, Preview approval, PR389 and per-run resource/cleanup guards remain unchanged.
+- Local RED: 2 expected routing failures; GREEN: 98 app binding, docs-only and workflow-permissions tests and 128 Node delivery Preview tests passed. Exact pair, Draft/fork/wrong source rejection and PR389/Primary/with-data isolation are covered.
+- Local candidate only; hosted CI, isolated Preview validation and cleanup are not yet verified. Restore Draft after the authorized validation and remove the #480 exception after closure. No Production deployment or provider writes.
