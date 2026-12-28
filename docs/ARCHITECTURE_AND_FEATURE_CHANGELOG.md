@@ -1,3 +1,8 @@
+## 2026-12-28 - Draft: reconcile #479 with merged #481
+
+- Merge current main `65831a17` into the existing #479 branch; keep source, ownership, Ready, same-repository, main, SHA and provider-isolation guards unchanged. Exact #478, #479 and #481 PR/ref pairs remain independently bound; no broader `feat/` or `fix/` prefix is allowed. Preserve both previous changelog entries and all negative tests; add the cumulative exact-pair and cross-pair rejection regression.
+- Verification: 299 focused Vitest cases across 34 files, 128 Node delivery Preview tests, repository typecheck, changed binding ESLint and git diff --check passed locally. Prior isolated validation receipts apply to prior revisions only. New hosted CI and isolated validation remain for MJ's separately authorized release sequence; Draft, no Production deployment or PR389 changes.
+
 ## 2026-12-28 - Draft: isolate the QR locale Preview for #481
 
 - [Preview source policy](GITHUB_PREVIEW_ENVIRONMENT.md) admits only the exact #481 and `fix/qr-locale-fallback-20261219` pair in the workflow and app binding. The four general prefixes, #478 exception, Ready and owner requirements, Preview approval, PR389 delivery binding, exact source identities and resource isolation remain unchanged.
@@ -10,6 +15,45 @@
 - Existing valid translations take precedence; missing/blank product name, description, category, group, notes and bundle-option labels use source text while system messages remain localized. Both QR controller and static public Menu use the same name-fallback helper. No data, price, order, payment or printing contract changes.
 - Verification: five foreign-locale public Menu SSR cases reproduced blank-name regressions before the fix. Local focused Vitest passed 166 tests across 16 files, including actual SSR QR-controller locale/label probes, public menu, QR session application/query plan and menu/cart/bundle regressions. Prisma client generation, typecheck, changed-file ESLint and UI-control audit (361 TSX files) passed.
 - Candidate only. Full suite, browser/real-device QA and hosted Edge runtime remain unverified; no database or production access, push, Preview, merge of the PR, or deployment.
+
+## 2026-12-28 - Draft: isolate the offline POS and push Preview for #479
+
+- [Preview source policy](GITHUB_PREVIEW_ENVIRONMENT.md) now admits only the exact #479 and `feat/app-offline-push-skeleton-20261219` pair in the workflow and the application binding. Previously the branch prefix was outside the allowed list and would fall through to the protected PR389 delivery path, which correctly rejects the source. All existing source, Ready, owner, environment approval and resource isolation/cleanup checks remain unchanged.
+- Local regression tests failed at both application source admission and workflow routing before the fix. Afterward 98 application binding, docs-only and workflow permission tests and 128 Node delivery Preview tests passed.
+- Candidate only; hosted validation and per-run cleanup remain unverified. KY authorized one isolated data-less Preview validation while temporarily Ready, followed by returning to Draft. No change to PR389 or Production. Remove this exception after #479 closes.
+
+## 2026-12-28 — Candidate: #479 APP-D4A 重試上限與 Web Push 訂閱防護
+
+- Status: KY 授權續作 Draft #479，本機獨立候選已同步 main `3e9f57dd`；未推送、合併 PR、部署、套用 migration 或啟用正式功能。
+- Affected surfaces: [APP-D4A 離線佇列與店員 Web Push 骨架](OFFLINE_POS_ARCHITECTURE.md#app-d4a-離線佇列與店員-web-push-骨架)、
+  IndexedDB sync_queue／offline_orders、同步協調器、六語系佇列狀態與既有店員 PushManager 訂閱生命週期。
+- Behavior: 訂單與現金事件在取得處理租約時持久化一次嘗試（上限 8），失敗不重複計數；
+  瀏覽器中斷後仍受上限限制，遲到的失敗不覆蓋回條或新租約。未同步資料及 idempotency key 保留；
+  混合佇列中已達上限的警示不因其他記錄成功而消失，僅剩達上限記錄時停用立即同步。
+  VAPID 公開金鑰先驗證有效 P-256 公開點再解除既有訂閱；新訂閱寫入被拒且瀏覽器回滾失敗時保留原始錯誤。
+- Verification: 新增 10 個可重現的單元失敗與 1 個隔離 Chromium 畫面失敗，修正後均通過。
+  相關 Vitest 26 檔／125 項通過，另 flag／availability／PWA 與重跑佇列測試 6 檔／27 項通過；
+  repository typecheck 及本 PR 16 個 TS／TSX 檔 ESLint 通過。
+- Release evidence: 本機候選而已；無 hosted CI、Preview、正式 DB 或鎖屏實機驗收。全庫 Vitest 與需本機隔離資料庫的 Playwright E2E 未執行。
+  `OFFLINE_POS_ENABLED` 與 `WEB_PUSH_ENABLED` 預設關閉，正式 VAPID、cron、canary 設定均未異動。
+
+## 2026-12-19 — Candidate: APP-D4A-20261219 離線佇列與店員 Web Push 骨架
+
+- Status: 本機候選；尚未 commit、push、開 PR、部署、套用 migration 或啟用正式推播。
+- Affected surfaces: 既有 P5 IndexedDB enqueue／dequeue、重試截止與同步狀態；
+  店員 Notification／PushManager 訂閱生命週期、推播 payload 型別、Service Worker
+  契約測試，以及預設關閉的店員 Playwright 回歸。
+- Behavior: 沿用既有單一 `OFFLINE_LEADER`、現金／人工付款、idempotency、回條與
+  衝突型別。每筆佇列最多自動嘗試 8 次並保留未同步資料；Web Push 設定缺漏時
+  仍優雅降級。供應商付款、退款、跨攤位與新網路訂單邊界不變。
+- Detail: [APP-D4A 離線佇列與店員 Web Push 骨架](OFFLINE_POS_ARCHITECTURE.md#app-d4a-離線佇列與店員-web-push-骨架)。
+- Verification: targeted Vitest 21 檔、109 項通過；TypeScript 通過；ESLint
+  0 errors／8 個既有 warnings。全庫 Vitest 為 3,881 項通過、199 項略過、2 項失敗，
+  另有 6 個 browser suite 因 sandbox 上層目錄存取而建置失敗；Git verifier 另受
+  dubious ownership 阻擋，未修改測試或安全設定。新增 Playwright 案例為 `NOT_RUN`：
+  現有 config 會讀取本項禁止存取的 `.env.local`／`.env`。實機鎖屏與正式驗證未執行。
+- Release evidence: 無；本項沒有遠端寫入，`vercel.json` cron、正式 env 與資料庫不變。
+  正式 VAPID、cron worker、逐攤位 canary 與實機鎖屏送達仍待 KY 決策。
 
 ## 2026-12-28 - Draft: isolate the customer entry Preview for #478
 

@@ -4,6 +4,7 @@ import {
   offlineOrderSchema,
   offlinePaymentSchema,
   offlineSyncRequestSchema,
+  offlineSyncResponseSchema,
 } from "@/offline/offline-order-contract";
 
 const orderId = "10000000-0000-4000-8000-000000000001";
@@ -184,5 +185,36 @@ describe("offline order contract", () => {
     };
 
     expect(offlineSyncRequestSchema.safeParse(request).success).toBe(true);
+  });
+});
+
+describe("offline synchronization receipts", () => {
+  it("preserves conflict outcomes and rejects unknown conflict types", () => {
+    const response = {
+      receipts: [{
+        queueId: "b0000000-0000-4000-8000-000000000001",
+        localEntityId: orderId,
+        recordType: "ORDER",
+        outcome: "ACCEPTED_WITH_CONFLICT",
+        canonicalOrderId: "b0000000-0000-4000-8000-000000000002",
+        canonicalOrderNumber: "A001",
+        serverReceivedAt: "2026-12-19T01:00:01.000Z",
+        conflicts: [{
+          conflictId: "b0000000-0000-4000-8000-000000000003",
+          type: "PRICE_CHANGED",
+          resolutionStatus: "OPEN",
+        }],
+      }],
+      serverTime: "2026-12-19T01:00:01.000Z",
+      promotionEpoch: "1",
+    };
+    expect(offlineSyncResponseSchema.safeParse(response).success).toBe(true);
+    expect(offlineSyncResponseSchema.safeParse({
+      ...response,
+      receipts: [{
+        ...response.receipts[0],
+        conflicts: [{ ...response.receipts[0].conflicts[0], type: "UNKNOWN_CONFLICT" }],
+      }],
+    }).success).toBe(false);
   });
 });

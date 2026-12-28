@@ -7,6 +7,7 @@ import {
 } from "@/offline/offline-order-contract";
 import {
   applyOfflineSyncResponse,
+  getOfflineQueueSummary,
   getOfflineSyncContext,
   loadOfflineSyncBatch,
   markOfflineSyncAttempt,
@@ -118,22 +119,29 @@ export async function synchronizeOfflineQueue(input: {
     const records = await loadOfflineSyncBatch(input.stallId, input.batchSize ?? 25);
     if (records.length === 0) {
       await purgeExpiredOfflinePayloads();
+      const summary = await getOfflineQueueSummary(input.stallId);
       input.onStage?.("COMPLETE");
+      if (summary.retryExhaustedCount > 0) {
+        return {
+          status: "FAILED",
+          synchronized: 0,
+          conflicts: 0,
+          retryAt: new Date(Date.now() + MAX_RETRY_MS).toISOString(),
+          errorCode: "OFFLINE_SYNC_RETRY_LIMIT",
+        } as const;
+      }
       return { status: "EMPTY", synchronized: 0, conflicts: 0 } as const;
     }
-    const queueIds = records.map((record) => record.queueId);
-    const attempt = Math.max(
-      1,
-      ...records.map((record) => (
-        record.recordType === "ORDER" ? record.order.retryCount + 1 : 1
-      )),
-    );
     input.onStage?.("MARK_PROCESSING");
-    await markOfflineSyncAttempt(
-      queueIds,
+    const marked = await markOfflineSyncAttempt(
+      records.map((record) => record.queueId),
       "PROCESSING",
       new Date(Date.now() + PROCESSING_LEASE_MS),
     );
+    const attempts = new Map(marked.map(({ queueId, attempt }) => [queueId, attempt]));
+    const admittedRecords = records.filter((record) => attempts.has(record.queueId));
+    if (!admittedRecords.length) return { status: "LOCKED", synchronized: 0, conflicts: 0 } as const;
+    const attempt = Math.max(...attempts.values());
     try {
       input.onStage?.("UPLOAD");
       const response = await fetchImpl("/api/offline/sync", {
@@ -147,7 +155,7 @@ export async function synchronizeOfflineQueue(input: {
           permitToken: context.permitToken,
           appProtocolVersion: OFFLINE_APP_PROTOCOL_VERSION,
           clientSentAt: new Date().toISOString(),
-          records,
+          records: admittedRecords,
         }),
       });
       const payload = await response.json().catch(() => null);
@@ -175,7 +183,7 @@ export async function synchronizeOfflineQueue(input: {
       } as const;
     } catch (error) {
       const retryAt = new Date(Date.now() + calculateOfflineRetryDelay(attempt));
-      await markOfflineSyncAttempt(queueIds, "FAILED", retryAt);
+      await markOfflineSyncAttempt([...attempts.keys()], "FAILED", retryAt, new Date(), attempts);
       await registerOfflineBackgroundSync();
       return {
         status: "FAILED",

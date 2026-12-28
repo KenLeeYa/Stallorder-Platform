@@ -189,6 +189,7 @@ export function OfflineQueueStatus({
   }, [clockMs, lastErrorCode, online, quality, summary, syncing]);
   const copy = stateCopy[state];
   const pendingCount = summary?.pendingCount ?? 0;
+  const retryExhaustedCount = summary?.retryExhaustedCount ?? 0;
   const oldestMinutes = clockMs !== null
     ? relativeMinutes(summary?.oldestPendingAt ?? null, clockMs)
     : null;
@@ -235,13 +236,16 @@ export function OfflineQueueStatus({
           {syncStage ? (
             <p className="mt-1 text-xs font-semibold">{t("offline.queue.stage", { stage: t(syncStageKeys[syncStage]) })}</p>
           ) : null}
-          {lastErrorCode ? (
+          {retryExhaustedCount > 0 ? (
+            <p role="status" className="mt-1 text-xs font-semibold">{t("offline.queue.retryLimit", { count: retryExhaustedCount })} (OFFLINE_SYNC_RETRY_LIMIT)</p>
+          ) : null}
+          {lastErrorCode && (lastErrorCode !== "OFFLINE_SYNC_RETRY_LIMIT" || retryExhaustedCount === 0) ? (
             <p className="mt-1 text-xs font-semibold">{t("offline.queue.errorCode", { code: lastErrorCode })}</p>
           ) : null}
         </div>
         <button
           type="button"
-          disabled={!online || syncing || pendingCount === 0}
+          disabled={!online || syncing || pendingCount <= retryExhaustedCount}
           onClick={() => void retry()}
           className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-md border border-current bg-white px-3 text-sm font-semibold disabled:opacity-40"
         >
