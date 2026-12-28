@@ -147,6 +147,10 @@ export async function openSharedCatalogProductActions(
   return actions;
 }
 
+export function merchantDashboardSummary(page: Page) {
+  return page.getByTestId("multi-stall-summary-dashboard").filter({ visible: true });
+}
+
 export async function gotoLocalPath(
   page: Page,
   path: string,
