@@ -828,6 +828,7 @@ export function useStaffOrderBoardController({
       stallId: stall.id,
       stallSlug: stall.slug,
       environment: browserStaffOrderLiveEnvironment(),
+      hasInitialSnapshot: true,
       load: loadOrderSnapshot,
       onData: applyOrderSnapshot,
       onError: () => setRefreshFailed(true),

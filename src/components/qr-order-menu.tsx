@@ -1,4 +1,4 @@
-import { Fragment, useId, useState, useSyncExternalStore, type RefObject } from "react";
+import { Fragment, useId, useMemo, useState, useSyncExternalStore, type RefObject } from "react";
 import { Flame, Minus, Plus, ShoppingCart, X } from "lucide-react";
 import { ProductImage } from "@/components/product-image";
 import type { QrProductDraft } from "@/components/qr-order-product-controller";
@@ -91,13 +91,22 @@ export function QrOrderMenu({
   const ready = useSyncExternalStore(subscribeToHydration, () => true, () => false);
   const [query, setQuery] = useState("");
   const term = query.trim().toLocaleLowerCase(locale);
-  const matches = term ? visibleProducts.filter(product => {
-    if (product.id === configuringProductId) return true;
-    const translated = localizedProduct(product);
-    return [translated.name, translated.description, localizedCategory(product.category),
-      localizedProductGroup(product)].some(value => value.toLocaleLowerCase(locale).includes(term));
-  }) : visibleProducts;
-  const matchingCategories = term ? new Set(matches.map(product => product.category)) : null;
+  const sections = useMemo(() => {
+    const groups = new Map(categories.map((category, index) => [
+      category, { category, index, label: localizedCategory(category), products: [] as PublicMenuProduct[] },
+    ]));
+    for (const product of visibleProducts) {
+      const group = groups.get(product.category);
+      if (!group) continue;
+      if (term && product.id !== configuringProductId) {
+        const translated = localizedProduct(product);
+        const fields = [translated.name, translated.description, group.label, localizedProductGroup(product)];
+        if (!fields.some(value => value.toLocaleLowerCase(locale).includes(term))) continue;
+      }
+      group.products.push(product);
+    }
+    return [...groups.values()].filter(group => group.products.length > 0);
+  }, [categories, configuringProductId, locale, localizedCategory, localizedProduct, localizedProductGroup, term, visibleProducts]);
   return (
     <>
       {visibleProducts.length > 0 ? (
@@ -108,14 +117,14 @@ export function QrOrderMenu({
             disabled={!ready} value={query} onChange={event => setQuery(event.target.value)} />
         </div>
       ) : null}
-      {term && matches.length === 0 ? <p role="status" className="mt-3 text-sm">{copy.menuSearchEmpty}</p> : null}
-      {categories.length > 0 && matchingCategories?.size !== 0 ? (
+      {term && sections.length === 0 ? <p role="status" className="mt-3 text-sm">{copy.menuSearchEmpty}</p> : null}
+      {sections.length > 0 ? (
         <nav data-testid="qr-category-navigation" aria-label={copy.categoryNavigation} style={{ position: "sticky", top: "var(--storefront-mode-nav-height, env(safe-area-inset-top, 0px))" }} className="z-30 -mx-4 mt-5 flex gap-2 overflow-x-auto border-y border-stone-200 bg-stone-50/95 px-4 py-2 backdrop-blur sm:mx-0 sm:px-3">
-          {categories.map((category, index) => !matchingCategories || matchingCategories.has(category) ? (
+          {sections.map(({ category, index, label }) => (
             <a key={category} href={`#qr-category-${index}`} className="inline-flex min-h-11 shrink-0 items-center rounded-md border border-stone-300 bg-white px-3 text-sm font-semibold text-stone-700">
-              {localizedCategory(category)}
+              {label}
             </a>
-          ) : null)}
+          ))}
         </nav>
       ) : null}
 
@@ -129,11 +138,11 @@ export function QrOrderMenu({
             {copy.noProductsForSlot}
           </p>
         ) : null}
-        {categories.map((category, categoryIndex) => !matchingCategories || matchingCategories.has(category) ? (
-          <section key={category} id={`qr-category-${categoryIndex}`} style={{ scrollMarginTop: "calc(var(--storefront-mode-nav-height, env(safe-area-inset-top, 0px)) + 5rem)" }}>
-            <h2 className="mb-2 text-sm font-semibold text-stone-500 sm:mb-3">{localizedCategory(category)}</h2>
+        {sections.map(({ category, index, label, products }) => (
+          <section key={category} id={`qr-category-${index}`} style={{ scrollMarginTop: "calc(var(--storefront-mode-nav-height, env(safe-area-inset-top, 0px)) + 5rem)" }}>
+            <h2 className="mb-2 text-sm font-semibold text-stone-500 sm:mb-3">{label}</h2>
             <div className="grid gap-2 sm:gap-3">
-              {matches.filter((product) => product.category === category).map((product, productIndex, categoryProducts) => {
+              {products.map((product, productIndex, categoryProducts) => {
                 const configurable = product.noteGroups.length > 0 || product.bundleChoiceGroups.length > 0;
                 const soldOut = product.isSoldOut;
                 const showGroupHeading = Boolean(product.group)
@@ -308,7 +317,7 @@ export function QrOrderMenu({
               })}
             </div>
           </section>
-        ) : null)}
+        ))}
       </div>
     </>
   );

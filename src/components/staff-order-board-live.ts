@@ -21,7 +21,7 @@ export type StaffOrderRealtimeSubscriptionInput = {
 export type StaffOrderLiveEventSource = {
   onopen: ((event: Event) => void) | null;
   onerror: ((event: Event) => void) | null;
-  addEventListener: (type: "orders", listener: (event: Event) => void) => void;
+  addEventListener: (type: "orders" | "ready", listener: (event: Event) => void) => void;
   close: () => void;
 };
 
@@ -39,6 +39,7 @@ export function startStaffOrderLiveLifecycle<T>(input: {
   stallId: string;
   stallSlug: string;
   environment: StaffOrderLiveEnvironment;
+  hasInitialSnapshot?: boolean;
   load: (signal: AbortSignal) => Promise<T>;
   onData: (value: T) => void;
   onError?: (error: unknown) => void;
@@ -49,6 +50,8 @@ export function startStaffOrderLiveLifecycle<T>(input: {
   return startLiveResource<T, number>({
     environment: input.environment,
     intervalMs: 30_000,
+    // The server establishes its event baseline after open. A slow stream must not stall the board.
+    initialRefreshDelayMs: input.hasInitialSnapshot && input.environment.supportsEventSource() ? 1_000 : 0,
     adapter,
     load: async ({ signal }) => ({ value: await input.load(signal) }),
     onData: input.onData,
@@ -172,14 +175,17 @@ function createStaffOrderLiveAdapter(input: {
         `/api/stalls/${input.stallSlug}/orders/stream`,
       );
       eventSource.onopen = () => {
+        if (!disposed) input.refreshBackendAvailability();
+      };
+      // Keep Realtime or polling active through reconnect until the server has its baseline.
+      eventSource.addEventListener("ready", () => {
         if (disposed) return;
         sseConnected = true;
         stopRealtime();
         stopFallback();
         input.onConnectionChange("sse");
-        input.refreshBackendAvailability();
         emitRefresh();
-      };
+      });
       eventSource.addEventListener("orders", emitRefresh);
       eventSource.onerror = () => {
         if (disposed) return;

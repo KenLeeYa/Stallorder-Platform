@@ -71,12 +71,12 @@ describe("staff order board POS configuration", () => {
     expect(fetchImpl).toHaveBeenNthCalledWith(
       1,
       "/api/stalls/night-market/pos-configuration",
-      { cache: "no-store" },
+      { cache: "no-store", headers: { "x-stallorder-pos-view": "board" } },
     );
     expect(fetchImpl).toHaveBeenNthCalledWith(
       2,
       "/api/stalls/night-market/pos-configuration?includeCatalog=true",
-      { cache: "no-store" },
+      { cache: "no-store", headers: { "x-stallorder-pos-view": "board" } },
     );
   });
 

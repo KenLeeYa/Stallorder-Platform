@@ -46,6 +46,7 @@ export type LiveResourceOptions<T, C extends LiveResourceCursor> = {
   onLoadingChange?: (loading: boolean) => void;
   onOnlineChange?: (online: boolean) => void;
   adapter?: LiveResourceAdapter<C>;
+  initialRefreshDelayMs?: number;
   compareCursor?: (next: C, current: C) => number;
   intervalMs?: number;
   retryBaseMs?: number;
@@ -73,6 +74,7 @@ export function startLiveResource<T, C extends LiveResourceCursor = LiveResource
   let unsubscribeAdapter: (() => void) | null = null;
   let inFlight: Promise<void> | null = null;
   let queued = false;
+  let initialRefreshDelayMs = options.initialRefreshDelayMs;
   let active = false;
   let stopped = false;
   let failureCount = 0;
@@ -252,7 +254,12 @@ export function startLiveResource<T, C extends LiveResourceCursor = LiveResource
     }
     if (active) return;
     active = true;
-    void requestRefresh();
+    if (initialRefreshDelayMs) {
+      scheduleRefresh(initialRefreshDelayMs);
+      initialRefreshDelayMs = undefined;
+    } else {
+      void requestRefresh();
+    }
     startAdapter();
   };
 
@@ -281,7 +288,7 @@ export function startLiveResource<T, C extends LiveResourceCursor = LiveResource
 
 export type UseLiveResourceOptions<T, C extends LiveResourceCursor> = Omit<
   LiveResourceOptions<T, C>,
-  "environment"
+  "environment" | "initialRefreshDelayMs"
 > & {
   resourceKey: number | string;
   enabled?: boolean;

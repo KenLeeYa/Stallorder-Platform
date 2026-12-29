@@ -411,6 +411,56 @@ describe("requestPublicOrder", () => {
     expect(orders.size).toBe(1);
   });
 
+  it.each([200, 404, 429])("does not look up fallback eligibility for tracking status %i", async (status) => {
+    configureDirectEdge();
+    const { requestPublicOrder } = await import("./public-order-client");
+    const fetchImpl = vi.fn<typeof fetch>(async () => Response.json({}, { status }));
+    const response = await requestPublicOrder("get-public-order", {
+      trackingToken: "sample",
+    }, { fetchImpl });
+    expect(response.status).toBe(status);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(fetchImpl.mock.calls[0]?.[0]).toMatch(/\/get-public-order$/);
+  });
+
+  it("does not start a tracking retry if cancelled during the eligibility check", async () => {
+    configureDirectEdge();
+    const { requestPublicOrder } = await import("./public-order-client");
+    const controller = new AbortController();
+    const fetchImpl = vi.fn(async (url: RequestInfo | URL) => {
+      if (String(url).endsWith("/get-public-order")) return Response.json({}, { status: 503 });
+      expect(String(url)).toBe("/api/availability/config");
+      controller.abort();
+      return Response.json({ orderIntake: "DUAL" });
+    });
+    await expect(requestPublicOrder("get-public-order", { trackingToken: "sample" }, {
+      fetchImpl, signal: controller.signal,
+    })).rejects.toMatchObject({ name: "AbortError" });
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
+  it("consults current dual intake before retrying tracking and keeps the operation id", async () => {
+    configureDirectEdge();
+    const { requestPublicOrder } = await import("./public-order-client");
+    const calls: string[] = [];
+    const ids: Array<string | null> = [];
+    const response = await requestPublicOrder("get-public-order", { trackingToken: "sample" }, {
+      fetchImpl: async (input, init) => {
+        const path = new URL(String(input), "https://example.test").pathname;
+        calls.push(path);
+        if (path === "/api/availability/config") return Response.json({ orderIntake: "DUAL" });
+        ids.push(new Headers(init?.headers).get("x-stallorder-operation-id"));
+        return path.endsWith("/get-public-order")
+          ? Response.json({}, { status: 503 })
+          : Response.json({ order: { orderNo: "A002" } });
+      },
+    });
+    expect(await response.json()).toEqual({ order: { orderNo: "A002" } });
+    expect(calls).toEqual([expect.stringMatching(/\/get-public-order$/), "/api/availability/config", "/api/public/orders/sample"]);
+    expect(ids[0]).toBeTruthy();
+    expect(ids[1]).toBe(ids[0]);
+  });
+
   it("creates one operation id when the caller omits it", async () => {
     configureDirectEdge();
     let operationId: string | null = null;
@@ -652,6 +702,35 @@ describe("respondToFulfillmentTime", () => {
 });
 
 describe("getPublicAvailability", () => {
+  it("shares a pending request for one device but never between devices", async () => {
+    const { getPublicAvailability } = await import("./public-order-client");
+    const fetchImpl = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => Response.json({
+      orderIntake: new Headers(init?.headers).get("x-stallorder-device-id") === "11111111-1111-4111-8111-111111111111"
+        ? "DUAL" : "EDGE_PRIMARY",
+    }));
+    const device = "11111111-1111-4111-8111-111111111111";
+    const first = getPublicAvailability(device, { fetchImpl, forceRefresh: true });
+    const same = getPublicAvailability(device, { fetchImpl });
+    const other = getPublicAvailability("", { fetchImpl });
+    expect((await first)?.orderIntake).toBe("DUAL");
+    expect((await same)?.orderIntake).toBe("DUAL");
+    expect((await other)?.orderIntake).toBe("EDGE_PRIMARY");
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not reuse a cached rollout for a different device", async () => {
+    const { getPublicAvailability } = await import("./public-order-client");
+    const fetchImpl = vi.fn()
+      .mockResolvedValueOnce(Response.json({ orderIntake: "DUAL" }))
+      .mockResolvedValueOnce(Response.json({ orderIntake: "EDGE_PRIMARY" }));
+    const device = "11111111-1111-4111-8111-111111111111";
+    await getPublicAvailability(device, { fetchImpl, forceRefresh: true });
+    expect((await getPublicAvailability(device, { fetchImpl }))?.orderIntake).toBe("DUAL");
+    const next = await getPublicAvailability("22222222-2222-4222-8222-222222222222", { fetchImpl });
+    expect(next?.orderIntake).toBe("EDGE_PRIMARY");
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
   afterEach(() => {
     vi.restoreAllMocks();
     vi.resetModules();

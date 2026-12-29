@@ -11,7 +11,7 @@ describe("StaffOrderBoard shared live lifecycle", () => {
     vi.useRealTimers();
   });
 
-  it("uses SSE as primary and keeps the shared thirty-second safety refresh", async () => {
+  it("reconciles preloaded orders once after the SSE baseline and keeps safety refreshes", async () => {
     vi.useFakeTimers();
     const fixture = liveFixture();
     const load = vi.fn(async () => `snapshot-${load.mock.calls.length}`);
@@ -22,6 +22,7 @@ describe("StaffOrderBoard shared live lifecycle", () => {
       stallId: "stall-id",
       stallSlug: "stall-slug",
       environment: fixture.environment,
+      hasInitialSnapshot: true,
       load,
       onData,
       refreshBackendAvailability,
@@ -30,28 +31,121 @@ describe("StaffOrderBoard shared live lifecycle", () => {
 
     await flushMicrotasks();
     expect(fixture.eventSourceUrl).toBe("/api/stalls/stall-slug/orders/stream");
-    expect(load).toHaveBeenCalledTimes(1);
+    expect(load).not.toHaveBeenCalled();
 
     fixture.eventSource?.onopen?.(new Event("open"));
     await flushMicrotasks();
-    expect(onConnectionChange).toHaveBeenLastCalledWith("sse");
+    expect(onConnectionChange).toHaveBeenLastCalledWith("connecting");
     expect(refreshBackendAvailability).toHaveBeenCalledTimes(1);
-    expect(load).toHaveBeenCalledTimes(2);
+    expect(load).not.toHaveBeenCalled();
+    fixture.emitReady();
+    await flushMicrotasks();
+    expect(onConnectionChange).toHaveBeenLastCalledWith("sse");
+    expect(onData).toHaveBeenCalledWith("snapshot-1", 1);
+    await vi.advanceTimersByTimeAsync(1_500);
+    expect(load).toHaveBeenCalledTimes(1);
 
     fixture.emitOrders();
     await flushMicrotasks();
-    expect(load).toHaveBeenCalledTimes(3);
+    expect(load).toHaveBeenCalledTimes(2);
     vi.advanceTimersByTime(30_000);
     await flushMicrotasks();
-    expect(load).toHaveBeenCalledTimes(4);
+    expect(load).toHaveBeenCalledTimes(3);
 
     controller.stop();
     expect(fixture.eventSource?.close).toHaveBeenCalledTimes(1);
     expect(fixture.listenerCount()).toBe(0);
     fixture.emitOrders();
     vi.advanceTimersByTime(30_000);
-    expect(load).toHaveBeenCalledTimes(4);
+    expect(load).toHaveBeenCalledTimes(3);
+    expect(onData).toHaveBeenCalledTimes(3);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("reads immediately without SSE even with preloaded orders", async () => {
+    vi.useFakeTimers();
+    const fixture = liveFixture({ supportsEventSource: () => false });
+    const load = vi.fn(async () => "current");
+    const controller = startStaffOrderLiveLifecycle({
+      stallId: "stall-id",
+      stallSlug: "stall-slug",
+      hasInitialSnapshot: true,
+      environment: fixture.environment,
+      load,
+      onData: vi.fn(),
+      refreshBackendAvailability: vi.fn(),
+      onConnectionChange: vi.fn(),
+    });
+    await flushMicrotasks();
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(fixture.connectRealtime).toHaveBeenCalledTimes(1);
+    controller.stop();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("bounds the wait for ready and rechecks orders created before a late handshake", async () => {
+    vi.useFakeTimers();
+    const fixture = liveFixture();
+    const onData = vi.fn();
+    let orders = ["initial"];
+    const controller = startStaffOrderLiveLifecycle({
+      stallId: "stall-id",
+      stallSlug: "stall-slug",
+      hasInitialSnapshot: true,
+      environment: fixture.environment,
+      load: async () => orders,
+      onData,
+      refreshBackendAvailability: vi.fn(),
+      onConnectionChange: vi.fn(),
+    });
+
+    await vi.advanceTimersByTimeAsync(999);
+    expect(onData).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(onData).toHaveBeenCalledWith(["initial"], undefined);
+    orders = ["initial", "during-handshake"];
+    fixture.emitReady();
+    await flushMicrotasks();
+    expect(onData).toHaveBeenLastCalledWith(orders, 1);
+    fixture.setVisibility("hidden");
+    fixture.setVisibility("visible");
+    await flushMicrotasks();
+    expect(onData).toHaveBeenCalledTimes(3);
+    controller.stop();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("keeps polling through a reopened stream until the new baseline is ready", async () => {
+    vi.useFakeTimers();
+    const fixture = liveFixture();
+    const onData = vi.fn();
+    let orders = ["initial"];
+    const controller = startStaffOrderLiveLifecycle({
+      stallId: "stall-id",
+      stallSlug: "stall-slug",
+      hasInitialSnapshot: true,
+      environment: fixture.environment,
+      load: async () => orders,
+      onData,
+      refreshBackendAvailability: vi.fn(),
+      onConnectionChange: vi.fn(),
+    });
+    fixture.eventSource?.onopen?.(new Event("open"));
+    fixture.emitReady();
+    await flushMicrotasks();
+    fixture.eventSource?.onerror?.(new Event("error"));
+    await flushMicrotasks();
+    orders = ["during-reconnect"];
+    fixture.eventSource?.onopen?.(new Event("open"));
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(onData.mock.lastCall?.[0]).toEqual(orders);
+    orders = ["after-poll"];
+    fixture.emitReady();
+    await flushMicrotasks();
+    expect(onData.mock.lastCall?.[0]).toEqual(orders);
+    await vi.advanceTimersByTimeAsync(5_000);
     expect(onData).toHaveBeenCalledTimes(4);
+    controller.stop();
     expect(vi.getTimerCount()).toBe(0);
   });
 
@@ -211,6 +305,7 @@ describe("StaffOrderBoard shared live lifecycle", () => {
 
     fixture.eventSource?.onerror?.(new Event("error"));
     fixture.eventSource?.onopen?.(new Event("open"));
+    fixture.emitReady();
     expect(onConnectionChange).toHaveBeenLastCalledWith("sse");
 
     resolveRealtime(removeRealtime);
@@ -226,6 +321,7 @@ describe("StaffOrderBoard shared live lifecycle", () => {
 function liveFixture(overrides: Partial<StaffOrderLiveEnvironment> = {}) {
   let visibility: DocumentVisibilityState = "visible";
   let online = true;
+  let readyListener: ((event: Event) => void) | undefined;
   let orderListeners = new Set<(event: Event) => void>();
   const visibilityListeners = new Set<() => void>();
   const onlineListeners = new Set<() => void>();
@@ -239,6 +335,7 @@ function liveFixture(overrides: Partial<StaffOrderLiveEnvironment> = {}) {
       fixture.realtimeInput = input;
       return vi.fn();
     }),
+    emitReady: () => readyListener?.(new Event("ready")),
     emitOrders: () => orderListeners.forEach((listener) => listener(new Event("orders"))),
     setVisibility(value: DocumentVisibilityState) {
       visibility = value;
@@ -264,6 +361,7 @@ function liveFixture(overrides: Partial<StaffOrderLiveEnvironment> = {}) {
         onopen: null,
         onerror: null,
         addEventListener: (type, listener) => {
+          if (type === "ready") readyListener = listener;
           if (type === "orders") orderListeners.add(listener);
         },
         close: vi.fn(),
