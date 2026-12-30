@@ -9,20 +9,20 @@ import { RECOVERY, verifyRecoveryProvenance, recoveryPlanParameters, assertRecov
 
 test("requires the exact settled Vercel job for the current Primary deployment", () => {
   const deployment = {
-    id: "dpl_GC1Whb4CfPdb6HbBUWwXKEd3rUt6", projectId: "prj_uoG4FNJIgnF1LdKRiXnfRaieXnUP",
+    id: "dpl_8yUuMnDZMjSEYypj4BM8LTQ2ya6W", projectId: "prj_uoG4FNJIgnF1LdKRiXnfRaieXnUP",
     ownerId: "team_MMfsiG94K9Zy3e6w7Ccc9xY4", target: "production", readyState: "READY", source: "cli",
-    meta: { githubCommitSha: "affa5c7f6a52280363b7ffcb7b058f2b72714986",
-      git_commit: "affa5c7f6a52280363b7ffcb7b058f2b72714986",
-      approval_plan_run_id: "52143879247", release_mode: "application_only" },
+    meta: { githubCommitSha: "e1f6b6864253f8e2323c4e4ee243d69ebf7f1f07",
+      git_commit: "e1f6b6864253f8e2323c4e4ee243d69ebf7f1f07",
+      approval_plan_run_id: "52328253669", release_mode: "application_only" },
   };
-  const job = { type: "promote", jobStatus: "succeeded", toDeploymentId: deployment.id, requestedAt: 1798416126141 };
+  const job = { type: "promote", jobStatus: "succeeded", toDeploymentId: deployment.id, requestedAt: 1798473848759 };
   const owner = { targets: { production: { id: deployment.id } }, lastAliasRequest: job };
   assert.doesNotThrow(() => assertPlanPrimary(owner, deployment));
-  const oldSha = "82a18dac9550ec019f7294dc51cff2388b786d52";
-  const old = { ...deployment, id: "dpl_6UF9UBtDayp6QgBqhjAYwtwZcTj1", meta: { ...deployment.meta,
-    githubCommitSha: oldSha, git_commit: oldSha, approval_plan_run_id: "51958963475" } };
+  const oldSha = "affa5c7f6a52280363b7ffcb7b058f2b72714986";
+  const old = { ...deployment, id: "dpl_GC1Whb4CfPdb6HbBUWwXKEd3rUt6", meta: { ...deployment.meta,
+    githubCommitSha: oldSha, git_commit: oldSha, approval_plan_run_id: "52143879247" } };
   assert.throws(() => assertPlanPrimary({ targets: { production: { id: old.id } },
-    lastAliasRequest: { ...job, toDeploymentId: old.id, requestedAt: 1798294857734 } }, old), /RELEASE_PRIMARY_CHANGED/);
+    lastAliasRequest: { ...job, toDeploymentId: old.id, requestedAt: 1798416126141 } }, old), /RELEASE_PRIMARY_CHANGED/);
   assert.throws(() => assertPlanPrimary(owner, { ...deployment,
     meta: { ...deployment.meta, approval_plan_run_id: "45118796489" } }), /RELEASE_PRIMARY_CHANGED/);
   for (const bad of [undefined, { ...job, jobStatus: "pending" }, { ...job, requestedAt: job.requestedAt + 1 }]) {
@@ -177,7 +177,7 @@ test("configuration inheritance binds actual versions and explicit optional abse
   assert.ok(paths.every(path => !/\/env\//.test(path)));
 });
 
-for (const drift of ["none", "config", "epoch", "alias", "source", "source-files", "vercel-config", "seed-blob", "locale-blob", "session-blob", "query-plan-blob", "health-blob", "build-settings"]) {
+for (const drift of ["none", "config", "epoch", "alias", "source", "source-files", "vercel-config", "seed-blob", "client-blob", "locale-blob", "session-blob", "query-plan-blob", "health-blob", "build-settings"]) {
   test(`actual recovery Plan/parameters/verify CLI handles ${drift} using only stubbed external reads`, () => {
     const root = resolve(import.meta.dirname, "../../test-results"); mkdirSync(root, { recursive: true });
     const directory = mkdtempSync(resolve(root, "recovery-plan-cli-"));
@@ -192,8 +192,9 @@ for (const drift of ["none", "config", "epoch", "alias", "source", "source-files
           return ${JSON.stringify(failure)} === "vercel-config" ? "100644 blob wrong" : "100644 blob 2b71cb646415daaf0d8f3962c0e7cefd1723936d\tvercel.json";
         }
         if (file === "git" && JSON.stringify(args) === JSON.stringify(["ls-tree", ${JSON.stringify(sourceSha)}, "--",
-          "supabase/functions/_shared/catalog-locale-completeness.ts", "supabase/functions/create-order-session/index.ts", "supabase/functions/create-order-session/query-plan.test.ts"])) {
+          "src/lib/public-order-client.ts", "supabase/functions/_shared/catalog-locale-completeness.ts", "supabase/functions/create-order-session/index.ts", "supabase/functions/create-order-session/query-plan.test.ts"])) {
           return [
+            ${JSON.stringify(failure)} === "client-blob" ? "wrong" : "100644 blob 919d54311e64ee6a3213fe98f81786f7ba8d2372\tsrc/lib/public-order-client.ts",
             ${JSON.stringify(failure)} === "locale-blob" ? "wrong" : "100644 blob cd63418a2d03946b4683e87fb6019cbc348debd5\tsupabase/functions/_shared/catalog-locale-completeness.ts",
             ${JSON.stringify(failure)} === "session-blob" ? "wrong" : "100644 blob 48be701b83ed3cd867ecfc87c32c3e301b5e0a6c\tsupabase/functions/create-order-session/index.ts",
             ${JSON.stringify(failure)} === "query-plan-blob" ? "wrong" : "100644 blob be026c5f628daff9ca9c2d5527e04d963d185d66\tsupabase/functions/create-order-session/query-plan.test.ts",
@@ -205,7 +206,7 @@ for (const drift of ["none", "config", "epoch", "alias", "source", "source-files
             return ${JSON.stringify(failure)} === "seed-blob" ? "wrong" : "3b994a2ce25e7c2ca8fba05f968e912a4209cb3a";
           }
         }
-        if (file !== "git" || JSON.stringify(args) !== JSON.stringify(["diff", "--quiet", ${JSON.stringify(RECOVERY.sha)}, ${JSON.stringify(sourceSha)}, "--", ...${JSON.stringify(SOURCE_SCOPES.map(path => `:(literal)${path}`))}, ":(exclude,literal)src/server/resilience/health-authorization.ts", ":(exclude,literal)prisma/seed.ts",
+        if (file !== "git" || JSON.stringify(args) !== JSON.stringify(["diff", "--quiet", ${JSON.stringify(RECOVERY.sha)}, ${JSON.stringify(sourceSha)}, "--", ...${JSON.stringify(SOURCE_SCOPES.map(path => `:(literal)${path}`))}, ":(exclude,literal)src/server/resilience/health-authorization.ts", ":(exclude,literal)prisma/seed.ts", ":(exclude,literal)src/lib/public-order-client.ts",
         ":(exclude,literal)supabase/functions/_shared/catalog-locale-completeness.ts", ":(exclude,literal)supabase/functions/create-order-session/index.ts", ":(exclude,literal)supabase/functions/create-order-session/query-plan.test.ts"])) throw new Error("wrong source gate");
         if (Object.keys(options.env).some(key => !["PATH", "SystemRoot"].includes(key))) throw new Error("credential forwarded to Git");
         if (${JSON.stringify(failure)} === "source-files") throw new Error("source closure differs");

@@ -34,10 +34,10 @@ const SOURCE_SCOPES = ["prisma", "supabase", "src/server/resilience", "src/lib/d
   "next.config.ts", "src/server/database/read-router.ts", "src/app/auth/callback/route.ts", "src/server/auth/oauth/login-method-availability.ts"];
 
 const CURRENT_PRIMARY = Object.freeze({
-  id: "dpl_GC1Whb4CfPdb6HbBUWwXKEd3rUt6",
-  sha: "affa5c7f6a52280363b7ffcb7b058f2b72714986",
-  planRun: "52143879247",
-  requestedAt: 1798416126141,
+  id: "dpl_8yUuMnDZMjSEYypj4BM8LTQ2ya6W",
+  sha: "e1f6b6864253f8e2323c4e4ee243d69ebf7f1f07",
+  planRun: "52328253669",
+  requestedAt: 1798473848759,
 });
 
 export function assertPlanPrimary(owner, deployment) {
@@ -167,7 +167,7 @@ async function main() {
     verifyRecoveryProvenance({ run, bytes: Buffer.from(originReceiptBase64, "base64") });
     // Compare protected sources to recovery. Check each reviewed exception separately.
     try {
-      execFileSync("git", ["diff", "--quiet", RECOVERY.sha, env.GITHUB_SHA, "--", ...SOURCE_SCOPES.map(path => `:(literal)${path}`), ":(exclude,literal)src/server/resilience/health-authorization.ts", ":(exclude,literal)prisma/seed.ts",
+      execFileSync("git", ["diff", "--quiet", RECOVERY.sha, env.GITHUB_SHA, "--", ...SOURCE_SCOPES.map(path => `:(literal)${path}`), ":(exclude,literal)src/server/resilience/health-authorization.ts", ":(exclude,literal)prisma/seed.ts", ":(exclude,literal)src/lib/public-order-client.ts",
         ":(exclude,literal)supabase/functions/_shared/catalog-locale-completeness.ts", ":(exclude,literal)supabase/functions/create-order-session/index.ts", ":(exclude,literal)supabase/functions/create-order-session/query-plan.test.ts"], { stdio: "pipe", timeout: 15000,
         env: { PATH: env.PATH, ...(env.SystemRoot ? { SystemRoot: env.SystemRoot } : {}) } });
       // Byte-identical to the recovery artifact, with Git deployment disabled only for main.
@@ -182,11 +182,13 @@ async function main() {
       const seedBlob = execFileSync("git", ["rev-parse", env.GITHUB_SHA + ":prisma/seed.ts"],
         { encoding: "utf8", timeout: 15000, env: { PATH: env.PATH, ...(env.SystemRoot ? { SystemRoot: env.SystemRoot } : {}) } });
       if (seedBlob.trim() !== "3b994a2ce25e7c2ca8fba05f968e912a4209cb3a") fail("RELEASE_RECOVERY_SOURCE_INCOMPATIBLE");
+      // #502 scopes availability caching by device and defers the lookup on tracking reads.
       // #481 returns enabled QR locales and updates its query-plan test. App-only releases do not publish Edge.
-      const localeEntries = execFileSync("git", ["ls-tree", env.GITHUB_SHA, "--",
-        "supabase/functions/_shared/catalog-locale-completeness.ts", "supabase/functions/create-order-session/index.ts", "supabase/functions/create-order-session/query-plan.test.ts"],
+      const exactEntries = execFileSync("git", ["ls-tree", env.GITHUB_SHA, "--",
+        "src/lib/public-order-client.ts", "supabase/functions/_shared/catalog-locale-completeness.ts", "supabase/functions/create-order-session/index.ts", "supabase/functions/create-order-session/query-plan.test.ts"],
         { encoding: "utf8", timeout: 15000, env: { PATH: env.PATH, ...(env.SystemRoot ? { SystemRoot: env.SystemRoot } : {}) } });
-      if (localeEntries.trim() !== [
+      if (exactEntries.trim() !== [
+        "100644 blob 919d54311e64ee6a3213fe98f81786f7ba8d2372\tsrc/lib/public-order-client.ts",
         "100644 blob cd63418a2d03946b4683e87fb6019cbc348debd5\tsupabase/functions/_shared/catalog-locale-completeness.ts",
         "100644 blob 48be701b83ed3cd867ecfc87c32c3e301b5e0a6c\tsupabase/functions/create-order-session/index.ts",
         "100644 blob be026c5f628daff9ca9c2d5527e04d963d185d66\tsupabase/functions/create-order-session/query-plan.test.ts",

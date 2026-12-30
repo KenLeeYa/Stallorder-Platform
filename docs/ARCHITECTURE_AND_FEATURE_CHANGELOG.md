@@ -1,3 +1,8 @@
+## 2026-12-30 - Implemented locally: refresh the Production Plan for e1f6b686
+
+- Refresh the [serving Primary](PRODUCTION_ROLLBACK.md#current-serving-primary) from `affa5c7f` to `e1f6b686` after Plan #77 and Apply #78. Pin the exact public order client from #502. The three Edge entries and qualified recovery deployment remain unchanged.
+- Local replay reproduced the protected source mismatch on `f8612dba` and the stale Primary rejection in the fixture. The updated checks passed against Git objects and Vercel readback. All 229 recovery and workflow tests and 34 client tests passed, along with lint and typecheck. No new hosted Plan, Apply or deployment.
+
 ## 2026-12-30 - Implemented locally · QA-SCHEDULE-20261230-01
 
 - [Targeted schedule concurrency](QR_ORDERING_PHASE_0_3_CHECKLIST.md) reserves only its test schedule with a key-share lock before making the deadline visible. A competing minute-boundary worker skips the fixture. The controlled scheduler still locks the due schedule after the capacity and session workers queue. The database functions, cron settings, lock timeouts and final state assertions are unchanged.
