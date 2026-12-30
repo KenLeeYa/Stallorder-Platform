@@ -1,3 +1,8 @@
+## 2026-12-30 - Implemented locally: minimatch audit fix
+
+- Update minimatch override 11.0.10 to 11.0.25 (GHSA-p9q2-3w37-w9wr) and brace-expansion 5.0.12 to 5.1.6; update dependency-security contract test. No runtime, schema, payment, printing or deployment change.
+- npm audit --audit-level=moderate reports 0 vulnerabilities. Dependency-security Vitest 34/35 locally; lint-rules case timed out locally. Hosted CI pending.
+
 ## 2026-12-30 - Implemented locally: refresh the Production Plan for e1f6b686
 
 - Refresh the [serving Primary](PRODUCTION_ROLLBACK.md#current-serving-primary) from `affa5c7f` to `e1f6b686` after Plan #77 and Apply #78. Pin the exact public order client from #502. The three Edge entries and qualified recovery deployment remain unchanged.
