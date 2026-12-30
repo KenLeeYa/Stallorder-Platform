@@ -1,9 +1,3 @@
-## 2026-12-30 - Draft: pin the exact isolated Preview for #505
-
-- [Preview source policy](GITHUB_PREVIEW_ENVIRONMENT.md) pins only the exact #505 and `codex/linepay-disclosure-20261230` pair in the workflow and app binding, following the #478/#479/#480/#481 exact-exception pattern. The four general prefixes, Ready and owner requirements, Preview approval, PR389 delivery binding, exact source identities and resource isolation remain unchanged; a draft #505 still falls through to the fixed PR389 gate and is rejected there, so mark #505 Ready for its isolated Preview.
-- Local regression tests cover the exact workflow pair, the run-specific `pr-505-app-<run>-<attempt>` resource, rejection of unapproved variants, and that #505 gains no PR389 delivery fallback. Hosted validation and cleanup remain unverified; remove the exception after #505 closes.
-- Local candidate only. No merge, deployment, PR389 change or production access.
-
 ## 2026-12-30 - Proposed Draft PR #505: isolate Yizhong LINE Pay disclosures
 
 - Scope the link to the server-resolved canonical code `viet-food-yc` rather than all storefronts. The menu/pickup/delivery links for other merchants must not point to the Yizhong merchant's terms; preserve their pickup schedule link. No order, payment, printing, schema, or deployment changes.
