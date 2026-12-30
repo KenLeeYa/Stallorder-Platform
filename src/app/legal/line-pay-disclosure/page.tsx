@@ -3,13 +3,13 @@ import { Store } from "lucide-react";
 
 export const metadata: Metadata = {
   title: "商店資訊、購物須知與退貨說明｜越好吃一中店",
-  description: "越好吃一中店線上點餐商店資訊、購物須知、退貨與取消退款說明及服務條款摘要。",
+  description: "越好吃一中店線上點餐商店資訊、購物須知、退貨與取消退款說明及服務條款摘要（草稿，待商家確認）。",
 };
 
 const storeInfoItems = [
   { label: "商店名稱", value: "越好吃一中店" },
   { label: "地址", value: "【待填】" },
-  { label: "營業時間", value: "14:00-19:00（以點餐頁公告為準）" },
+  { label: "營業時間", value: "週二公休；其餘 14:00-19:00（以點餐頁公告為準）" },
   { label: "客服電話", value: "【待填】" },
   { label: "客服 Email", value: "【待填】" },
 ];
@@ -29,19 +29,20 @@ const sections = [
     id: "cancellation-refund",
     title: "退貨與取消退款說明",
     items: [
-      "本店商品屬易腐敗食品，接單製作後原則上不接受退貨。",
-      "取消訂單須於接單前，透過【待填】聯繫本店。",
-      "已付款訂單經取消後，退款將以原付款方式退回，入帳時間依支付機構作業時間為準。",
-      "若商品有瑕疵或缺漏，請於當日聯繫本店，本店將依情況補做、更換或退款。",
+      "如易於腐敗或保存期限較短的商品符合法定合理例外情事且已事先告知消費者，通訊交易七日解除權始得依法排除。",
+      "取消或退款請透過【待填】聯繫本店；能否取消及相關程序待商家確認，並依適用法令及交易約定處理。",
+      "退款方式及處理時程待商家確認；依法應予退款者，不因本草稿而受限制。",
+      "若商品有瑕疵或缺漏，請儘速聯繫本店，依法及依個案處理補做、更換或退款；不以當日通知作為權利行使的限制。",
+      "本說明不影響消費者依消費者保護法、民法等法令依法享有的權利。",
     ],
   },
   {
     id: "terms-summary",
     title: "服務條款摘要",
     items: [
-      "使用本店線上點餐服務，即視為同意購物須知與取消退款說明。",
-      "訂購所提供的個人資料，僅用於訂單處理、取餐通知與客服聯繫。",
-      "本店保留修改上述說明之權利，修改後將於本頁公告，並自公告時生效。",
+      "正式服務條款及適用方式待商家確認；本草稿不構成消費者同意。",
+      "個人資料之蒐集及利用方式，依適用法令與商家確認後的隱私權公告辦理。",
+      "正式條款如有變更，應依法告知，且不溯及影響已成立交易。",
     ],
   },
 ] as const;
@@ -57,7 +58,10 @@ export default function LinePayDisclosurePage() {
           </div>
           <h1 className="mt-3 text-3xl font-semibold">商店資訊、購物須知與退貨說明</h1>
           <p className="mt-2 text-sm leading-6 text-stone-600">
-            本頁公開越好吃一中店線上點餐之商店資訊、購物須知、退貨與取消退款說明及服務條款摘要。
+            本頁為越好吃一中店線上點餐之商店資訊、購物須知、退貨與取消退款說明及服務條款摘要草稿。
+          </p>
+          <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm leading-6 text-amber-950">
+            草稿｜商家政策待確認，尚未生效。本頁不作為正式交易條款。
           </p>
           <nav aria-label="本頁目錄" className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-sm font-semibold text-teal-800">
             <a href="#store-info" className="inline-flex min-h-11 items-center">商店資訊</a>

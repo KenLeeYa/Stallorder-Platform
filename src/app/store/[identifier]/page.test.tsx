@@ -240,6 +240,7 @@ describe("public storefront page", () => {
 
     expect(html).toContain("目前未開放外帶自取");
     expect(html).toContain("商家尚未建立可供公開連結使用的 QR Code");
+    expect(html).toContain('href="/legal/line-pay-disclosure"');
     expect(html).toContain('href="/s/viet-food-yc/schedule?locale=zh-TW"');
     expect(mocks.getOrderMenu).not.toHaveBeenCalled();
   });
@@ -256,6 +257,7 @@ describe("public storefront page", () => {
     const html = renderToStaticMarkup(element);
 
     expect(html).toContain("尚未開啟外帶自取服務");
+    expect(html).toContain('href="/legal/line-pay-disclosure"');
   });
 
   it("redirects a differently cased code to the canonical path with safe query values", async () => {
