@@ -31,7 +31,7 @@ describe("customer entry Preview routing", () => {
   it("routes only the exact PR and ref inside the workflow's Ready owner gate", () => {
     const workflow = readFileSync(new URL("../../.github/workflows/ephemeral-preview.yml", import.meta.url), "utf8");
     const line = workflow.split("\n").find(entry => entry.includes("APP_PREVIEW:"));
-    expect(line).toContain(`|| (github.event.pull_request.number == 478 && github.head_ref == '${ref}') || (github.event.pull_request.number == 480 && github.head_ref == 'feat/app-capacitor-scaffold-20261219')) && github.event.pull_request.user.login == github.repository_owner && github.event.pull_request.draft == false`);
+    expect(line).toContain(`|| (github.event.pull_request.number == 478 && github.head_ref == '${ref}') || (github.event.pull_request.number == 480 && github.head_ref == 'feat/app-capacitor-scaffold-20261219') || (github.event.pull_request.number == 505 && github.head_ref == 'codex/linepay-disclosure-20261230')) && github.event.pull_request.user.login == github.repository_owner && github.event.pull_request.draft == false`);
   });
 
   it("binds Ready #478 to its own run even when PR389 is missing", () => {
@@ -171,7 +171,7 @@ describe("cumulative exact Preview exceptions", () => {
     const exactPairs = [...line.matchAll(/github\.event\.pull_request\.number == (\d+) && github\.head_ref == '([^']+)'/g)]
       .map(match => [Number(match[1]), match[2]])
       .sort((a, b) => a[0] - b[0]);
-    expect(exactPairs).toEqual(pairs);
+    expect(exactPairs).toEqual([...pairs, [505, "codex/linepay-disclosure-20261230"]]);
   });
 
   it("rejects every cross-paired PR/ref and binds each correct pair independently", () => {
@@ -185,6 +185,12 @@ describe("cumulative exact Preview exceptions", () => {
         }
       }
     }
+    for (const [, otherRef] of pairs) {
+      const candidate = { ...event.pull_request, number: 505, head: { ...event.pull_request.head, ref: otherRef } };
+      expect(() => appPreviewEvent({ pull_request: candidate }, env)).toThrow();
+    }
+    const linePay = { ...event.pull_request, number: 505, head: { ...event.pull_request.head, ref: "codex/linepay-disclosure-20261230" } };
+    expect(appPreviewEvent({ pull_request: linePay }, env)).toMatchObject({ resource: "pr-505-app-123-2", gitBranch: "codex/linepay-disclosure-20261230" });
   });
 });
 
@@ -195,7 +201,7 @@ describe("Capacitor scaffold #480 Preview routing", () => {
   it("routes only the exact PR and ref inside the workflow's Ready owner gate", () => {
     const workflow = readFileSync(new URL("../../.github/workflows/ephemeral-preview.yml", import.meta.url), "utf8");
     const line = workflow.split("\n").find(entry => entry.includes("APP_PREVIEW:"));
-    expect(line).toContain(`|| (github.event.pull_request.number == 480 && github.head_ref == '${ref}')) && github.event.pull_request.user.login == github.repository_owner && github.event.pull_request.draft == false`);
+    expect(line).toContain(`|| (github.event.pull_request.number == 480 && github.head_ref == '${ref}') || (github.event.pull_request.number == 505 && github.head_ref == 'codex/linepay-disclosure-20261230')) && github.event.pull_request.user.login == github.repository_owner && github.event.pull_request.draft == false`);
   });
 
   it("binds Ready #480 to its own run even when PR389 is missing", () => {
@@ -226,6 +232,52 @@ describe("Capacitor scaffold #480 Preview routing", () => {
   });
 
   it("does not grant #480 access to delivery resources", () => {
+    expect(() => verifyPreviewInvocation({
+      repository, event: "pull_request", headRepo: repository, number: pr.number,
+      headBranch: ref, baseBranch: "main",
+    })).toThrow("unapproved installation source");
+  });
+});
+
+describe("LINE Pay disclosure #505 Preview routing", () => {
+  const ref = "codex/linepay-disclosure-20261230";
+  const pr = { ...event.pull_request, number: 505, head: { ...event.pull_request.head, ref } };
+
+  it("pins the exact PR and ref within the workflow's existing Ready owner gate", () => {
+    const workflow = readFileSync(new URL("../../.github/workflows/ephemeral-preview.yml", import.meta.url), "utf8");
+    const line = workflow.split("\n").find(entry => entry.includes("APP_PREVIEW:"));
+    expect(line).toContain(`|| (github.event.pull_request.number == 505 && github.head_ref == '${ref}')) && github.event.pull_request.user.login == github.repository_owner && github.event.pull_request.draft == false`);
+  });
+
+  it("binds Ready #505 to a new run-specific resource rather than existing PR389", () => {
+    expect(() => verifyExistingPreview({ parent: PREVIEW_BINDING.parent, branches: [] })).toThrow();
+    const app = appPreviewEvent({ pull_request: pr }, env);
+    expect(app).toMatchObject({ resource: "pr-505-app-123-2", gitBranch: ref, head: headSha, base: baseSha });
+    expect(ownedBranch([], app)).toBeNull();
+    expect(ownedBranch([{ name: PREVIEW_BINDING.name }], app)).toBeNull();
+    const branch = {
+      name: app.resource, project_ref: "c".repeat(20),
+      id: "7beb0bc1-0bd5-42c1-9f73-83cb10517d83", parent_project_ref: PREVIEW_BINDING.parent,
+      git_branch: app.gitBranch, is_default: false, with_data: false, persistent: false,
+    };
+    expect(ownedBranch([branch], app)).toEqual(branch);
+    for (const change of [
+      { project_ref: PREVIEW_BINDING.parent }, { project_ref: PREVIEW_BINDING.project }, { with_data: true },
+      { persistent: true }, { is_default: true }, { git_branch: "staging" },
+    ]) expect(() => ownedBranch([{ ...branch, ...change }], app)).toThrow();
+    expect(ownedBranch([{ ...branch, name: "pr-505-app-123-1" }], app)).toBeNull();
+  });
+
+  it.each([
+    { draft: true },
+    { user: { login: "another-user" } }, { head: { ...pr.head, repo: { full_name: "fork/repo" } } },
+    { base: { ...pr.base, ref: "staging" } }, { base: { ...pr.base, repo: { full_name: "fork/repo" } } },
+    { head: { ...pr.head, sha: "not-a-sha" } },
+  ])("rejects an unapproved variant %j", change => {
+    expect(() => appPreviewEvent({ pull_request: { ...pr, ...change } }, env)).toThrow();
+  });
+
+  it("does not grant #505 fallback access to PR389 delivery resources", () => {
     expect(() => verifyPreviewInvocation({
       repository, event: "pull_request", headRepo: repository, number: pr.number,
       headBranch: ref, baseBranch: "main",

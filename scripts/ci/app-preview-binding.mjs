@@ -23,7 +23,8 @@ export function appPreviewEvent(event, env) {
   const qrLocale = pr.number === 481 && pr.head.ref === "fix/qr-locale-fallback-20261219";
   const offlinePos = pr.number === 479 && pr.head.ref === "feat/app-offline-push-skeleton-20261219";
   const capacitorScaffold = pr.number === 480 && pr.head.ref === "feat/app-capacitor-scaffold-20261219";
-  if (!customerEntry && !offlinePos && !qrLocale && !capacitorScaffold) {
+  const linePayDisclosure = pr.number === 505 && pr.head.ref === "codex/linepay-disclosure-20261230";
+  if (!customerEntry && !offlinePos && !qrLocale && !capacitorScaffold && !linePayDisclosure) {
     assert.match(pr.head.ref, /^(?:codex|ux|docs|ci)\/[A-Za-z0-9][A-Za-z0-9._/-]*$/u);
   }
   assert.equal(env.GITHUB_REPOSITORY_OWNER, "KenLeeYa");
