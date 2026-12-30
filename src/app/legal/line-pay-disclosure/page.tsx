@@ -8,9 +8,10 @@ export const metadata: Metadata = {
 
 const storeInfoItems = [
   { label: "商店名稱", value: "越好吃一中店" },
-  { label: "地址", value: "台中市北區一中街112號" },
+  { label: "地址", value: "【待填】" },
   { label: "營業時間", value: "14:00-19:00（以點餐頁公告為準）" },
-  { label: "聯絡方式", value: "【待填】" },
+  { label: "客服電話", value: "【待填】" },
+  { label: "客服 Email", value: "【待填】" },
 ];
 
 const sections = [
@@ -47,7 +48,7 @@ const sections = [
 
 export default function LinePayDisclosurePage() {
   return (
-    <main className="min-h-screen bg-stone-50 text-stone-950">
+    <main lang="zh-TW" className="min-h-screen bg-stone-50 text-stone-950">
       <header className="border-b border-stone-200 bg-white">
         <div className="mx-auto max-w-3xl px-4 py-7 md:px-8">
           <div className="flex items-center gap-3 text-teal-800">

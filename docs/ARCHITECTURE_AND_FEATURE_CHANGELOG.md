@@ -1,3 +1,9 @@
+## 2026-12-30 - Proposed Draft PR #505: isolate Yizhong LINE Pay disclosures
+
+- Scope the link to the server-resolved canonical code `viet-food-yc` rather than all storefronts. The menu/pickup/delivery links for other merchants must not point to the Yizhong merchant's terms; preserve their pickup schedule link. No order, payment, printing, schema, or deployment changes.
+- [LINE Pay disclosure draft](LINE_PAY_DISCLOSURE.md) records pending owner verification; address, phone and Email explicitly marked `【待填】`; cancellation contact remains pending. This supersedes the prior unconfirmed address entry and does not establish that policy or contact details are owner-approved.
+- Regression tests reproduced four failures (three wrong-merchant links and unconfirmed address/contact fields); after the fix, 39/39 focused storefront/disclosure/localization/resolver tests, changed-file ESLint, and TypeScript passed. Broader unit and hosted CI results are tracked in agent-ops Issue #8. No merge, production deployment, isolated Preview approval or LINE Pay submission.
+
 ## 2026-12-30 - Implemented locally: LINE Pay disclosure page for 越好吃一中店
 
 - Add the public `/legal/line-pay-disclosure` page disclosing 越好吃一中店 store information (台中市北區一中街112號, 營業時間 14:00-19:00 以點餐頁公告為準), shopping notes, cancellation/refund terms for perishable made-to-order food, and a service-terms summary. Contact details are marked 【待填】 for the owner to fill; no phone or other contact was invented. The page body is merchant-provided zh-TW legal text.

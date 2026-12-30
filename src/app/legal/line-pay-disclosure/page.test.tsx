@@ -8,9 +8,13 @@ describe("LINE Pay disclosure page for 越好吃一中店", () => {
   it("discloses store information without inventing contact details", () => {
     expect(html).toContain("商店資訊");
     expect(html).toContain("越好吃一中店");
-    expect(html).toContain("台中市北區一中街112號");
     expect(html).toContain("14:00-19:00（以點餐頁公告為準）");
-    expect(html.match(/【待填】/g)).toHaveLength(2);
+    for (const label of ["地址", "客服電話", "客服 Email"]) {
+      expect(html).toMatch(new RegExp(`>${label}</dt><dd[^>]*>【待填】</dd>`));
+    }
+    expect(html.match(/【待填】/g)).toHaveLength(4);
+    expect(html).not.toContain("台中市北區一中街112號");
+    expect(html).not.toMatch(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
     expect(html).not.toMatch(/\d{2,4}-\d{3,4}-\d{4}/);
   });
 
@@ -31,6 +35,7 @@ describe("LINE Pay disclosure page for 越好吃一中店", () => {
     expect(html).toContain("即視為同意購物須知與取消退款說明");
     expect(html).toContain("僅用於訂單處理、取餐通知與客服聯繫");
     expect(html).toContain("修改後將於本頁公告，並自公告時生效");
+    expect(html).toContain('lang="zh-TW"');
     expect(html).toContain('id="store-info"');
     expect(html).toContain('id="shopping-notes"');
     expect(html).toContain('id="cancellation-refund"');

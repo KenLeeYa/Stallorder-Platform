@@ -173,12 +173,25 @@ export default async function PublicStorefrontPage({ params, searchParams }: Pag
       {!availability[view].enabled ? (
         <UnavailableMode locale={displayLocale} stallName={stall.name} view={view} reason={availability[view].reason} />
       ) : null}
-      <StorefrontFooterLinks locale={displayLocale} identifier={resolution.canonicalIdentifier} showSchedule={view === "pickup"} />
+      <StorefrontFooterLinks
+        locale={displayLocale}
+        identifier={resolution.canonicalIdentifier}
+        showSchedule={view === "pickup"}
+        showLinePayDisclosure={resolution.canonicalIdentifier === "viet-food-yc"}
+      />
     </div>
   );
 }
 
-function StorefrontFooterLinks({ locale, identifier, showSchedule }: { locale: AppLocale; identifier: string; showSchedule: boolean }) {
+function StorefrontFooterLinks({
+  locale, identifier, showSchedule, showLinePayDisclosure,
+}: {
+  locale: AppLocale;
+  identifier: string;
+  showSchedule: boolean;
+  showLinePayDisclosure: boolean;
+}) {
+  if (!showSchedule && !showLinePayDisclosure) return null;
   return (
     <footer data-testid="storefront-footer-links" className="mx-auto flex max-w-5xl flex-wrap gap-x-6 px-4 pb-8 md:px-8">
       {showSchedule ? (
@@ -191,14 +204,16 @@ function StorefrontFooterLinks({ locale, identifier, showSchedule }: { locale: A
           {publicMessages.get(locale, "storefrontPickupSchedule")}
         </Link>
       ) : null}
-      <Link
-        data-testid="line-pay-disclosure-link"
-        href="/legal/line-pay-disclosure"
-        className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-teal-800"
-      >
-        <FileText className="h-4 w-4" aria-hidden="true" />
-        {publicMessages.get(locale, "linePayDisclosureLink")}
-      </Link>
+      {showLinePayDisclosure ? (
+        <Link
+          data-testid="line-pay-disclosure-link"
+          href="/legal/line-pay-disclosure"
+          className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-teal-800"
+        >
+          <FileText className="h-4 w-4" aria-hidden="true" />
+          {publicMessages.get(locale, "linePayDisclosureLink")}
+        </Link>
+      ) : null}
     </footer>
   );
 }
