@@ -180,6 +180,7 @@
 - 狀態：**LOCAL RUNTIME PASS**
 - migration：**20260821012139_target_stall_schedule_catch_up.sql**
 - 測試：targeted migration／pgTAP、**e2e/targeted-stall-schedule-concurrency.spec.ts**
+- 2026-12-30（QA-SCHEDULE-20261230-01）隔離排程併發測試。在修改截止時間前，受控排程交易以 `FOR KEY SHARE` 保留測試列。另一個連線仍能提交非鍵值欄位的修改。獨立的每分鐘排程使用 `FOR UPDATE SKIP LOCKED`，會跳過這筆測試資料。測試先確認產能刷新及訂單工作階段均等待攤位鎖，並確認其他連線無法認領排程，再放行受控排程。保留等待鎖的檢查及排程完成、攤位關閉、工作階段撤銷三項驗證。
 
 - [x] 新增 stall-scoped trusted schedule catch-up RPC。
 - [x] 公開 Session／Order hot path 只處理目前 stall。

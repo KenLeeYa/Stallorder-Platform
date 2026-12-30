@@ -217,9 +217,17 @@ export function useQrOrderFlowController({
       description: translation.description?.trim() ? translation.description : product.description,
     };
   }, [catalogLocale]);
-  const localizedCategory = useCallback((category: string) => {
-    const product = session?.products.find((item) => item.category === category);
-    return localizedCatalogName({ name: localizedQrCategory(catalogLocale, category), translations: product?.categoryTranslations }, catalogLocale);
+  const localizedCategory = useMemo(() => {
+    const labels = new Map<string, string>();
+    for (const product of session?.products ?? []) {
+      const { category, categoryTranslations } = product;
+      if (!labels.has(category)) {
+        labels.set(category, localizedCatalogName({
+          name: localizedQrCategory(catalogLocale, category), translations: categoryTranslations,
+        }, catalogLocale));
+      }
+    }
+    return (category: string) => labels.get(category) ?? localizedQrCategory(catalogLocale, category);
   }, [catalogLocale, session]);
   const localizedProductGroup = useCallback((product: Product) => (
     localizedCatalogName({ name: product.group ?? "", translations: product.groupTranslations }, catalogLocale)
@@ -715,7 +723,7 @@ export function useQrOrderFlowController({
 
   const totalQuantity = qrCartTotalQuantity(cartLines);
   const activeCartStep = cartLines.length === 0 ? "CART" : cartStep;
-  const categories = [...new Set(visibleProducts.map((product) => product.category))];
+  const categories = useMemo(() => [...new Set(visibleProducts.map((product) => product.category))], [visibleProducts]);
   const fulfillment = useMemo(() => buildQrOrderFulfillmentViewModel({
     entryChannel,
     session,

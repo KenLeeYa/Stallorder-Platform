@@ -37,7 +37,7 @@ export async function GET(request: Request, context: RouteContext) {
       orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
       select: { id: true, name: true, rateBps: true },
     }),
-    prisma.paymentProviderConnection.findMany({
+    request.headers.get("x-stallorder-pos-view") === "board" ? undefined : prisma.paymentProviderConnection.findMany({
       where: {
         organizationId: authorization.stall.organizationId,
         OR: [{ stallId: authorization.stall.id }, { stallId: null }],

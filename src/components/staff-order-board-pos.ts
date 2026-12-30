@@ -53,7 +53,7 @@ export async function loadStaffOrderPosConfiguration({
 }: LoadStaffOrderPosConfigurationInput): Promise<StaffOrderPosConfiguration> {
   const response = await fetchImpl(
     `/api/stalls/${stallSlug}/pos-configuration${includeCatalog ? "?includeCatalog=true" : ""}`,
-    { cache: "no-store" },
+    { cache: "no-store", headers: { "x-stallorder-pos-view": "board" } },
   );
   const payload = await response.json() as StaffOrderPosConfiguration & { error?: string };
   if (!response.ok) {

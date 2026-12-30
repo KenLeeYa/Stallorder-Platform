@@ -18,6 +18,44 @@ describe("staff order SSE admission", () => {
     });
   });
 
+  it("releases a lease when the request was aborted during admission", async () => {
+    const release = vi.fn().mockResolvedValue(undefined);
+    mocks.acquireLease.mockResolvedValue({ allowed: true, release });
+    const { GET } = await import("./route");
+    const response = await GET(new Request("https://example.test", { signal: AbortSignal.abort() }), {
+      params: Promise.resolve({ stallSlug: "demo" }),
+    });
+    try {
+      expect(mocks.findEvent).not.toHaveBeenCalled();
+      expect(release).toHaveBeenCalledTimes(1);
+    } finally {
+      await response.body?.cancel();
+    }
+  });
+
+  it("delivers only the orders event after the baseline and permission check", async () => {
+    vi.useFakeTimers();
+    const release = vi.fn().mockResolvedValue(undefined);
+    mocks.acquireLease.mockResolvedValue({ allowed: true, release });
+    mocks.findEvent.mockResolvedValueOnce(null).mockResolvedValue({ id: "next" });
+    mocks.recheck.mockResolvedValue(true);
+    const { GET } = await import("./route");
+    const request = new Request("https://example.test");
+    const response = await GET(request, { params: Promise.resolve({ stallSlug: "demo" }) });
+    const reader = response.body!.getReader();
+    try {
+      expect(mocks.authorize).toHaveBeenCalledWith(request, "demo", "VIEW_ORDERS");
+      await reader.read();
+      expect(new TextDecoder().decode((await reader.read()).value)).toContain("event: ready");
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(new TextDecoder().decode((await reader.read()).value)).toContain("event: orders");
+    } finally {
+      await reader.cancel();
+      vi.useRealTimers();
+    }
+    expect(release).toHaveBeenCalledTimes(1);
+  });
+
   it("closes before sending a change after access is revoked", async () => {
     vi.useFakeTimers();
     const release = vi.fn().mockResolvedValue(undefined);

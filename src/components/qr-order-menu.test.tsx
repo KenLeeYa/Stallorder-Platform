@@ -94,6 +94,24 @@ function renderMenu(overrides: Partial<MenuProps> = {}) {
 }
 
 describe("QrOrderMenu presentation", () => {
+  it("groups interleaved items in menu order with one label lookup per category", () => {
+    const labels = vi.fn((category: string) => category === "main" ? "主餐" : "飲品");
+    const html = renderToStaticMarkup(<QrOrderMenu
+      {...baseProps}
+      categories={["drink", "main"]}
+      visibleProducts={[
+        product,
+        { ...product, id: "tea", name: "烏龍茶", category: "drink" },
+        { ...product, id: "rice", name: "滷肉飯" },
+      ]}
+      localizedCategory={labels}
+    />);
+    expect(html).toContain('href="#qr-category-0"');
+    expect(html).toContain('id="qr-category-1"');
+    expect(html).toMatch(/飲品[\s\S]*烏龍茶[\s\S]*招牌餐[\s\S]*滷肉飯/);
+    expect(labels).toHaveBeenCalledTimes(2);
+  });
+
   it("preserves category navigation, product semantics, badges, and compact mobile classes", () => {
     const html = renderMenu();
 

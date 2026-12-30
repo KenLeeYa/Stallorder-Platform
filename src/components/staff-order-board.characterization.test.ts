@@ -47,7 +47,8 @@ describe("StaffOrderBoard characterization", () => {
     expect(posSource).toContain(
       '`/api/stalls/${stallSlug}/pos-configuration${includeCatalog ? "?includeCatalog=true" : ""}`',
     );
-    expect(posSource).toContain('{ cache: "no-store" }');
+    expect(posSource).toContain('cache: "no-store"');
+    expect(posSource).toContain('"x-stallorder-pos-view": "board"');
     expect(source).toContain("return await loadStaffOrderPosConfiguration({");
     expect(source).toContain("const latest = await refreshPosConfiguration(true);");
     expect(source).toContain("const latest = await refreshPosConfiguration();");

@@ -42,12 +42,12 @@ Trigger 來源為 `order_events`、`payments`、`stalls` 與 `stall_products`。
 
 ## 備援策略
 
-員工看板：
+店員看板（PERF-20261229-01）
 
-- 優先 Supabase Realtime。
-- 同時有授權 SSE `/api/stalls/:slug/orders/stream`；15 秒 heartbeat、50 秒重連週期。
-- Realtime 與 SSE 都失敗時，每 5 秒輪詢。
-- 無論連線狀態，每 30 秒 safety refresh；視窗重新可見時立即刷新。
+- 優先使用已授權的 SSE /api/stalls/:slug/orders/stream。店員與廚房共用串流生命週期，分別驗證 VIEW_ORDERS 及 VIEW_KDS，沿用各自的事件名稱與連線額度。每 15 秒送出心跳，50 秒後結束連線。取得額度期間若請求已取消，立即釋放額度。
+- 有伺服器預載資料且支援 SSE 時，首次同步等候伺服器讀到事件基準並送出 ready。1 秒仍未收到就先讀訂單。遲到的 ready 仍會觸發補查，以涵蓋建立連線期間的變動。沒有預載或不支援 SSE 時立即讀取。
+- SSE 失敗後嘗試 Supabase Realtime，尚未訂閱成功時每 5 秒輪詢。瀏覽器重新開啟 SSE 連線時仍保留備援，收到新基準後才切回 SSE。
+- 頁面可見且在線時保留 30 秒定期同步。返回前景或恢復連線後立即同步。離開頁面時停止訂閱、清除計時器並忽略過期結果。
 
 組織 Dashboard：
 

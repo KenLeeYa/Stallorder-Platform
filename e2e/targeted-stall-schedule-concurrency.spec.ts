@@ -174,6 +174,7 @@ test.describe.serial("targeted stall schedule lock order", () => {
     void blockerWork.catch(rejectBlockerReady);
 
     let concurrentWork: Promise<PromiseSettledResult<JsonResultRow[]>[]> | undefined;
+    const runCron = Promise.withResolvers<void>();
     let schedulerWork: ReturnType<typeof startDatabaseWork> | undefined;
     try {
       const definitions = await effectiveDefinitions();
@@ -184,6 +185,26 @@ test.describe.serial("targeted stall schedule lock order", () => {
       );
 
       const blockerPid = await blockerReady;
+      if (withScheduler) {
+        const reserved = Promise.withResolvers<void>();
+        schedulerWork = startDatabaseWork(schedulerClient, async (transaction) => {
+          // Reserve this schedule before it becomes due. A real minute-boundary
+          // cron skips the row, but the non-key deadline update remains visible
+          // to both workers. This transaction can still take FOR UPDATE itself.
+          await transaction.$queryRaw`
+            select id from public.stall_schedules where id = ${scheduleId}::uuid for key share
+          `;
+          reserved.resolve();
+          await runCron.promise;
+          const rows = await transaction.$queryRaw<JsonResultRow[]>`
+            select app_private.process_stall_schedules() as result
+          `;
+          await transaction.$executeRaw`select pg_sleep(0.15)`;
+          return rows;
+        });
+        await schedulerWork.started;
+        await Promise.race([reserved.promise, schedulerWork.result]);
+      }
       await control.stallSchedule.update({
         where: { id: scheduleId },
         data: { orderingClosesAt: new Date(Date.now() - 60_000) },
@@ -212,16 +233,15 @@ test.describe.serial("targeted stall schedule lock order", () => {
         return row?.count ?? 0;
       }, { timeout: 10_000 }).toBe(2);
 
-      if (withScheduler) {
-        // Reproduce the real minute-boundary cron: it locks the schedule after
-        // the two entry points have queued on the stall, then commits later.
-        schedulerWork = startDatabaseWork(schedulerClient, async (transaction) => {
-          const rows = await transaction.$queryRaw<JsonResultRow[]>`
-            select app_private.process_stall_schedules() as result
-          `;
-          await transaction.$executeRaw`select pg_sleep(0.15)`;
-          return rows;
-        });
+      if (schedulerWork) {
+        // Another cron must skip this fixture, even after the deadline update.
+        const claim = await observer.$queryRaw<Array<{ id: string }>>`
+          select id from public.stall_schedules where id = ${scheduleId}::uuid for update skip locked
+        `;
+        expect(claim).toEqual([]);
+        // Reproduce the real minute-boundary cron: after both workers queue,
+        // let the controlled scheduler transition the schedule and wait on the stall.
+        runCron.resolve();
         const schedulerPid = await schedulerWork.started;
         await expect.poll(async () => {
           const [row] = await observer.$queryRaw<Array<{ count: number }>>`
@@ -248,6 +268,7 @@ test.describe.serial("targeted stall schedule lock order", () => {
       }).toEqual({ schedule: "COMPLETED", stall: "CLOSED", session: "REVOKED" });
       if (schedulerWork) await schedulerWork.result;
     } finally {
+      runCron.resolve();
       releaseBlocker();
       await Promise.allSettled([
         blockerWork,

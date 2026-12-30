@@ -63,13 +63,13 @@ export type PublicAvailabilityConfig = {
 };
 
 type AvailabilityCache = {
-  expiresAt: number;
-  config: PublicAvailabilityConfig | null;
+  deviceId: string;
+  expiresAt: number | null;
+  request: Promise<PublicAvailabilityConfig | null>;
 };
 
 const operationBreakers = new Map<PublicOrderOperation, PublicOrderCircuitBreaker>();
 let availabilityCache: AvailabilityCache | null = null;
-let availabilityRequest: Promise<PublicAvailabilityConfig | null> | null = null;
 
 export function getOrCreateDeviceId() {
   const encodedCookie = document.cookie
@@ -269,11 +269,13 @@ export async function requestPublicOrder(
       options.signal,
     );
   }
-  const availability = resolveDualOrderIntake(fetchImpl, deviceId);
+  // Successful tracking polls do not need a configuration request. Keep writes parallel.
+  let availability = operation === "get-public-order" ? undefined : resolveDualOrderIntake(fetchImpl, deviceId);
+  const dualIntakeEnabled = () => availability ??= resolveDualOrderIntake(fetchImpl, deviceId);
   const breaker = getOperationBreaker(operation);
   const primaryAllowed = breaker.allowRequest();
 
-  if (!primaryAllowed && await availability) {
+  if (!primaryAllowed && await dualIntakeEnabled()) {
     options.signal?.throwIfAborted();
     logCircuitFallback(operation, operationId, "CIRCUIT_OPEN", null, 0);
     return requestCircuitB(
@@ -308,7 +310,7 @@ export async function requestPublicOrder(
     }
 
     breaker.recordInfrastructureFailure();
-    const dualIntake = await availability;
+    const dualIntake = await dualIntakeEnabled();
     options.signal?.throwIfAborted();
     if (!dualIntake) return primaryResponse;
     logCircuitFallback(
@@ -331,7 +333,7 @@ export async function requestPublicOrder(
   } catch {
     options.signal?.throwIfAborted();
     breaker.recordInfrastructureFailure();
-    const dualIntake = await availability;
+    const dualIntake = await dualIntakeEnabled();
     options.signal?.throwIfAborted();
     if (!dualIntake) throw new Error("PUBLIC_ORDER_PRIMARY_UNAVAILABLE");
     logCircuitFallback(
@@ -516,13 +518,13 @@ export function getPublicAvailability(
   } = {},
 ) {
   const fetchImpl = options.fetchImpl ?? fetch;
-  const now = Date.now();
-  if (!options.forceRefresh && availabilityCache && availabilityCache.expiresAt > now) {
-    return Promise.resolve(availabilityCache.config);
+  // Rollout flags are device-specific. Keep only the latest device's request.
+  if (availabilityCache?.deviceId === deviceId) {
+    const { expiresAt, request } = availabilityCache;
+    if (expiresAt === null || (!options.forceRefresh && expiresAt > Date.now())) return request;
   }
-  if (availabilityRequest) return availabilityRequest;
 
-  availabilityRequest = fetchImpl("/api/availability/config", {
+  const request = fetchImpl("/api/availability/config", {
     method: "GET",
     headers: deviceId ? { "x-stallorder-device-id": deviceId } : undefined,
     cache: "no-store",
@@ -531,15 +533,11 @@ export function getPublicAvailability(
     if (!response.ok) return null;
     return parseAvailabilityConfig(await response.json().catch(() => null));
   }).catch(() => null).then((config) => {
-    availabilityCache = {
-      expiresAt: Date.now() + AVAILABILITY_CACHE_MS,
-      config,
-    };
+    if (availabilityCache?.request === request) availabilityCache.expiresAt = Date.now() + AVAILABILITY_CACHE_MS;
     return config;
-  }).finally(() => {
-    availabilityRequest = null;
   });
-  return availabilityRequest;
+  availabilityCache = { deviceId, request, expiresAt: null };
+  return request;
 }
 
 function resolveDualOrderIntake(fetchImpl: typeof fetch, deviceId: string) {

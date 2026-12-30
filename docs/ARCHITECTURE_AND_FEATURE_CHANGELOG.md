@@ -1,3 +1,14 @@
+## 2026-12-30 - Implemented locally · QA-SCHEDULE-20261230-01
+
+- [Targeted schedule concurrency](QR_ORDERING_PHASE_0_3_CHECKLIST.md) reserves only its test schedule with a key-share lock before making the deadline visible. A competing minute-boundary worker skips the fixture. The controlled scheduler still locks the due schedule after the capacity and session workers queue. The database functions, cron settings, lock timeouts and final state assertions are unchanged.
+- Reproduced the missing wait with an independent scheduler on an isolated PostgreSQL 17 database. Both cases passed 12 times each without retries, plus three additional runs of both cases with a competing scheduler in the cron scenario. Hosted CI remains pending.
+
+## 2026-12-29 - Implemented locally · PERF-20261229-01
+
+- [Staff and kitchen streams](MULTI_STALL_REALTIME.md) share polling and cleanup while retaining independent permissions and events. The preloaded staff board reconciles on the server baseline with a one-second initial fallback. Reconnect keeps the fallback until the new baseline arrives. Removed the unused refresh controller.
+- [Performance measurements and acceptance cases](PERFORMANCE_BUDGETS.md) cover tracking reads, device-specific availability, the opt-in POS response, QR grouping and a synthetic PostgreSQL capacity probe. No transaction, schema, payment, printing or deployment change.
+- The local simulation reduced startup order reads from two to one and removed 20 configuration requests per 20 successful polls. Simulated 503 fallback p95 increased from 178.5 to 272.7 ms. Focused tests and Chromium/WebKit fixtures covered startup, delayed reconnect, QR search and category links. Hosted [paired Preview](GITHUB_PREVIEW_ENVIRONMENT.md), authenticated journeys and live latency remain unverified.
+
 ## 2026-12-28 - Draft: refresh the Production Plan for affa5c7
 
 - Plan #76 failed the recovery source check after #481 changed two pinned Edge files and their query-plan test. Pin all three exact Git entries and refresh the serving Primary from `82a18dac` to `affa5c7f`. Keep the qualified recovery artifact unchanged. See [Production rollback](PRODUCTION_ROLLBACK.md).
