@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { cache } from "react";
-import { CalendarDays, ShieldCheck } from "lucide-react";
+import { CalendarDays, FileText, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { QrOrderFlow } from "@/components/qr-order-flow";
@@ -173,20 +173,31 @@ export default async function PublicStorefrontPage({ params, searchParams }: Pag
       {!availability[view].enabled ? (
         <UnavailableMode locale={displayLocale} stallName={stall.name} view={view} reason={availability[view].reason} />
       ) : null}
-      {view === "pickup" ? <PickupScheduleLink locale={displayLocale} identifier={resolution.canonicalIdentifier} /> : null}
+      <StorefrontFooterLinks locale={displayLocale} identifier={resolution.canonicalIdentifier} showSchedule={view === "pickup"} />
     </div>
   );
 }
 
-function PickupScheduleLink({ locale, identifier }: { locale: AppLocale; identifier: string }) {
+function StorefrontFooterLinks({ locale, identifier, showSchedule }: { locale: AppLocale; identifier: string; showSchedule: boolean }) {
   return (
-    <footer data-testid="storefront-pickup-schedule-link" className="mx-auto max-w-5xl px-4 pb-8 md:px-8">
+    <footer data-testid="storefront-footer-links" className="mx-auto flex max-w-5xl flex-wrap gap-x-6 px-4 pb-8 md:px-8">
+      {showSchedule ? (
+        <Link
+          data-testid="storefront-pickup-schedule-link"
+          href={`/s/${encodeURIComponent(identifier)}/schedule?locale=${locale}`}
+          className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-teal-800"
+        >
+          <CalendarDays className="h-4 w-4" aria-hidden="true" />
+          {publicMessages.get(locale, "storefrontPickupSchedule")}
+        </Link>
+      ) : null}
       <Link
-        href={`/s/${encodeURIComponent(identifier)}/schedule?locale=${locale}`}
+        data-testid="line-pay-disclosure-link"
+        href="/legal/line-pay-disclosure"
         className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-teal-800"
       >
-        <CalendarDays className="h-4 w-4" aria-hidden="true" />
-        {publicMessages.get(locale, "storefrontPickupSchedule")}
+        <FileText className="h-4 w-4" aria-hidden="true" />
+        {publicMessages.get(locale, "linePayDisclosureLink")}
       </Link>
     </footer>
   );

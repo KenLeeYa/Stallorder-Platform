@@ -109,6 +109,8 @@ describe("public storefront page", () => {
     expect(html).toContain("內用請掃描桌上的 QR Code");
     expect(html).toContain("data-testid=\"mock-public-menu\"");
     expect(html).not.toContain("data-testid=\"mock-qr-order-flow\"");
+    expect(html).toContain('href="/legal/line-pay-disclosure"');
+    expect(html).toContain('data-testid="line-pay-disclosure-link"');
     expect(mocks.getDisplayMenu).toHaveBeenCalledWith("a-hong-he-fen");
     expect(mocks.getOrderMenu).not.toHaveBeenCalled();
   });

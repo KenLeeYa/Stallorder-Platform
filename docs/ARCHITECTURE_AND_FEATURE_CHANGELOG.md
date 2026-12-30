@@ -1,3 +1,9 @@
+## 2026-12-30 - Implemented locally: LINE Pay disclosure page for 越好吃一中店
+
+- Add the public `/legal/line-pay-disclosure` page disclosing 越好吃一中店 store information (台中市北區一中街112號, 營業時間 14:00-19:00 以點餐頁公告為準), shopping notes, cancellation/refund terms for perishable made-to-order food, and a service-terms summary. Contact details are marked 【待填】 for the owner to fill; no phone or other contact was invented. The page body is merchant-provided zh-TW legal text.
+- Link the page from the unified storefront footer (menu, pickup and delivery views) via the localized `linePayDisclosureLink` message in all six application locales. No payment, printing, database schema, authentication or deployment change.
+- Verification: focused Vitest for the disclosure page, the public message catalog and the storefront page, plus ESLint on changed files and typecheck (results in the local commit). Status: Implemented locally; hosted CI, push, PR and deployment remain MJ's separate release sequence. Release evidence for LINE Pay review: the merged page URL once deployed.
+
 ## 2026-12-30 - Implemented locally: minimatch audit fix
 
 - Update minimatch override 11.0.10 to 11.0.25 (GHSA-p9q2-3w37-w9wr) and brace-expansion 5.0.12 to 5.1.6; update dependency-security contract test. No runtime, schema, payment, printing or deployment change.
