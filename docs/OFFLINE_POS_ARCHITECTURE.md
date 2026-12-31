@@ -193,8 +193,9 @@ IndexedDB，因為 P5 後可能包含尚未同步資料。
 
 ## APP 階段 2：Capacitor Android 預先骨架（未啟用）
 
-2026-12-19 本機候選。新增 Capacitor config、ignore、文件與契約測試；
-`package.json` scripts 待 runner／KY 套用。未安裝 Capacitor 套件、未產生
+2026-12-19 建立候選，2026-12-28 以 #480 合併至 main 並隨後續發布上正式環境；
+目前僅為 scaffold，未啟用。已新增 Capacitor config、ignore、文件與契約測試；
+`package.json` scripts 仍待 runner／KY 套用。未安裝 Capacitor 套件、未產生
 `android/`、未啟用 FCM／Star SDK／原生登入，既有 PWA 與網頁行為不變。
 
 - 路線、Next.js SSR 遠端載入限制、WebView 登入與 Play 前置見

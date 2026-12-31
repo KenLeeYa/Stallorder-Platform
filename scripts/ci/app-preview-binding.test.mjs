@@ -24,212 +24,24 @@ const env = {
 };
 const binding = appPreviewEvent(event, env);
 
-describe("customer entry Preview routing", () => {
-  const ref = "feat/app-pwa-customer-entry-20261219";
-  const pr = { ...event.pull_request, number: 478, head: { ...event.pull_request.head, ref } };
-
-  it("routes only the exact PR and ref inside the workflow's Ready owner gate", () => {
-    const workflow = readFileSync(new URL("../../.github/workflows/ephemeral-preview.yml", import.meta.url), "utf8");
-    const line = workflow.split("\n").find(entry => entry.includes("APP_PREVIEW:"));
-    expect(line).toContain(`|| (github.event.pull_request.number == 478 && github.head_ref == '${ref}') || (github.event.pull_request.number == 480 && github.head_ref == 'feat/app-capacitor-scaffold-20261219')) && github.event.pull_request.user.login == github.repository_owner && github.event.pull_request.draft == false`);
-  });
-
-  it("binds Ready #478 to its own run even when PR389 is missing", () => {
-    expect(() => verifyExistingPreview({ parent: PREVIEW_BINDING.parent, branches: [] })).toThrow();
-    const app = appPreviewEvent({ pull_request: pr }, env);
-    expect(app).toMatchObject({ resource: "pr-478-app-123-2", gitBranch: ref });
-    expect(ownedBranch([], app)).toBeNull();
-    expect(ownedBranch([{ name: PREVIEW_BINDING.name }], app)).toBeNull();
-  });
-
-  it.each([
-    { draft: true }, { number: 479 }, { head: { ...pr.head, ref: ref + "-other" } },
-    { user: { login: "another-user" } }, { head: { ...pr.head, repo: { full_name: "fork/repo" } } },
-    { base: { ...pr.base, ref: "other" } },
-  ])("rejects an unapproved variant %j", change => {
-    expect(() => appPreviewEvent({ pull_request: { ...pr, ...change } }, env)).toThrow();
-  });
-
-  it("does not grant the draft fallback access to delivery resources", () => {
-    expect(() => verifyPreviewInvocation({
-      repository, event: "pull_request", headRepo: repository, number: pr.number,
-      headBranch: ref, baseBranch: "main",
-    })).toThrow("unapproved installation source");
-  });
-});
-
-describe("offline POS and push Preview routing", () => {
-  const ref = "feat/app-offline-push-skeleton-20261219";
-  const pr = { ...event.pull_request, number: 479, head: { ...event.pull_request.head, ref } };
-
-  it("admits only the exact PR/ref in the workflow with the existing Ready owner gate", () => {
-    const workflow = readFileSync(new URL("../../.github/workflows/ephemeral-preview.yml", import.meta.url), "utf8");
-    const line = workflow.split("\n").find(entry => entry.includes("APP_PREVIEW:"));
-    const exactPairs = [...line.matchAll(/github\.event\.pull_request\.number == (\d+) && github\.head_ref == '([^']+)'/g)]
-      .map(match => [Number(match[1]), match[2]]);
-    expect(exactPairs).toContainEqual([479, ref]);
-    expect(line).toContain("&& github.event.pull_request.user.login == github.repository_owner && github.event.pull_request.draft == false");
-  });
-
-  it("binds Ready #479 to only its own data-less run even when PR389 is missing", () => {
-    expect(() => verifyExistingPreview({ parent: PREVIEW_BINDING.parent, branches: [] })).toThrow();
-    const app = appPreviewEvent({ pull_request: pr }, env);
-    expect(app).toMatchObject({ resource: "pr-479-app-123-2", gitBranch: ref, head: headSha, base: baseSha });
-    expect(ownedBranch([], app)).toBeNull();
-    expect(ownedBranch([{ name: PREVIEW_BINDING.name }], app)).toBeNull();
-    const branch = {
-      name: app.resource, project_ref: "c".repeat(20),
-      id: "7beb0bc1-0bd5-42c1-9f73-83cb10517d83", parent_project_ref: PREVIEW_BINDING.parent,
-      git_branch: ref, is_default: false, with_data: false, persistent: false,
-    };
-    expect(ownedBranch([branch], app)).toEqual(branch);
-    for (const alternative of [
-      { project_ref: PREVIEW_BINDING.parent }, { project_ref: PREVIEW_BINDING.project },
-      { git_branch: "staging" }, { with_data: true }, { is_default: true }, { persistent: true },
-    ]) expect(() => ownedBranch([{ ...branch, ...alternative }], app)).toThrow();
-  });
-
-  it.each([
-    { draft: true }, { number: 478 }, { number: 480 },
-    { head: { ...pr.head, ref: ref + "-other" } },
-    { head: { ...pr.head, ref: "feat/app-pwa-customer-entry-20261219" } },
-    { user: { login: "another-user" } },
-    { head: { ...pr.head, repo: { full_name: "fork/repo" } } },
-    { base: { ...pr.base, repo: { full_name: "fork/repo" } } },
-    { base: { ...pr.base, ref: "staging" } },
-    { head: { ...pr.head, sha: "not-a-sha" } },
-  ])("rejects an unapproved #479 variant %j", change => {
-    expect(() => appPreviewEvent({ pull_request: { ...pr, ...change } }, env)).toThrow();
-  });
-
-  it("does not grant fallback access to the PR389 delivery binding", () => {
-    expect(() => verifyPreviewInvocation({
-      repository, event: "pull_request", headRepo: repository, number: pr.number,
-      headBranch: ref, baseBranch: "main",
-    })).toThrow("unapproved installation source");
-  });
-});
-
-describe("QR locale Preview routing", () => {
-  const ref = "fix/qr-locale-fallback-20261219";
-  const pr = { ...event.pull_request, number: 481, head: { ...event.pull_request.head, ref } };
-
-  it("admits only the exact PR and ref within the workflow's existing Ready owner gate", () => {
-    const workflow = readFileSync(new URL("../../.github/workflows/ephemeral-preview.yml", import.meta.url), "utf8");
-    const line = workflow.split("\n").find(entry => entry.includes("APP_PREVIEW:"));
-    expect(line).toContain(`|| (github.event.pull_request.number == 481 && github.head_ref == '${ref}')`);
-    expect(line).toContain("github.event.pull_request.user.login == github.repository_owner && github.event.pull_request.draft == false");
-    expect(line).toContain("github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.base_ref == 'main'");
-  });
-
-  it("binds Ready #481 to a new run-specific resource rather than existing PR389", () => {
-    const app = appPreviewEvent({ pull_request: pr }, env);
-    expect(app).toMatchObject({ resource: "pr-481-app-123-2", gitBranch: ref, head: headSha, base: baseSha });
-    expect(ownedBranch([], app)).toBeNull();
-    expect(ownedBranch([{ name: PREVIEW_BINDING.name }], app)).toBeNull();
-    const branch = {
-      name: app.resource, project_ref: "c".repeat(20),
-      id: "7beb0bc1-0bd5-42c1-9f73-83cb10517d83", parent_project_ref: PREVIEW_BINDING.parent,
-      git_branch: app.gitBranch, is_default: false, with_data: false, persistent: false,
-    };
-    expect(ownedBranch([branch], app)).toEqual(branch);
-    for (const change of [
-      { project_ref: PREVIEW_BINDING.parent }, { project_ref: PREVIEW_BINDING.project }, { with_data: true },
-      { persistent: true }, { is_default: true }, { git_branch: "staging" },
-    ]) expect(() => ownedBranch([{ ...branch, ...change }], app)).toThrow();
-    expect(ownedBranch([{ ...branch, name: "pr-481-app-123-1" }], app)).toBeNull();
-  });
-
-  it.each([
-    { draft: true }, { number: 480 }, { head: { ...pr.head, ref: ref + "-other" } },
-    { user: { login: "another-user" } }, { head: { ...pr.head, repo: { full_name: "fork/repo" } } },
-    { base: { ...pr.base, ref: "staging" } }, { base: { ...pr.base, repo: { full_name: "fork/repo" } } },
-    { head: { ...pr.head, sha: "not-a-sha" } },
-  ])("rejects an unapproved variant %j", change => {
-    expect(() => appPreviewEvent({ pull_request: { ...pr, ...change } }, env)).toThrow();
-  });
-
-  it("does not grant #481 fallback access to PR389 delivery resources", () => {
-    expect(() => verifyPreviewInvocation({
-      repository, event: "pull_request", headRepo: repository, number: pr.number,
-      headBranch: ref, baseBranch: "main",
-    })).toThrow("unapproved installation source");
-  });
-});
-
-describe("cumulative exact Preview exceptions", () => {
-  const pairs = [
+describe("retired exact Preview exceptions", () => {
+  const retired = [
     [478, "feat/app-pwa-customer-entry-20261219"],
     [479, "feat/app-offline-push-skeleton-20261219"],
     [480, "feat/app-capacitor-scaffold-20261219"],
     [481, "fix/qr-locale-fallback-20261219"],
   ];
 
-  it("keeps exactly the authorized pairs in the workflow", () => {
+  it("keeps no exact PR/ref pairs in the workflow", () => {
     const workflow = readFileSync(new URL("../../.github/workflows/ephemeral-preview.yml", import.meta.url), "utf8");
     const line = workflow.split("\n").find(entry => entry.includes("APP_PREVIEW:"));
-    const exactPairs = [...line.matchAll(/github\.event\.pull_request\.number == (\d+) && github\.head_ref == '([^']+)'/g)]
-      .map(match => [Number(match[1]), match[2]])
-      .sort((a, b) => a[0] - b[0]);
-    expect(exactPairs).toEqual(pairs);
+    const exactPairs = [...line.matchAll(/github\.event\.pull_request\.number == (\d+) && github\.head_ref == '([^']+)'/g)];
+    expect(exactPairs).toEqual([]);
   });
 
-  it("rejects every cross-paired PR/ref and binds each correct pair independently", () => {
-    for (const [number, ref] of pairs) {
-      for (const [otherNumber, otherRef] of pairs) {
-        const candidate = { ...event.pull_request, number, head: { ...event.pull_request.head, ref: otherRef } };
-        if (number === otherNumber) {
-          expect(appPreviewEvent({ pull_request: candidate }, env)).toMatchObject({ resource: `pr-${number}-app-123-2`, gitBranch: ref });
-        } else {
-          expect(() => appPreviewEvent({ pull_request: candidate }, env)).toThrow();
-        }
-      }
-    }
-  });
-});
-
-describe("Capacitor scaffold #480 Preview routing", () => {
-  const ref = "feat/app-capacitor-scaffold-20261219";
-  const pr = { ...event.pull_request, number: 480, head: { ...event.pull_request.head, ref } };
-
-  it("routes only the exact PR and ref inside the workflow's Ready owner gate", () => {
-    const workflow = readFileSync(new URL("../../.github/workflows/ephemeral-preview.yml", import.meta.url), "utf8");
-    const line = workflow.split("\n").find(entry => entry.includes("APP_PREVIEW:"));
-    expect(line).toContain(`|| (github.event.pull_request.number == 480 && github.head_ref == '${ref}')) && github.event.pull_request.user.login == github.repository_owner && github.event.pull_request.draft == false`);
-  });
-
-  it("binds Ready #480 to its own run even when PR389 is missing", () => {
-    expect(() => verifyExistingPreview({ parent: PREVIEW_BINDING.parent, branches: [] })).toThrow();
-    const app = appPreviewEvent({ pull_request: pr }, env);
-    expect(app).toMatchObject({ resource: "pr-480-app-123-2", gitBranch: ref });
-    expect(ownedBranch([], app)).toBeNull();
-    expect(ownedBranch([{ name: PREVIEW_BINDING.name }], app)).toBeNull();
-    const branch = {
-      name: app.resource, project_ref: "c".repeat(20),
-      id: "7beb0bc1-0bd5-42c1-9f73-83cb10517d83", parent_project_ref: PREVIEW_BINDING.parent,
-      git_branch: ref, is_default: false, with_data: false, persistent: false,
-    };
-    expect(ownedBranch([branch], app)).toEqual(branch);
-    for (const alternative of [{ git_branch: "staging" }, { with_data: true }, { is_default: true }, { persistent: true },
-      { project_ref: PREVIEW_BINDING.parent }, { project_ref: PREVIEW_BINDING.project }]) {
-      expect(() => ownedBranch([{ ...branch, ...alternative }], app)).toThrow();
-    }
-  });
-
-  it.each([
-    { draft: true }, { number: 479 }, { number: 481 }, { head: { ...pr.head, ref: ref + "-other" } },
-    { user: { login: "another-user" } }, { head: { ...pr.head, repo: { full_name: "fork/repo" } } },
-    { base: { ...pr.base, repo: { full_name: "fork/repo" } } }, { base: { ...pr.base, ref: "other" } },
-    { head: { ...pr.head, sha: "not-a-sha" } }, { base: { ...pr.base, sha: "not-a-sha" } },
-  ])("rejects an unapproved variant %j", change => {
-    expect(() => appPreviewEvent({ pull_request: { ...pr, ...change } }, env)).toThrow();
-  });
-
-  it("does not grant #480 access to delivery resources", () => {
-    expect(() => verifyPreviewInvocation({
-      repository, event: "pull_request", headRepo: repository, number: pr.number,
-      headBranch: ref, baseBranch: "main",
-    })).toThrow("unapproved installation source");
+  it.each(retired)("rejects retired exception #%s %s", (number, ref) => {
+    const candidate = { ...event.pull_request, number, head: { ...event.pull_request.head, ref } };
+    expect(() => appPreviewEvent({ pull_request: candidate }, env)).toThrow();
   });
 });
 
