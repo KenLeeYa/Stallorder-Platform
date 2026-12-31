@@ -1,3 +1,7 @@
+## 2026-12-31 - Implemented locally: refresh the Production Plan pin for ce614f19
+
+- Refresh the serving Primary pin from `8643780e` to `ce614f19` (deployment `dpl_5zkFiz6PGjEUj2MDh5krGMPFHNkx`, Plan 52924988823, requestedAt 1798704678962) after the KY-authorized promote in Apply 52927128527. Qualified recovery deployment unchanged.
+
 ## 2026-12-31 - Implemented locally: refresh the Production Plan pin for 8643780e
 
 - Refresh the serving Primary pin from `e1f6b686` to `8643780e` (deployment `dpl_G4oQ151oTVbUx4HsyVgYhnNQ3BND`, Plan 52731054813, requestedAt 1798628809752) after Plan 52913946168 failed RELEASE_PRIMARY_CHANGED. Qualified recovery deployment unchanged.
