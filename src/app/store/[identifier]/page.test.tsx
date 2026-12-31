@@ -109,9 +109,41 @@ describe("public storefront page", () => {
     expect(html).toContain("內用請掃描桌上的 QR Code");
     expect(html).toContain("data-testid=\"mock-public-menu\"");
     expect(html).not.toContain("data-testid=\"mock-qr-order-flow\"");
+    expect(html).toContain('href="/legal/line-pay-disclosure"');
+    expect(html).toContain('data-testid="line-pay-disclosure-link"');
     expect(mocks.getDisplayMenu).toHaveBeenCalledWith("a-hong-he-fen");
     expect(mocks.getOrderMenu).not.toHaveBeenCalled();
   });
+
+  it.each(["menu", "pickup", "delivery"] as const)(
+    "only links the Yizhong disclosure for the matching stall in %s mode",
+    async (view) => {
+      const html = renderToStaticMarkup(await PublicStorefrontPage({
+        params: Promise.resolve({ identifier: "viet-food-yc" }),
+        searchParams: Promise.resolve({ view }),
+      }));
+      expect(html).toContain('href="/legal/line-pay-disclosure"');
+      expect(html).toContain('data-testid="line-pay-disclosure-link"');
+      expect(html.includes("/s/viet-food-yc/schedule?locale=zh-TW")).toBe(view === "pickup");
+    },
+  );
+
+  it.each(["menu", "pickup", "delivery"] as const)(
+    "does not link Yizhong disclosures from an unrelated stall in %s mode",
+    async (view) => {
+      mocks.resolveStorefront.mockResolvedValue({
+        ...resolution({ id: "stall-2", name: "Other merchant", slug: "other-stall", code: "OTHER-STALL" }),
+        canonicalIdentifier: "other-stall",
+      });
+      const html = renderToStaticMarkup(await PublicStorefrontPage({
+        params: Promise.resolve({ identifier: "other-stall" }),
+        searchParams: Promise.resolve({ view }),
+      }));
+      expect(html).not.toContain("/legal/line-pay-disclosure");
+      expect(html).not.toContain("line-pay-disclosure-link");
+      expect(html.includes("/s/other-stall/schedule?locale=zh-TW")).toBe(view === "pickup");
+    },
+  );
 
   it("uses ?locale=vi for public chrome while preserving merchant content", async () => {
     const element = await PublicStorefrontPage({
@@ -208,6 +240,7 @@ describe("public storefront page", () => {
 
     expect(html).toContain("目前未開放外帶自取");
     expect(html).toContain("商家尚未建立可供公開連結使用的 QR Code");
+    expect(html).toContain('href="/legal/line-pay-disclosure"');
     expect(html).toContain('href="/s/viet-food-yc/schedule?locale=zh-TW"');
     expect(mocks.getOrderMenu).not.toHaveBeenCalled();
   });
@@ -224,6 +257,7 @@ describe("public storefront page", () => {
     const html = renderToStaticMarkup(element);
 
     expect(html).toContain("尚未開啟外帶自取服務");
+    expect(html).toContain('href="/legal/line-pay-disclosure"');
   });
 
   it("redirects a differently cased code to the canonical path with safe query values", async () => {

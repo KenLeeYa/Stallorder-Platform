@@ -1,3 +1,25 @@
+## 2026-12-31 - Draft #505: fill owner-provided contact details
+
+- KY provided the disclosure contact details on 2026-12-31: telephone 0912947310, email ada76145@gmail.com, LINE ID kenleeya. The page now shows them in store information and the cancellation/refund section; the merchant/registered address remains 【待填】 and policy wording remains a non-effective draft pending merchant confirmation. No order/payment/printing/DB/auth changes; no merge, deployment or LINE Pay submission authorized by this entry.
+
+## 2026-12-30 - Draft #505: address independent disclosure review
+
+- KY approved the review correction and removal of only commit `f6f0527c`'s extra Preview CI exception; a normal revert restores the previous workflow/binding/config tests exactly. PR remains Draft. No changes to PR389, authorized source gates, production settings, or resource lifecycle.
+- Page visibly labels policies as a non-effective draft, retains four disclosures and all four contact placeholders; removes categorical no-return/pre-acceptance-only cancellation, same-day defect notice, implied consent and unilateral immediate effect. Preserves statutory consumer rights and conditions any withdrawal exception on lawful eligibility and advance disclosure. Tuesday closed, other days 14:00-19:00 (KY 12/29); closure announcements remain authoritative. [Policy verification and outstanding owner decisions](LINE_PAY_DISCLOSURE.md).
+- Tests: RED three policy assertions failed on the old page; GREEN 114/114 focused storefront/disclosure/i18n/resolver/Preview-binding tests, including existing unavailable/missing QR entrance assertions. Full local and hosted checks tracked in agent-ops Issue #8; never interpret this draft as approval for release or LINE Pay submission. No order/payment/printing/DB/auth changes.
+
+## 2026-12-30 - Proposed Draft PR #505: isolate Yizhong LINE Pay disclosures
+
+- Scope the link to the server-resolved canonical code `viet-food-yc` rather than all storefronts. The menu/pickup/delivery links for other merchants must not point to the Yizhong merchant's terms; preserve their pickup schedule link. No order, payment, printing, schema, or deployment changes.
+- [LINE Pay disclosure draft](LINE_PAY_DISCLOSURE.md) records pending owner verification; address, phone and Email explicitly marked `【待填】`; cancellation contact remains pending. This supersedes the prior unconfirmed address entry and does not establish that policy or contact details are owner-approved.
+- Regression tests reproduced four failures (three wrong-merchant links and unconfirmed address/contact fields); after the fix, 39/39 focused storefront/disclosure/localization/resolver tests, changed-file ESLint, and TypeScript passed. Broader unit and hosted CI results are tracked in agent-ops Issue #8. No merge, production deployment, isolated Preview approval or LINE Pay submission.
+
+## 2026-12-30 - Implemented locally: LINE Pay disclosure page for 越好吃一中店
+
+- Add the proposed public `/legal/line-pay-disclosure` page for 越好吃一中店, including shopping notes, cancellation/refund and service terms summary. See the later corrections for address and other unconfirmed contact fields (【待填】), business hours, and draft policy wording; the page is not confirmed merchant-provided legal text.
+- Link the page from the unified storefront footer (menu, pickup and delivery views) via the localized `linePayDisclosureLink` message in all six application locales. No payment, printing, database schema, authentication or deployment change.
+- Verification: focused Vitest for the disclosure page, the public message catalog and the storefront page, plus ESLint on changed files and typecheck (results in the local commit). Status: Implemented locally; hosted CI, push, PR and deployment remain MJ's separate release sequence. Release evidence for LINE Pay review: the merged page URL once deployed.
+
 ## 2026-12-31 - Implemented locally: js-yaml and ws audit fix
 
 - Add js-yaml override 4.3.3 (GHSA-2xrw-5p2q-h55j) and update ws override 8.23.1 to 8.23.4 (GHSA-rx28-c24h-x234, GHSA-w7p6-25gg-jppr, GHSA-8862-65x6-997w, GHSA-25qv-j4h4-x525). No runtime, schema, payment, printing or deployment change; npm audit fix --force not used.
