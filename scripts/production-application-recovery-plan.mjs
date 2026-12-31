@@ -34,10 +34,10 @@ const SOURCE_SCOPES = ["prisma", "supabase", "src/server/resilience", "src/lib/d
   "next.config.ts", "src/server/database/read-router.ts", "src/app/auth/callback/route.ts", "src/server/auth/oauth/login-method-availability.ts"];
 
 const CURRENT_PRIMARY = Object.freeze({
-  id: "dpl_5zkFiz6PGjEUj2MDh5krGMPFHNkx",
-  sha: "ce614f19cfd094adbb92430d080543506d596f6f",
-  planRun: "52924988823",
-  requestedAt: 1798704678962,
+  id: "dpl_7jsUtYbexdvLpoj1bezacMufP7PJ",
+  sha: "21d4ddc630540468b8decd7ee6039c4f819e45a2",
+  planRun: "52964100084",
+  requestedAt: 1798725320869,
 });
 
 export function assertPlanPrimary(owner, deployment) {
