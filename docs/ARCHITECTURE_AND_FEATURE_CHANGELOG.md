@@ -1,3 +1,7 @@
+## 2026-12-31 - Draft #505: fill owner-provided contact details
+
+- KY provided the disclosure contact details on 2026-12-31: telephone 0912947310, email ada76145@gmail.com, LINE ID kenleeya. The page now shows them in store information and the cancellation/refund section; the merchant/registered address remains 【待填】 and policy wording remains a non-effective draft pending merchant confirmation. No order/payment/printing/DB/auth changes; no merge, deployment or LINE Pay submission authorized by this entry.
+
 ## 2026-12-30 - Draft #505: address independent disclosure review
 
 - KY approved the review correction and removal of only commit `f6f0527c`'s extra Preview CI exception; a normal revert restores the previous workflow/binding/config tests exactly. PR remains Draft. No changes to PR389, authorized source gates, production settings, or resource lifecycle.
