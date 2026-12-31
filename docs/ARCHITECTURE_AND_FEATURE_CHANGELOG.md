@@ -1,3 +1,7 @@
+## 2026-12-31 - Implemented locally: refresh the Production Plan pin for 8643780e
+
+- Refresh the serving Primary pin from `e1f6b686` to `8643780e` (deployment `dpl_G4oQ151oTVbUx4HsyVgYhnNQ3BND`, Plan 52731054813, requestedAt 1798628809752) after Plan 52913946168 failed RELEASE_PRIMARY_CHANGED. Qualified recovery deployment unchanged.
+
 ## 2026-12-31 - Draft #505: fill owner-provided contact details
 
 - KY provided the disclosure contact details on 2026-12-31: telephone 0912947310, email ada76145@gmail.com, LINE ID kenleeya. The page now shows them in store information and the cancellation/refund section; the merchant/registered address remains 【待填】 and policy wording remains a non-effective draft pending merchant confirmation. No order/payment/printing/DB/auth changes; no merge, deployment or LINE Pay submission authorized by this entry.

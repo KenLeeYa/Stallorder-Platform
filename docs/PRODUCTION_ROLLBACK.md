@@ -127,7 +127,7 @@ On 2026-12-16, Vercel and the Production version endpoint confirmed the serving 
 
 ## Current serving Primary
 
-On 2026-12-30, app.qidaigo.com/api/version and Vercel confirmed `dpl_8yUuMnDZMjSEYypj4BM8LTQ2ya6W` at `e1f6b6864253f8e2323c4e4ee243d69ebf7f1f07`. Vercel deployment metadata identifies [Plan 52328253669](https://github.com/KenLeeYa/Stallorder-Platform/actions/runs/52328253669). The successful promotion during [Apply 52330226894](https://github.com/KenLeeYa/Stallorder-Platform/actions/runs/52330226894) has `lastAliasRequest.requestedAt` of `1798473848759`. The qualified recovery deployment remains `dpl_B7LAHBYDBE2gtZrmo3upDMFERZ6M` at `4e95d2ea`.
+On 2026-12-31, app.qidaigo.com/api/version and Vercel confirmed `dpl_G4oQ151oTVbUx4HsyVgYhnNQ3BND` at `8643780e7deb54e3ee12cdf3a1881b97932790ce`. Vercel deployment metadata identifies [Plan 52731054813](https://github.com/KenLeeYa/Stallorder-Platform/actions/runs/52731054813). The successful promotion during [Apply 52734698194](https://github.com/KenLeeYa/Stallorder-Platform/actions/runs/52734698194) has `lastAliasRequest.requestedAt` of `1798628809752`. The qualified recovery deployment remains `dpl_B7LAHBYDBE2gtZrmo3upDMFERZ6M` at `4e95d2ea`.
 
 The application-only Plan also requires the exact #502 entry for `src/lib/public-order-client.ts` (`100644 blob 919d54311e64ee6a3213fe98f81786f7ba8d2372`). It caches availability per device and defers the lookup on tracking reads until fallback is needed. Rolling back the application restores the older client behavior. Review any further change before updating this pin.
 
