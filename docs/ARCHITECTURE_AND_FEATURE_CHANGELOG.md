@@ -1,3 +1,7 @@
+## 2026-12-31 - Implemented locally: refresh the Production Plan pin for 21d4ddc6
+
+- Refresh the serving Primary pin from `ce614f19` to `21d4ddc6` (deployment `dpl_7jsUtYbexdvLpoj1bezacMufP7PJ`, Plan 52964100084, requestedAt 1798725320869) after the KY-authorized promote in Apply 52965170014. Qualified recovery deployment unchanged.
+
 ## 2026-12-31 - Implemented locally: refresh the Production Plan pin for ce614f19
 
 ## 2026-12-31 - LINE Pay disclosure address and effective policy
