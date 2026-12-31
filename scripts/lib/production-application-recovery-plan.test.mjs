@@ -9,20 +9,20 @@ import { RECOVERY, verifyRecoveryProvenance, recoveryPlanParameters, assertRecov
 
 test("requires the exact settled Vercel job for the current Primary deployment", () => {
   const deployment = {
-    id: "dpl_8yUuMnDZMjSEYypj4BM8LTQ2ya6W", projectId: "prj_uoG4FNJIgnF1LdKRiXnfRaieXnUP",
+    id: "dpl_G4oQ151oTVbUx4HsyVgYhnNQ3BND", projectId: "prj_uoG4FNJIgnF1LdKRiXnfRaieXnUP",
     ownerId: "team_MMfsiG94K9Zy3e6w7Ccc9xY4", target: "production", readyState: "READY", source: "cli",
-    meta: { githubCommitSha: "e1f6b6864253f8e2323c4e4ee243d69ebf7f1f07",
-      git_commit: "e1f6b6864253f8e2323c4e4ee243d69ebf7f1f07",
-      approval_plan_run_id: "52328253669", release_mode: "application_only" },
+    meta: { githubCommitSha: "8643780e7deb54e3ee12cdf3a1881b97932790ce",
+      git_commit: "8643780e7deb54e3ee12cdf3a1881b97932790ce",
+      approval_plan_run_id: "52731054813", release_mode: "application_only" },
   };
-  const job = { type: "promote", jobStatus: "succeeded", toDeploymentId: deployment.id, requestedAt: 1798473848759 };
+  const job = { type: "promote", jobStatus: "succeeded", toDeploymentId: deployment.id, requestedAt: 1798628809752 };
   const owner = { targets: { production: { id: deployment.id } }, lastAliasRequest: job };
   assert.doesNotThrow(() => assertPlanPrimary(owner, deployment));
-  const oldSha = "affa5c7f6a52280363b7ffcb7b058f2b72714986";
-  const old = { ...deployment, id: "dpl_GC1Whb4CfPdb6HbBUWwXKEd3rUt6", meta: { ...deployment.meta,
-    githubCommitSha: oldSha, git_commit: oldSha, approval_plan_run_id: "52143879247" } };
+  const oldSha = "e1f6b6864253f8e2323c4e4ee243d69ebf7f1f07";
+  const old = { ...deployment, id: "dpl_8yUuMnDZMjSEYypj4BM8LTQ2ya6W", meta: { ...deployment.meta,
+    githubCommitSha: oldSha, git_commit: oldSha, approval_plan_run_id: "52328253669" } };
   assert.throws(() => assertPlanPrimary({ targets: { production: { id: old.id } },
-    lastAliasRequest: { ...job, toDeploymentId: old.id, requestedAt: 1798416126141 } }, old), /RELEASE_PRIMARY_CHANGED/);
+    lastAliasRequest: { ...job, toDeploymentId: old.id, requestedAt: 1798473848759 } }, old), /RELEASE_PRIMARY_CHANGED/);
   assert.throws(() => assertPlanPrimary(owner, { ...deployment,
     meta: { ...deployment.meta, approval_plan_run_id: "45118796489" } }), /RELEASE_PRIMARY_CHANGED/);
   for (const bad of [undefined, { ...job, jobStatus: "pending" }, { ...job, requestedAt: job.requestedAt + 1 }]) {
