@@ -1,5 +1,10 @@
 ## 2026-12-31 - Implemented locally: refresh the Production Plan pin for ce614f19
 
+## 2026-12-31 - LINE Pay disclosure address and effective policy
+
+- KY confirmed address 台中市北區一中街112號 and policy effective; removed draft/placeholder wording from `/legal/line-pay-disclosure`, updated tests and disclosure doc. No payment/order/printing/DB/auth change; merge, deployment and LINE Pay submission require separate authorization.
+
+
 - Refresh the serving Primary pin from `8643780e` to `ce614f19` (deployment `dpl_5zkFiz6PGjEUj2MDh5krGMPFHNkx`, Plan 52924988823, requestedAt 1798704678962) after the KY-authorized promote in Apply 52927128527. Qualified recovery deployment unchanged.
 
 ## 2026-12-31 - Implemented locally: refresh the Production Plan pin for 8643780e

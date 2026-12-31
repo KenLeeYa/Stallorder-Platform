@@ -9,17 +9,16 @@ describe("LINE Pay disclosure page for 越好吃一中店", () => {
     expect(html).toContain("商店資訊");
     expect(html).toContain("越好吃一中店");
     expect(html).toContain("週二公休；其餘 14:00-19:00（以點餐頁公告為準）");
-    expect(html).toMatch(new RegExp(`>地址</dt><dd[^>]*>【待填】</dd>`));
+    expect(html).toMatch(new RegExp(`>地址</dt><dd[^>]*>台中市北區一中街112號</dd>`));
     expect(html).toContain("0912947310");
     expect(html).toContain("ada76145@gmail.com");
     expect(html).toContain("kenleeya");
-    expect(html.match(/【待填】/g)).toHaveLength(1);
-    expect(html).not.toContain("台中市北區一中街112號");
+    expect(html).not.toContain("【待填】");
   });
 
-  it("visibly marks unconfirmed policy as a non-effective draft", () => {
-    expect(html).toContain("草稿｜商家政策待確認，尚未生效");
-    expect(html).toContain("不作為正式交易條款");
+  it("marks policy as effective", () => {
+    expect(html).toContain("本頁自公告日起生效");
+    expect(html).not.toContain("草稿");
   });
 
   it("discloses shopping notes and cancellation/refund terms", () => {
@@ -31,7 +30,7 @@ describe("LINE Pay disclosure page for 越好吃一中店", () => {
     expect(html).toContain("符合法定合理例外情事且已事先告知");
     expect(html).toContain("七日解除權");
     expect(html).toContain("取消或退款請透過客服電話 0912947310、客服 Email ada76145@gmail.com 或 LINE ID kenleeya 聯繫本店");
-    expect(html).toContain("退款方式及處理時程待商家確認");
+    expect(html).toContain("退款方式及處理時程依交易約定及適用法令辦理");
     expect(html).toContain("補做、更換或退款");
     expect(html).not.toContain("接單製作後原則上不接受退貨");
     expect(html).not.toContain("取消訂單須於接單前");
@@ -40,7 +39,7 @@ describe("LINE Pay disclosure page for 越好吃一中店", () => {
 
   it("discloses the service terms summary under anchor sections", () => {
     expect(html).toContain("服務條款摘要");
-    expect(html).toContain("正式服務條款及適用方式待商家確認");
+    expect(html).toContain("正式條款以交易時公告及適用法令為準");
     expect(html).toContain("個人資料之蒐集及利用方式");
     expect(html).toContain("不溯及影響已成立交易");
     expect(html).not.toContain("即視為同意");
