@@ -65,11 +65,18 @@ test("報表會依手機與平板寬度呈現緊密 Dashboard", async ({ page })
     if (viewport.width === 390) {
       const startDateInput = mainContent.getByLabel("開始日期");
       const filterForm = startDateInput.locator("xpath=ancestor::form");
-      await startDateInput.fill("2026-01-01");
+      const applied = new URL(page.url()).searchParams;
+      const dateFrom = applied.get("dateFrom")!;
+      const dateTo = applied.get("dateTo")!;
+      await expect(startDateInput).toHaveValue(dateFrom);
+      const previousDay = new Date(dateFrom);
+      previousDay.setUTCDate(previousDay.getUTCDate() - 1);
+      const draftDate = previousDay.toISOString().slice(0, 10);
+      await startDateInput.fill(draftDate);
 
-      const exportCapture: { payload?: { stallIds: string[]; dateFrom: string } } = {};
+      const exportsSent: unknown[] = [];
       await page.route("**/api/merchant/reports/export", async (route) => {
-        exportCapture.payload = route.request().postDataJSON() as typeof exportCapture.payload;
+        exportsSent.push(route.request().postDataJSON());
         await route.fulfill({
           status: 200,
           contentType: "text/csv; charset=utf-8",
@@ -78,14 +85,25 @@ test("報表會依手機與平板寬度呈現緊密 Dashboard", async ({ page })
         });
       });
       await mainContent.getByRole("button", { name: "匯出 CSV", exact: true }).click();
-      await expect.poll(() => exportCapture.payload).toBeDefined();
+      await expect.poll(() => exportsSent.length).toBe(1);
 
-      const appliedFilter = await filterForm.evaluate((form) => ({
+      const draftFilter = await filterForm.evaluate((form) => ({
         stallIds: new FormData(form as HTMLFormElement).getAll("stallId"),
         dateFrom: new FormData(form as HTMLFormElement).get("dateFrom"),
       }));
-      expect(appliedFilter).toEqual({ stallIds: [stallId], dateFrom: "2026-01-01" });
-      expect(exportCapture.payload).toMatchObject({ stallIds: [stallId], dateFrom: "2026-01-01" });
+      expect(draftFilter).toEqual({ stallIds: [stallId], dateFrom: draftDate });
+      expect(exportsSent[0]).toMatchObject({ organizationId, stallIds: [stallId], dateFrom, dateTo });
+
+      await filterForm.getByRole("button", { name: "套用篩選", exact: true }).click();
+      await expect(page).toHaveURL(url => url.searchParams.get("dateFrom") === draftDate
+        && url.searchParams.get("dateTo") === dateTo
+        && url.searchParams.get("organizationId") === organizationId
+        && url.searchParams.get("stallId") === stallId);
+      await expect(mainContent.locator('form input[name="dateFrom"]')).toHaveValue(draftDate);
+      await expect(mainContent.locator('form input[name="dateTo"]')).toHaveValue(dateTo);
+      await mainContent.getByRole("button", { name: "匯出 CSV", exact: true }).click();
+      await expect.poll(() => exportsSent.length).toBe(2);
+      expect(exportsSent[1]).toMatchObject({ organizationId, stallIds: [stallId], dateFrom: draftDate, dateTo });
       await page.unroute("**/api/merchant/reports/export");
     }
 
