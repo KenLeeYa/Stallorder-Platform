@@ -22,9 +22,11 @@ type ReportFiltersProps = {
   showExport?: boolean;
 };
 
-export function ReportNavigation({ organizationId, active }: { organizationId: string; active: "overview" | "orders" | "stalls" | "products" | "payments" | "cash-shifts" }) {
+export function ReportNavigation({ organizationId, dateFrom, dateTo, selectedStallIds, active }: Pick<ReportFiltersProps, "organizationId" | "dateFrom" | "dateTo" | "selectedStallIds"> & { active: "overview" | "orders" | "stalls" | "products" | "payments" | "cash-shifts" }) {
   const { locale } = useAppLocale();
   const t = createReportTranslator(locale);
+  const params = new URLSearchParams({ organizationId, dateFrom, dateTo });
+  selectedStallIds.forEach(id => params.append("stallId", id));
   const items = [
     ["overview", t("reports.nav.overview"), ChartNoAxesCombined],
     ["orders", t("reports.nav.orders"), ClipboardList],
@@ -33,7 +35,7 @@ export function ReportNavigation({ organizationId, active }: { organizationId: s
     ["payments", t("reports.nav.payments"), WalletCards],
     ["cash-shifts", t("reports.nav.cashShifts"), Banknote],
   ] as const;
-  return <nav data-testid="report-navigation" aria-label={t("reports.nav")} className="flex w-full flex-nowrap overflow-x-auto overscroll-x-contain border-b border-stone-200 md:gap-1">{items.map(([key, label, Icon]) => <Link key={key} href={`/merchant/reports/${key}?organizationId=${organizationId}`} title={label} aria-current={active === key ? "page" : undefined} className={`flex min-h-11 min-w-11 flex-1 shrink-0 items-center justify-center border-b-2 px-1 py-2 text-sm font-semibold md:flex-none md:gap-2 md:px-3 md:py-3 ${active === key ? "border-teal-700 text-teal-800" : "border-transparent text-stone-700"}`}><Icon className="h-5 w-5 shrink-0" /><span className="sr-only md:not-sr-only">{label}</span></Link>)}</nav>;
+  return <nav data-testid="report-navigation" aria-label={t("reports.nav")} className="flex w-full flex-nowrap overflow-x-auto overscroll-x-contain border-b border-stone-200 md:gap-1">{items.map(([key, label, Icon]) => <Link key={key} href={`/merchant/reports/${key}?${params}`} title={label} aria-current={active === key ? "page" : undefined} className={`flex min-h-11 min-w-11 flex-1 shrink-0 items-center justify-center border-b-2 px-1 py-2 text-sm font-semibold md:flex-none md:gap-2 md:px-3 md:py-3 ${active === key ? "border-teal-700 text-teal-800" : "border-transparent text-stone-700"}`}><Icon className="h-5 w-5 shrink-0" /><span className="sr-only md:not-sr-only">{label}</span></Link>)}</nav>;
 }
 
 export function ReportFilters(props: ReportFiltersProps) {
@@ -72,7 +74,7 @@ function ReportFiltersForm({ organizationId, stalls, selectedStallIds, dateFrom,
           {(["TODAY", "YESTERDAY", "WEEK", "MONTH", "CUSTOM"] as const).map((value) => <button key={value} type="button" aria-pressed={preset === value} onClick={() => value === "CUSTOM" ? setPreset("CUSTOM") : applyPreset(value)} className={`min-h-11 min-w-11 shrink-0 rounded-md px-1 text-xs font-semibold sm:min-w-0 sm:px-3 ${preset === value ? "bg-stone-900 text-white" : "border border-stone-300 bg-white hover:bg-stone-100"}`}>{value === "TODAY" ? t("reports.filter.day") : value === "YESTERDAY" ? t("reports.filter.yesterday") : value === "WEEK" ? t("reports.filter.week") : value === "MONTH" ? t("reports.filter.month") : t("reports.filter.custom")}</button>)}
           <div data-testid="report-filter-actions" className="ml-auto flex shrink-0 gap-1 sm:gap-2">
             <button type="submit" title={t("reports.filter.apply")} aria-label={t("reports.filter.apply")} className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md bg-stone-900 px-2 text-sm font-semibold text-white sm:px-4"><SlidersHorizontal className="h-4 w-4" /><span className="sr-only sm:not-sr-only">{t("reports.filter.apply")}</span></button>
-            {showExport ? <ReportExportButton organizationId={organizationId} stallIds={selectedIds} dateFrom={from} dateTo={to} /> : null}
+            {showExport ? <ReportExportButton organizationId={organizationId} stallIds={selectedStallIds} dateFrom={dateFrom} dateTo={dateTo} /> : null}
           </div>
         </div>
       </div>
