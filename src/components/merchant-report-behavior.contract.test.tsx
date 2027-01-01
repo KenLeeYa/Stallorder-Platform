@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { LocaleProvider } from "@/components/locale-provider";
-import { ReportFilters } from "@/components/report-navigation";
+import { ReportFilters, ReportNavigation } from "@/components/report-navigation";
 
 function source(relativePath: string) {
   return readFileSync(new URL(relativePath, import.meta.url), "utf8");
@@ -105,4 +105,21 @@ describe("merchant report behavior contract", () => {
     }
     expect(operatingProfitDashboard).toContain("<CollapsiblePanel");
   });
+});
+
+it("carries the applied scope across all report tabs without carrying the old page", () => {
+  const html = renderToStaticMarkup(
+    <LocaleProvider initialLocale="zh-TW" hasLocaleCookie>
+      <ReportNavigation organizationId="org" active="orders" dateFrom="2026-12-01" dateTo="2026-12-20" selectedStallIds={["a", "b"]} />
+    </LocaleProvider>,
+  );
+  const urls = [...html.matchAll(/href="([^"]+)"/g)].map(match => new URL(match[1].replaceAll("&amp;", "&"), "https://example.test"));
+  expect(urls).toHaveLength(6);
+  for (const { searchParams } of urls) {
+    expect(searchParams.getAll("stallId")).toEqual(["a", "b"]);
+    expect(searchParams.get("dateFrom")).toBe("2026-12-01");
+    expect(searchParams.get("dateTo")).toBe("2026-12-20");
+    expect(searchParams.has("page")).toBe(false);
+  }
+  expect(reportNavigation).toContain("stallIds={selectedStallIds} dateFrom={dateFrom} dateTo={dateTo}");
 });
