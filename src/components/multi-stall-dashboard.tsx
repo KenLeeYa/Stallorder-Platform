@@ -1,7 +1,7 @@
 "use client";
 
 import { useMerchantMessages } from "@/lib/messages/merchant-client";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { presetRange, taipeiToday, type DatePreset } from "@/lib/merchant-date-presets";
 import Link from "next/link";
 import {
@@ -113,7 +113,18 @@ export function MultiStallDashboard({
       ? initialSelectedStallIds
       : stalls.filter((stall) => stall.isActive).map((stall) => stall.id).slice(0, multiStallEnabled ? undefined : 1),
   );
-  const [overview, setOverview] = useState<Overview | null>(initialOverview ?? null);
+  const scope = JSON.stringify([organizationId, dateRange.dateFrom, dateRange.dateTo, selectedStallIds]);
+  const [snapshot, setSnapshot] = useState({ scope, data: initialOverview ?? null });
+  const overview = snapshot.scope === scope ? snapshot.data : null;
+  const activeScope = useRef(scope);
+  const requestId = useRef<symbol | null>(null);
+  useLayoutEffect(() => {
+    activeScope.current = scope;
+    return () => {
+      activeScope.current = "";
+      requestId.current = null;
+    };
+  }, [scope]);
   const [loading, setLoading] = useState(!initialOverview);
   const [error, setError] = useState("");
   const [query, setQuery] = useState(initialQuery);
@@ -127,13 +138,15 @@ export function MultiStallDashboard({
   const overviewReady = overview !== null;
 
   const loadOverview = useCallback(async (quiet = false) => {
+    if (activeScope.current !== scope) return;
+    const id = Symbol();
+    requestId.current = id;
     if (selectedStallIds.length === 0) {
       setError(label("請至少選擇一個攤位。"));
       setLoading(false);
       return;
     }
     if (!quiet) setLoading(true);
-    setError("");
     try {
       const search = new URLSearchParams({
         organizationId,
@@ -147,13 +160,16 @@ export function MultiStallDashboard({
       });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error ?? label("目前無法載入儀表板。"));
-      setOverview(payload);
+      if (id !== requestId.current) return;
+      setSnapshot({ scope, data: payload });
+      setError("");
     } catch (requestError) {
+      if (id !== requestId.current) return;
       setError(requestError instanceof Error ? requestError.message : label("網路連線中斷，請稍後再試。"));
     } finally {
-      setLoading(false);
+      if (id === requestId.current) setLoading(false);
     }
-  }, [dateRange, label, organizationId, selectedStallIds]);
+  }, [dateRange, label, organizationId, scope, selectedStallIds]);
 
   useEffect(() => {
     const url = new URL(window.location.href);
@@ -315,10 +331,10 @@ export function MultiStallDashboard({
         <div className="flex flex-col gap-3 sm:gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div><p className="text-sm font-semibold text-teal-800">{singleStallMode ? label("營運總覽") : label("多攤位營運總覽")}</p><h1 className="mt-1 text-3xl font-semibold">{organizationName}</h1><p className="mt-2 hidden text-sm text-stone-600 sm:block">{label("依攤位時區彙整的銷售、訂單與付款資料。")}</p></div>
           <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-            <span className={`inline-flex min-h-10 items-center gap-2 text-xs font-medium ${realtimeState === "LIVE" ? "text-emerald-700" : "text-amber-700"}`} title={realtimeState === "LIVE" ? label("Supabase Realtime 已連線") : label("即時連線未就緒，使用 45 秒自動更新備援")}>
+            {!error && <span className={`inline-flex min-h-10 items-center gap-2 text-xs font-medium ${realtimeState === "LIVE" ? "text-emerald-700" : "text-amber-700"}`} title={realtimeState === "LIVE" ? label("Supabase Realtime 已連線") : label("即時連線未就緒，使用 45 秒自動更新備援")}>
               {realtimeState === "LIVE" ? <Wifi className="h-4 w-4" /> : <WifiOff className="h-4 w-4" />}
               {realtimeState === "LIVE" ? label("即時更新中") : realtimeState === "CONNECTING" ? label("即時連線中") : label("自動更新中")}
-            </span>
+            </span>}
             {overview ? (
               <span className="text-xs tabular-nums text-stone-600">
                 {label("更新時間")} <time dateTime={overview.generatedAt} title={formatTaipeiDateTime(overview.generatedAt)}>
@@ -359,7 +375,7 @@ export function MultiStallDashboard({
         ) : null}
       </div>
 
-      {error ? <div role="alert" className="mt-3 flex items-center gap-2 border-y border-red-200 py-3 text-sm font-medium text-red-800 sm:mt-5"><CircleAlert className="h-4 w-4" />{error}</div> : null}
+      {error ? <div role="alert" className="mt-3 flex items-center gap-2 border-y border-red-200 py-3 text-sm font-medium text-red-800 sm:mt-5"><CircleAlert className="h-4 w-4" />{overview ? m("更新失敗，營運警示與報表可能已過時，請重新整理。") : error}</div> : null}
       {controlMessage ? <p role="status" className="mt-3 border-y border-stone-200 py-3 text-sm font-medium text-stone-700 sm:mt-4">{controlMessage}</p> : null}
       {loading && !overview ? <DashboardDataSkeleton /> : null}
 
@@ -371,7 +387,7 @@ export function MultiStallDashboard({
               <article key={alert.id} className={`border-l-4 bg-stone-50 p-3 sm:p-4 ${alert.severity === "CRITICAL" ? "border-red-600" : "border-amber-500"}`}>
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div><p className="text-sm font-semibold">{alert.stallName}</p><p className="mt-1 text-sm text-stone-700">{alert.message}</p></div>
-                  {alert.status === "ACTIVE" && canManageOrdering ? <button type="button" disabled={updatingAlertId === alert.id} onClick={() => void acknowledgeAlert(alert.id)} className="min-h-10 rounded-md border border-stone-300 bg-white px-3 text-xs font-semibold disabled:opacity-50">{updatingAlertId === alert.id ? label("處理中...") : label("確認收到")}</button> : <span className="text-xs font-medium text-stone-500">{label("已確認")}</span>}
+                  {alert.status === "ACTIVE" && canManageOrdering ? <button type="button" disabled={!!error || updatingAlertId === alert.id} onClick={() => void acknowledgeAlert(alert.id)} className="min-h-10 rounded-md border border-stone-300 bg-white px-3 text-xs font-semibold disabled:opacity-50">{updatingAlertId === alert.id ? label("處理中...") : label("確認收到")}</button> : <span className="text-xs font-medium text-stone-500">{label("已確認")}</span>}
                 </div>
               </article>
             ))}
