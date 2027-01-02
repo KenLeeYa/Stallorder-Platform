@@ -1,3 +1,7 @@
+## 2027-01-02 - Implemented locally: refresh the Production Plan pin for 20ce147d  
+
+- Refresh the serving Primary pin from `21d4ddc6` to `20ce147d` (deployment `dpl_Fhy4U8swqAdppwBXnLHS2tageXit`, Plan 53125320947, requestedAt 1798800299311) after the KY-authorized promote in Apply 53126205315. Qualified recovery deployment unchanged.
+
 ## 2026-12-31 - Implemented locally: refresh the Production Plan pin for 21d4ddc6
 
 - Refresh the serving Primary pin from `ce614f19` to `21d4ddc6` (deployment `dpl_7jsUtYbexdvLpoj1bezacMufP7PJ`, Plan 52964100084, requestedAt 1798725320869) after the KY-authorized promote in Apply 52965170014. Qualified recovery deployment unchanged.
