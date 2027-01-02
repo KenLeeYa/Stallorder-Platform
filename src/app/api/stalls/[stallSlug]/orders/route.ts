@@ -8,6 +8,8 @@ import { DiscountApprovalError } from "@/lib/discount-approval";
 import { readJson } from "@/lib/http";
 import { activeOrderStatuses, serializeStaffOrder, staffOrderSelect } from "@/lib/orders";
 import { prisma } from "@/lib/prisma";
+import { hasPermission } from "@/lib/rbac";
+import { getDiningFloorOrders } from "@/server/dining-floor-orders";
 import { hashClientIp } from "@/lib/security";
 import { createStaffOrderSchema, getStaffDeliveryContactError } from "@/lib/staff-order-contract";
 import { createStaffOrder, StaffOrderCreateError } from "@/lib/staff-order-create";
@@ -22,16 +24,26 @@ export async function GET(request: Request, context: RouteContext) {
   const authorization = await authorizeApiRequest(request, stallSlug, "VIEW_ORDERS");
   if (!authorization.ok) return authorization.response;
 
+  const headers = { "cache-control": "no-store", "x-request-id": authorization.requestId };
+  if (new URL(request.url).searchParams.get("view") === "floor") {
+    if (!authorization.roles.some((role) => hasPermission(role, "VIEW_DINING_FLOOR"))) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403, headers });
+    }
+    const settings = await prisma.stallOrderingSettings.findUnique({
+      where: { stallId: authorization.stall.id },
+      select: { dineInEnabled: true },
+    });
+    if (!settings?.dineInEnabled) return NextResponse.json({ error: "Not found" }, { status: 404, headers });
+    return NextResponse.json({ orders: await getDiningFloorOrders(authorization.stall) }, { headers });
+  }
+
   const orders = await prisma.order.findMany({
     where: { stallId: authorization.stall.id, status: { in: [...activeOrderStatuses] } },
     orderBy: { createdAt: "asc" },
     select: staffOrderSelect,
   });
 
-  return NextResponse.json(
-    { orders: orders.map(serializeStaffOrder) },
-    { headers: { "cache-control": "no-store", "x-request-id": authorization.requestId } },
-  );
+  return NextResponse.json({ orders: orders.map(serializeStaffOrder) }, { headers });
 }
 
 export async function POST(request: Request, context: RouteContext) {

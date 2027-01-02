@@ -110,15 +110,13 @@ export function DiningFloorBoard({
     if (showProgress) setIsRefreshing(true);
     try {
       const [ordersResponse, tablesResponse] = await Promise.all([
-        fetch(`/api/stalls/${stall.slug}/orders`, { cache: "no-store" }),
+        fetch(`/api/stalls/${stall.slug}/orders?view=floor`, { cache: "no-store" }),
         fetch(`/api/stalls/${stall.slug}/tables`, { cache: "no-store" }),
       ]);
       const [ordersPayload, tablesPayload] = await Promise.all([ordersResponse.json(), tablesResponse.json()]);
       if (!ordersResponse.ok) throw new Error(t(getOperationsErrorMessageKey(ordersPayload.code, "dining.error.ordersRefresh")));
       if (!tablesResponse.ok) throw new Error(t(getOperationsErrorMessageKey(tablesPayload.code, "dining.error.tablesRefresh")));
-      setOrders((ordersPayload.orders as DiningFloorOrder[]).filter((order) => (
-        order.fulfillmentType === "DINE_IN" && Boolean(order.diningTableId)
-      )));
+      setOrders(ordersPayload.orders as DiningFloorOrder[]);
       setFloorTables(tablesPayload.tables as FloorTable[]);
       setDiningFloors(tablesPayload.floors as Array<{ id: string; name: string; sortOrder: number }>);
       if (showProgress) setMessage("");
